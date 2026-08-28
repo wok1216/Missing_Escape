@@ -1,0 +1,236 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class Room1GameController : MonoBehaviour
+{
+    public static Room1GameController Instance { get; private set; }
+
+    public bool NewspaperRead { get; private set; }
+    public bool DrawerOpened { get; private set; }
+    public bool PhoneUnlocked { get; private set; }
+    public bool DoorUnlocked { get; private set; }
+    public bool RoomCleared { get; private set; }
+
+    private const string PhonePassword = "0004";
+
+    private InventoryManager inventory;
+    private Room1PrototypeUI roomUI;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void AutoCreateInHorrorRoom()
+    {
+        if (SceneManager.GetActiveScene().name != "HorrorRoom")
+            return;
+
+        if (FindFirstObjectByType<Room1GameController>() != null)
+            return;
+
+        GameObject controllerObject = new GameObject("Room1GameController");
+        controllerObject.AddComponent<Room1GameController>();
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+    }
+
+    private void Start()
+    {
+        inventory = InventoryManager.GetOrCreate();
+        inventory.ItemCombined += HandleItemCombined;
+        inventory.ItemUsed += HandleItemUsed;
+
+        Sprite tornNewspaperSprite = FindSceneSprite("Torn_newspaper");
+        Sprite tornPieceSprite = FindSceneSprite("Torn_piece");
+
+        HideOriginalWorldItem("Torn_newspaper");
+        HideOriginalWorldItem("Torn_piece");
+
+        roomUI = gameObject.AddComponent<Room1PrototypeUI>();
+        roomUI.Initialize(this, inventory, tornNewspaperSprite, tornPieceSprite);
+
+        Debug.Log("1번 방 프로토타입 시작: 신문 조각을 찾아 휴대전화 암호와 출구를 해결하세요.", this);
+    }
+
+    private void OnDestroy()
+    {
+        if (inventory != null)
+        {
+            inventory.ItemCombined -= HandleItemCombined;
+            inventory.ItemUsed -= HandleItemUsed;
+        }
+
+        if (Instance == this)
+            Instance = null;
+    }
+
+    public void CollectNewspaperItem(InventoryItemType type, Sprite sprite)
+    {
+        if (inventory.HasItem(type))
+        {
+            roomUI.ShowMessage("이미 챙긴 물건이다.");
+            return;
+        }
+
+        if (!inventory.AddItem(type, sprite))
+            return;
+
+        string itemName = type == InventoryItemType.TornNewspaper ? "찢어진 신문" : "신문 조각";
+        roomUI.HideCollectible(type);
+        roomUI.ShowMessage($"{itemName}을(를) 인벤토리에 넣었다.");
+    }
+
+    public void InspectCorpse()
+    {
+        ShowMessage("비닐 위의 시신. 신문에 실린 마지막 실종자와 인상착의가 닮았다.");
+    }
+
+    public void InspectTools()
+    {
+        ShowMessage("핏자국이 남은 도구들이다. 이곳이 단순한 감금 장소는 아닌 듯하다.");
+    }
+
+    public void InspectDesk()
+    {
+        ShowMessage(DrawerOpened
+            ? "열린 서랍 안에서 휴대전화가 보인다."
+            : "낡은 책상이다. 가운데 서랍이 잠겨 있다.");
+    }
+
+    public void OpenDrawer()
+    {
+        if (DrawerOpened)
+        {
+            ShowMessage("서랍은 이미 열려 있다.");
+            return;
+        }
+
+        DrawerOpened = true;
+        roomUI.SetDrawerOpened(true);
+        ShowMessage("[프로토타입] 서랍 잠금 퍼즐은 기획 확정 전이라 클릭으로 열렸다. 안에 휴대전화가 있다.");
+        Debug.Log("1번 방 진행: 서랍 열림", this);
+    }
+
+    public void OpenPhone()
+    {
+        if (!DrawerOpened)
+        {
+            ShowMessage("휴대전화는 잠긴 서랍 안에 있다.");
+            return;
+        }
+
+        roomUI.ShowPhone(PhoneUnlocked);
+    }
+
+    public bool SubmitPhonePassword(string enteredPassword)
+    {
+        if (enteredPassword != PhonePassword)
+        {
+            ShowMessage("비밀번호가 틀렸다. 힌트는 ‘사라진 사람의 수’다.");
+            return false;
+        }
+
+        if (!PhoneUnlocked)
+        {
+            PhoneUnlocked = true;
+            Debug.Log("1번 방 진행: 휴대전화 암호 0004 해제", this);
+        }
+
+        roomUI.ShowPhoneHome();
+        return true;
+    }
+
+    public void UnlockDoorFromPhone()
+    {
+        if (!PhoneUnlocked)
+        {
+            ShowMessage("먼저 휴대전화의 잠금을 풀어야 한다.");
+            return;
+        }
+
+        if (DoorUnlocked)
+        {
+            ShowMessage("문은 이미 열려 있다.");
+            return;
+        }
+
+        DoorUnlocked = true;
+        roomUI.SetDoorUnlocked(true);
+        ShowMessage("휴대전화에서 ‘찰칵’ 소리가 났다. 출입문 잠금이 해제됐다.");
+        Debug.Log("1번 방 진행: 출입문 잠금 해제", this);
+    }
+
+    public void TryExitRoom()
+    {
+        if (!DoorUnlocked)
+        {
+            ShowMessage("문은 굳게 잠겨 있다. 전자 잠금장치가 반응하지 않는다.");
+            return;
+        }
+
+        if (RoomCleared)
+            return;
+
+        RoomCleared = true;
+        roomUI.ShowRoomClear();
+        Debug.Log("1번 방 클리어!", this);
+    }
+
+    public void ReadNewspaper()
+    {
+        NewspaperRead = true;
+        roomUI.ShowNewspaper();
+        Debug.Log("1번 방 단서 확인: 실종자는 총 4명", this);
+    }
+
+    private void HandleItemCombined(InventoryItemType type)
+    {
+        if (type != InventoryItemType.WholeNewspaper)
+            return;
+
+        roomUI.ShowMessage("신문이 완성됐다. 완성된 신문 칸을 한 번 더 눌러 내용을 읽자.");
+    }
+
+    private void HandleItemUsed(InventoryItemType type)
+    {
+        if (type == InventoryItemType.WholeNewspaper)
+            ReadNewspaper();
+    }
+
+    private void ShowMessage(string message)
+    {
+        roomUI.ShowMessage(message);
+    }
+
+    private static Sprite FindSceneSprite(string objectName)
+    {
+        SpriteRenderer[] renderers = Resources.FindObjectsOfTypeAll<SpriteRenderer>();
+
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (renderer.gameObject.scene.IsValid() && renderer.gameObject.name == objectName)
+                return renderer.sprite;
+        }
+
+        return null;
+    }
+
+    private static void HideOriginalWorldItem(string objectName)
+    {
+        SpriteRenderer[] renderers = Resources.FindObjectsOfTypeAll<SpriteRenderer>();
+
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (!renderer.gameObject.scene.IsValid() || renderer.gameObject.name != objectName)
+                continue;
+
+            renderer.gameObject.SetActive(false);
+        }
+    }
+}

@@ -1,0 +1,81 @@
+#if UNITY_EDITOR
+using System;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+public static class Room1BatchSmokeTest
+{
+    private static int updateCount;
+
+    public static void Run()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/HorrorRoom.unity");
+        EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
+        EditorApplication.isPlaying = true;
+    }
+
+    private static void HandlePlayModeStateChanged(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.EnteredPlayMode)
+            return;
+
+        updateCount = 0;
+        EditorApplication.update += ValidateAfterStartup;
+    }
+
+    private static void ValidateAfterStartup()
+    {
+        updateCount++;
+        if (updateCount < 5)
+            return;
+
+        EditorApplication.update -= ValidateAfterStartup;
+
+        try
+        {
+            Room1GameController controller = UnityEngine.Object.FindFirstObjectByType<Room1GameController>();
+            Require(controller != null, "Room1GameController was not created.");
+            Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
+            Require(InventoryManager.Instance != null, "InventoryManager was not created.");
+
+            controller.OpenDrawer();
+            Require(controller.DrawerOpened, "Drawer did not open.");
+
+            Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
+            Require(controller.SubmitPhonePassword("0004"), "Correct phone password was rejected.");
+            Require(controller.PhoneUnlocked, "Phone did not unlock.");
+
+            controller.ReadNewspaper();
+            Require(controller.NewspaperRead, "Newspaper clue was not recorded.");
+
+            controller.UnlockDoorFromPhone();
+            Require(controller.DoorUnlocked, "Door did not unlock.");
+
+            controller.TryExitRoom();
+            Require(controller.RoomCleared, "Room clear state was not reached.");
+
+            Debug.Log("[Room1SmokeTest] PASS - Room 1 full state flow completed.");
+            Exit(0);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+            Exit(1);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    private static void Exit(int exitCode)
+    {
+        EditorApplication.update -= ValidateAfterStartup;
+        EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
+        EditorApplication.Exit(exitCode);
+    }
+}
+#endif
