@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc43a51585fff435e8f129a3384c54ad, type: 3}
+  m_Name: Room1ImageLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Room1ImageLibrary
+  overview: {fileID: 7447458277595319220, guid: f0ade016727df43dcb2240eb662b7859, type: 3}
+  desk: {fileID: 8470927732085510984, guid: 4f6bb1fe2b1864ea3983c65637efa171, type: 3}
+  rightWall: {fileID: 4537876797556665279, guid: bf4808629f3374f069775a2d1d14164c, type: 3}
+  door: {fileID: 765073478046513738, guid: 2c5bb7a3a931e4d02943afc83861f469, type: 3}
+  todoList: {fileID: 437552394317700231, guid: fe530fc1c77f34c33ac9af5d96e22e46, type: 3}
+  newspaper: {fileID: 2959348610394703714, guid: 1ac69469c9e584b0eb532d8ef01f7826, type: 3}
+  dailySchedule: {fileID: -5465815244810739441, guid: 76b32cfc896b0414b9cb3fb0758ec80f, type: 3}
+  drawer: {fileID: -4490114251138885653, guid: 035eb4e71f8334cb38538ed1324d236d, type: 3}
+  phone: {fileID: -8628252001340592308, guid: ef28b42933e1340fdb6529f336f5c661, type: 3}
+  phoneHome: {fileID: 827418360806164714, guid: 8a96914e1f0104e929c6facc38b5e386, type: 3}
+  phoneMessages: {fileID: -7963661071508821515, guid: 4e2b0bb4e163345969fd6a93abcee4d4, type: 3}
+  phoneGallery: {fileID: -6267930112189802574, guid: c57540533ec344ffb91c0d91902f7702, type: 3}
+  doorKeypad: {fileID: 187631402374119461, guid: ffd981eea1cf34ebab071c66eaafa892, type: 3}
+  usbDrawer: {fileID: 6115668633436171841, guid: f3456fc0a25024f3eb8bbb196c68b1df, type: 3}
+  usbDetail: {fileID: 8047575590952719462, guid: 358964d2708ed40bdafe5aaa2fb5cce2, type: 3}
+  photoDrawer: {fileID: 6395093449262388865, guid: 70229ac05ece84c16b021860892b55a3, type: 3}
+  emptyPhotoDrawer: {fileID: 234290298639410450, guid: fa430061243324d0f84e9862575f57fb, type: 3}
+  phoneItem: {fileID: 5570546218572048820, guid: fd0e970ad1be341979881baffe5c0cd3, type: 3}
+  usbItem: {fileID: 8909960197485554810, guid: 01aa82fd582cf4bb19272ca66127ba94, type: 3}
+  newspaperItem: {fileID: -1495813766169178574, guid: c8a66ebcb4d004e7792817fb49815268, type: 3}
+  photoFragmentItem: {fileID: 0}
+  hiddenOverview: {fileID: 0}
+  hiddenDesk: {fileID: 0}
+  hiddenRightWall: {fileID: 0}
+  hiddenDoor: {fileID: 0}
+  hiddenTodoList: {fileID: 0}
+  hiddenNewspaper: {fileID: 0}
+  hiddenDailySchedule: {fileID: 0}
+  hiddenDrawer: {fileID: 0}
+  hiddenPhone: {fileID: 0}

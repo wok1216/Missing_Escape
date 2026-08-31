@@ -10,11 +10,15 @@ public class Room1GameController : MonoBehaviour
     public bool PhoneUnlocked { get; private set; }
     public bool DoorUnlocked { get; private set; }
     public bool RoomCleared { get; private set; }
+    public bool PhoneCollected => inventory != null && inventory.HasItem(InventoryItemType.Phone);
+    public bool UsbCollected => inventory != null && inventory.HasItem(InventoryItemType.USB);
+    public bool NewspaperCollected => inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
 
     private const string PhonePassword = "0004";
 
     private InventoryManager inventory;
-    private Room1PrototypeUI roomUI;
+    private IRoom1View roomUI;
+    private Room1ImageLibrary imageLibrary;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInHorrorRoom()
@@ -46,16 +50,28 @@ public class Room1GameController : MonoBehaviour
         inventory.ItemCombined += HandleItemCombined;
         inventory.ItemUsed += HandleItemUsed;
 
-        Sprite tornNewspaperSprite = FindSceneSprite("Torn_newspaper");
-        Sprite tornPieceSprite = FindSceneSprite("Torn_piece");
-
         HideOriginalWorldItem("Torn_newspaper");
         HideOriginalWorldItem("Torn_piece");
 
-        roomUI = gameObject.AddComponent<Room1PrototypeUI>();
-        roomUI.Initialize(this, inventory, tornNewspaperSprite, tornPieceSprite);
+        imageLibrary = Resources.Load<Room1ImageLibrary>("Room1ImageLibrary");
+        if (imageLibrary != null && imageLibrary.IsReady)
+        {
+            Room1ImageNavigationUI imageUI = gameObject.AddComponent<Room1ImageNavigationUI>();
+            roomUI = imageUI;
+            imageUI.Initialize(this, inventory, imageLibrary);
+            Debug.Log("1번 방 이미지 화면 전환 UI를 불러왔습니다.", this);
+        }
+        else
+        {
+            Sprite tornNewspaperSprite = FindSceneSprite("Torn_newspaper");
+            Sprite tornPieceSprite = FindSceneSprite("Torn_piece");
+            Room1PrototypeUI prototypeUI = gameObject.AddComponent<Room1PrototypeUI>();
+            roomUI = prototypeUI;
+            prototypeUI.Initialize(this, inventory, tornNewspaperSprite, tornPieceSprite);
+            Debug.LogWarning("1번 방 이미지 라이브러리가 없어 기존 도형 프로토타입을 표시합니다.", this);
+        }
 
-        Debug.Log("1번 방 프로토타입 시작: 신문 조각을 찾아 휴대전화 암호와 출구를 해결하세요.", this);
+        Debug.Log("1번 방 시작: 신문과 휴대전화 단서를 확인하고 USB를 챙겨 출구를 해결하세요.", this);
     }
 
     private void OnDestroy()
@@ -113,19 +129,21 @@ public class Room1GameController : MonoBehaviour
 
         DrawerOpened = true;
         roomUI.SetDrawerOpened(true);
-        ShowMessage("[프로토타입] 서랍 잠금 퍼즐은 기획 확정 전이라 클릭으로 열렸다. 안에 휴대전화가 있다.");
+        ShowMessage("서랍을 열었다. 안에 USB가 있다.");
         Debug.Log("1번 방 진행: 서랍 열림", this);
     }
 
     public void OpenPhone()
     {
-        if (!DrawerOpened)
-        {
-            ShowMessage("휴대전화는 잠긴 서랍 안에 있다.");
-            return;
-        }
+        CollectRoomItem(InventoryItemType.Phone, imageLibrary != null ? imageLibrary.phoneItem : null,
+            "휴대전화");
 
         roomUI.ShowPhone(PhoneUnlocked);
+    }
+
+    public void CollectUsb()
+    {
+        CollectRoomItem(InventoryItemType.USB, imageLibrary != null ? imageLibrary.usbItem : null, "USB");
     }
 
     public bool SubmitPhonePassword(string enteredPassword)
@@ -174,6 +192,12 @@ public class Room1GameController : MonoBehaviour
             return;
         }
 
+        if (!PhoneCollected || !UsbCollected || !NewspaperCollected)
+        {
+            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문을 모두 챙겨야 한다.");
+            return;
+        }
+
         if (RoomCleared)
             return;
 
@@ -184,6 +208,8 @@ public class Room1GameController : MonoBehaviour
 
     public void ReadNewspaper()
     {
+        CollectRoomItem(InventoryItemType.Newspaper,
+            imageLibrary != null ? imageLibrary.newspaperItem : null, "신문");
         NewspaperRead = true;
         roomUI.ShowNewspaper();
         Debug.Log("1번 방 단서 확인: 실종자는 총 4명", this);
@@ -199,8 +225,31 @@ public class Room1GameController : MonoBehaviour
 
     private void HandleItemUsed(InventoryItemType type)
     {
-        if (type == InventoryItemType.WholeNewspaper)
-            ReadNewspaper();
+        switch (type)
+        {
+            case InventoryItemType.WholeNewspaper:
+            case InventoryItemType.Newspaper:
+                ReadNewspaper();
+                break;
+            case InventoryItemType.Phone:
+                roomUI.ShowPhone(PhoneUnlocked);
+                break;
+            case InventoryItemType.USB:
+                ShowMessage("ROOM 1에서 찾은 USB다. 다음 방의 컴퓨터에 연결할 수 있을 것 같다.");
+                break;
+        }
+    }
+
+    private void CollectRoomItem(InventoryItemType type, Sprite sprite, string itemName)
+    {
+        if (inventory.HasItem(type))
+            return;
+
+        if (!inventory.AddItem(type, sprite))
+            return;
+
+        roomUI.ShowMessage($"{itemName}을(를) 인벤토리에 넣었다.");
+        Debug.Log($"1번 방 아이템 획득: {itemName}", this);
     }
 
     private void ShowMessage(string message)

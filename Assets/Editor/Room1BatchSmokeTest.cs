@@ -7,9 +7,12 @@ using UnityEngine;
 public static class Room1BatchSmokeTest
 {
     private static int updateCount;
+    private static bool exitEditorWhenFinished;
 
+    [MenuItem("Tools/Room 1/Run Smoke Test")]
     public static void Run()
     {
+        exitEditorWhenFinished = Application.isBatchMode;
         EditorSceneManager.OpenScene("Assets/Scenes/HorrorRoom.unity");
         EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
         EditorApplication.isPlaying = true;
@@ -38,9 +41,20 @@ public static class Room1BatchSmokeTest
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
+            Room1ImageNavigationUI imageUI = UnityEngine.Object.FindFirstObjectByType<Room1ImageNavigationUI>();
+            Require(imageUI != null,
+                "Room1ImageNavigationUI was not created.");
+            Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
+            controller.CollectUsb();
+            Require(InventoryManager.Instance.HasItem(InventoryItemType.USB),
+                "USB was not added to the inventory.");
+
+            controller.OpenPhone();
+            Require(InventoryManager.Instance.HasItem(InventoryItemType.Phone),
+                "Phone was not added to the inventory.");
 
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
             Require(controller.SubmitPhonePassword("0004"), "Correct phone password was rejected.");
@@ -48,6 +62,8 @@ public static class Room1BatchSmokeTest
 
             controller.ReadNewspaper();
             Require(controller.NewspaperRead, "Newspaper clue was not recorded.");
+            Require(InventoryManager.Instance.HasItem(InventoryItemType.Newspaper),
+                "Newspaper was not added to the inventory.");
 
             controller.UnlockDoorFromPhone();
             Require(controller.DoorUnlocked, "Door did not unlock.");
@@ -75,7 +91,11 @@ public static class Room1BatchSmokeTest
     {
         EditorApplication.update -= ValidateAfterStartup;
         EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
-        EditorApplication.Exit(exitCode);
+
+        if (exitEditorWhenFinished)
+            EditorApplication.Exit(exitCode);
+        else
+            EditorApplication.isPlaying = false;
     }
 }
 #endif

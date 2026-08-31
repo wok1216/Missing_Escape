@@ -8,7 +8,11 @@ public enum InventoryItemType
 {
     TornNewspaper,
     TornPiece,
-    WholeNewspaper
+    WholeNewspaper,
+    Phone,
+    USB,
+    Newspaper,
+    PhotoFragment
 }
 
 public class InventoryManager : MonoBehaviour
@@ -42,6 +46,7 @@ public class InventoryManager : MonoBehaviour
     private GameObject inventoryPanel;
 
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
+    public int ItemCount => items.Count;
 
     public static InventoryManager GetOrCreate()
     {
@@ -65,6 +70,7 @@ public class InventoryManager : MonoBehaviour
         }
 
         Instance = this;
+        DontDestroyOnLoad(gameObject);
         FindAndHideWholeNewspaper();
         CreateInventoryUI();
         RefreshUI();
@@ -156,8 +162,7 @@ public class InventoryManager : MonoBehaviour
             selectedIndex = -1;
             RefreshUI();
 
-            if (selectedType == InventoryItemType.WholeNewspaper)
-                ItemUsed?.Invoke(selectedType);
+            ItemUsed?.Invoke(selectedType);
 
             return;
         }
