@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-public class Room1PrototypeUI : MonoBehaviour
+public class Room1PrototypeUI : MonoBehaviour, IRoom1View
 {
     private sealed class Hotspot
     {
