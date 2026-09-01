@@ -227,20 +227,69 @@ public static class Room1BatchSmokeTest
         Require(inventoryManager.ItemCount == itemCountAfterPhoto && photoAddedCount == 1,
             "Repeated photo fragment acquisition duplicated the item or ItemAdded event.");
 
-        Require(imageUI.CollectUsbFromDesk() == Room1FieldItemAcquisitionResult.Acquired,
-            "First USB acquisition did not return Acquired.");
-        Require(controller.RightDrawerOpen && !imageUI.UsbLayerVisible && !imageUI.UsbHotspotEnabled,
-            "USB acquisition closed its drawer or left its field object available.");
-        Require(imageUI.CollectUsbFromDesk() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+        int itemCountBeforeUsbChoice = inventoryManager.ItemCount;
+        imageUI.OpenUsbChoice();
+        Require(imageUI.UsbChoiceOpen && imageUI.IsDeskView &&
+                inventoryManager.ItemCount == itemCountBeforeUsbChoice &&
+                !inventory.HasItem(InventoryItemType.USB),
+            "Opening the USB choice acquired it or navigated away from Desk.");
+        imageUI.ChooseUsbInspect();
+        Require(imageUI.UsbInspectOpen && imageUI.UsbInspectUsesLibrarySprite &&
+                inventoryManager.ItemCount == itemCountBeforeUsbChoice,
+            "Inspecting the USB acquired it or did not use library.usbItem.");
+        imageUI.CloseUsbFieldOverlay();
+        Require(!imageUI.UsbChoiceOpen && !imageUI.UsbInspectOpen &&
+                inventoryManager.ItemCount == itemCountBeforeUsbChoice,
+            "Closing USB inspect mutated ownership.");
+        imageUI.OpenUsbChoice();
+        imageUI.CancelUsbChoice();
+        Require(!imageUI.UsbChoiceOpen && !imageUI.UsbInspectOpen &&
+                inventoryManager.ItemCount == itemCountBeforeUsbChoice,
+            "Cancelling the USB choice mutated ownership.");
+
+        imageUI.OpenUsbChoice();
+        imageUI.ShowPhone(false);
+        Require(!imageUI.UsbChoiceOpen && !imageUI.UsbInspectOpen &&
+                controller.LeftDrawerOpen && controller.RightDrawerOpen,
+            "A viewpoint change did not close the USB overlay or mutated drawer state.");
+        imageUI.NavigateBack();
+        Require(imageUI.IsDeskView && imageUI.UsbLayerVisible && imageUI.UsbHotspotEnabled,
+            "Returning to Desk after closing the USB overlay did not restore the unowned USB.");
+
+        int usbAddedCount = 0;
+        Action<InventoryItemType> countUsbAdded = type =>
+        {
+            if (type == InventoryItemType.USB)
+                usbAddedCount++;
+        };
+        inventoryManager.ItemAdded += countUsbAdded;
+        imageUI.OpenUsbChoice();
+        imageUI.ChooseUsbInspect();
+        Require(imageUI.ChooseUsbAcquire() == Room1FieldItemAcquisitionResult.Acquired,
+            "USB detail acquisition did not return Acquired.");
+        Require(imageUI.IsDeskView && controller.LeftDrawerOpen && controller.RightDrawerOpen &&
+                imageUI.LeftDrawerLayerVisible && imageUI.RightDrawerLayerVisible &&
+                !imageUI.UsbLayerVisible && !imageUI.UsbHotspotEnabled,
+            "USB acquisition navigated away, changed drawer state, or left its field object available.");
+        Require(inventoryManager.ItemCount == itemCountBeforeUsbChoice + 1 && usbAddedCount == 1 &&
+                inventory.HasItem(InventoryItemType.USB),
+            "USB acquisition did not add exactly one item/event.");
+        int itemCountAfterUsb = inventoryManager.ItemCount;
+        Require(imageUI.ChooseUsbAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
             "Repeated USB acquisition did not return AlreadyOwned.");
-        Require(inventory.HasItem(InventoryItemType.USB),
-            "USB was not retained in inventory.");
+        Require(inventoryManager.ItemCount == itemCountAfterUsb && usbAddedCount == 1,
+            "Repeated USB acquisition duplicated the item or ItemAdded event.");
+        inventoryManager.ItemAdded -= countUsbAdded;
 
         imageUI.ToggleRightDrawer();
         Require(controller.LeftDrawerOpen && !controller.RightDrawerOpen,
             "Closing the right drawer changed the left drawer state.");
         Require(imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible,
             "Closing the right drawer changed the left drawer presentation.");
+        imageUI.ToggleRightDrawer();
+        Require(controller.LeftDrawerOpen && controller.RightDrawerOpen &&
+                !imageUI.UsbLayerVisible && !imageUI.UsbHotspotEnabled,
+            "Closing and reopening the right drawer restored an owned USB.");
 
         controller.OpenDrawer();
         Require(controller.DrawerOpened && controller.RightDrawerOpen && controller.LeftDrawerOpen,

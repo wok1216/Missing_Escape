@@ -27,6 +27,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         PhoneGallery
     }
 
+    private enum FieldItemKind
+    {
+        None,
+        PhotoFragment,
+        Usb
+    }
+
     private sealed class Hotspot
     {
         public RoomView view;
@@ -84,13 +91,20 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private GameObject usbLayer;
     private Image usbLayerImage;
     private Text usbLayerLabel;
-    private GameObject photoFragmentChoiceOverlay;
-    private GameObject photoFragmentInspectOverlay;
-    private RectTransform photoChoiceInspectButton;
-    private RectTransform photoChoiceAcquireButton;
-    private RectTransform photoChoiceCancelButton;
-    private RectTransform photoInspectAcquireButton;
-    private RectTransform photoInspectCloseButton;
+    private GameObject fieldItemChoiceOverlay;
+    private GameObject fieldItemInspectOverlay;
+    private Text fieldChoiceTitle;
+    private Text fieldChoiceDescription;
+    private Text fieldInspectTitle;
+    private Text fieldInspectDescription;
+    private Image fieldInspectVisual;
+    private Text fieldInspectVisualLabel;
+    private RectTransform fieldChoiceInspectButton;
+    private RectTransform fieldChoiceAcquireButton;
+    private RectTransform fieldChoiceCancelButton;
+    private RectTransform fieldInspectAcquireButton;
+    private RectTransform fieldInspectCloseButton;
+    private FieldItemKind activeFieldItem;
     private string enteredPassword = string.Empty;
     private bool initialized;
 
@@ -104,10 +118,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     public bool UsbLayerVisible => usbLayer != null && usbLayer.activeSelf;
     public bool UsbHotspotEnabled => initialized && IsDeskView &&
         controller.RightDrawerOpen && !OwnsUsb();
-    public bool PhotoFragmentChoiceOpen => photoFragmentChoiceOverlay != null &&
-        photoFragmentChoiceOverlay.activeSelf;
-    public bool PhotoFragmentInspectOpen => photoFragmentInspectOverlay != null &&
-        photoFragmentInspectOverlay.activeSelf;
+    public bool PhotoFragmentChoiceOpen => activeFieldItem == FieldItemKind.PhotoFragment &&
+        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+    public bool PhotoFragmentInspectOpen => activeFieldItem == FieldItemKind.PhotoFragment &&
+        fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
+    public bool UsbChoiceOpen => activeFieldItem == FieldItemKind.Usb &&
+        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+    public bool UsbInspectOpen => activeFieldItem == FieldItemKind.Usb &&
+        fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
+    public bool UsbInspectUsesLibrarySprite => UsbInspectOpen &&
+        fieldInspectVisual != null && fieldInspectVisual.sprite == library.usbItem;
+    private bool FieldItemOverlayOpen => fieldItemChoiceOverlay != null &&
+        (fieldItemChoiceOverlay.activeSelf || fieldItemInspectOverlay.activeSelf);
 
     public void Initialize(
         Room1GameController roomController,
@@ -143,13 +165,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
 
-        if (PhotoFragmentChoiceOpen || PhotoFragmentInspectOpen)
+        if (FieldItemOverlayOpen)
         {
             magnifierRoot.gameObject.SetActive(false);
             ClearHotspotHighlights();
 
             if (Pointer.current.press.wasPressedThisFrame)
-                HandlePhotoFragmentOverlayPointer(pointerPosition);
+                HandleFieldItemOverlayPointer(pointerPosition);
 
             return;
         }
@@ -393,27 +415,27 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             TextAnchor.MiddleCenter, new Color(0.04f, 0.1f, 0.13f, 1f));
         Stretch(usbLayerLabel.rectTransform, 5f);
 
-        photoFragmentChoiceOverlay = CreateFieldOverlay("PhotoFragmentChoiceOverlay");
-        RectTransform choicePanel = CreateFieldPanel(photoFragmentChoiceOverlay.transform,
-            "오래된 사진 조각", "어떻게 할까?");
-        photoChoiceInspectButton = CreateFieldButton(choicePanel, "InspectButton", "확인한다",
+        fieldItemChoiceOverlay = CreateFieldOverlay("FieldItemChoiceOverlay");
+        RectTransform choicePanel = CreateFieldPanel(fieldItemChoiceOverlay.transform,
+            string.Empty, string.Empty, out fieldChoiceTitle, out fieldChoiceDescription);
+        fieldChoiceInspectButton = CreateFieldButton(choicePanel, "InspectButton", "확인한다",
             new Vector2(-250f, -105f));
-        photoChoiceAcquireButton = CreateFieldButton(choicePanel, "AcquireButton", "획득한다",
+        fieldChoiceAcquireButton = CreateFieldButton(choicePanel, "AcquireButton", "획득한다",
             new Vector2(0f, -105f));
-        photoChoiceCancelButton = CreateFieldButton(choicePanel, "CancelButton", "취소",
+        fieldChoiceCancelButton = CreateFieldButton(choicePanel, "CancelButton", "취소",
             new Vector2(250f, -105f));
 
-        photoFragmentInspectOverlay = CreateFieldOverlay("PhotoFragmentInspectOverlay");
-        RectTransform inspectPanel = CreateFieldPanel(photoFragmentInspectOverlay.transform,
-            "사진 조각", "흐릿한 오래된 단체사진의 왼쪽 조각이다.\n다음 방에서도 필요할 것 같다.");
-        CreatePhotoFragmentInspectVisual(inspectPanel);
-        photoInspectAcquireButton = CreateFieldButton(inspectPanel, "AcquireButton", "획득한다",
+        fieldItemInspectOverlay = CreateFieldOverlay("FieldItemInspectOverlay");
+        RectTransform inspectPanel = CreateFieldPanel(fieldItemInspectOverlay.transform,
+            string.Empty, string.Empty, out fieldInspectTitle, out fieldInspectDescription);
+        CreateFieldItemInspectVisual(inspectPanel);
+        fieldInspectAcquireButton = CreateFieldButton(inspectPanel, "AcquireButton", "획득한다",
             new Vector2(-140f, -150f));
-        photoInspectCloseButton = CreateFieldButton(inspectPanel, "CloseButton", "닫기",
+        fieldInspectCloseButton = CreateFieldButton(inspectPanel, "CloseButton", "닫기",
             new Vector2(140f, -150f));
 
-        photoFragmentChoiceOverlay.SetActive(false);
-        photoFragmentInspectOverlay.SetActive(false);
+        fieldItemChoiceOverlay.SetActive(false);
+        fieldItemInspectOverlay.SetActive(false);
         RefreshDeskDrawerPresentation();
     }
 
@@ -424,16 +446,17 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         return overlay.gameObject;
     }
 
-    private RectTransform CreateFieldPanel(Transform parent, string title, string description)
+    private RectTransform CreateFieldPanel(
+        Transform parent, string title, string description, out Text titleText, out Text descriptionText)
     {
         Image panel = CreateImage((RectTransform)parent, "Panel", new Color(0.07f, 0.065f, 0.055f, 0.98f));
         SetAnchoredRect(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(920f, 430f));
 
-        Text titleText = CreateText(panel.rectTransform, "Title", title, 38,
+        titleText = CreateText(panel.rectTransform, "Title", title, 38,
             TextAnchor.MiddleCenter, new Color(0.95f, 0.79f, 0.36f, 1f));
         SetAnchoredRect(titleText.rectTransform, new Vector2(0.5f, 0.78f), new Vector2(780f, 70f));
 
-        Text descriptionText = CreateText(panel.rectTransform, "Description", description, 27,
+        descriptionText = CreateText(panel.rectTransform, "Description", description, 27,
             TextAnchor.MiddleCenter, new Color(0.94f, 0.92f, 0.86f, 1f));
         SetAnchoredRect(descriptionText.rectTransform, new Vector2(0.5f, 0.57f), new Vector2(760f, 105f));
         return panel.rectTransform;
@@ -451,21 +474,15 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         return button.rectTransform;
     }
 
-    private void CreatePhotoFragmentInspectVisual(RectTransform panel)
+    private void CreateFieldItemInspectVisual(RectTransform panel)
     {
-        Image visual = CreateImage(panel, "ItemVisual",
-            library.photoFragmentItem != null ? Color.white : new Color(0.78f, 0.62f, 0.28f, 1f));
-        SetAnchoredRect(visual.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(180f, 105f));
-        visual.rectTransform.anchoredPosition = new Vector2(0f, -28f);
-        visual.sprite = library.photoFragmentItem;
-        visual.preserveAspect = true;
-
-        if (library.photoFragmentItem == null)
-        {
-            Text label = CreateText(visual.rectTransform, "PlaceholderLabel", "사진 조각", 24,
-                TextAnchor.MiddleCenter, new Color(0.12f, 0.08f, 0.03f, 1f));
-            Stretch(label.rectTransform, 6f);
-        }
+        fieldInspectVisual = CreateImage(panel, "ItemVisual", Color.white);
+        SetAnchoredRect(fieldInspectVisual.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(180f, 105f));
+        fieldInspectVisual.rectTransform.anchoredPosition = new Vector2(0f, -28f);
+        fieldInspectVisual.preserveAspect = true;
+        fieldInspectVisualLabel = CreateText(fieldInspectVisual.rectTransform, "PlaceholderLabel", string.Empty, 24,
+            TextAnchor.MiddleCenter, new Color(0.12f, 0.08f, 0.03f, 1f));
+        Stretch(fieldInspectVisualLabel.rectTransform, 6f);
     }
 
     private void CreateClearOverlay()
@@ -563,7 +580,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             "오래된 단체사진 조각 확인", OpenPhotoFragmentChoice,
             () => controller.LeftDrawerOpen && !OwnsPhotoFragment());
         AddHotspot(RoomView.Desk, usbLayerImage.rectTransform,
-            "서랍 안 USB 챙기기", () => CollectUsbFromDesk(),
+            "서랍 안 USB 확인", OpenUsbChoice,
             () => controller.RightDrawerOpen && !OwnsUsb());
 
         AddPixelHotspot(RoomView.RightWall, 320f, 120f, 810f, 660f,
@@ -625,49 +642,108 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     public void OpenPhotoFragmentChoice()
     {
-        if (!PhotoFragmentHotspotEnabled)
-            return;
+        if (PhotoFragmentHotspotEnabled)
+            OpenFieldItemChoice(FieldItemKind.PhotoFragment);
+    }
 
-        photoFragmentInspectOverlay.SetActive(false);
-        photoFragmentChoiceOverlay.SetActive(true);
-        photoFragmentChoiceOverlay.transform.SetAsLastSibling();
+    public void OpenUsbChoice()
+    {
+        if (UsbHotspotEnabled)
+            OpenFieldItemChoice(FieldItemKind.Usb);
+    }
+
+    private void OpenFieldItemChoice(FieldItemKind item)
+    {
+        activeFieldItem = item;
+        ConfigureFieldItemPresentation(item);
+        fieldItemInspectOverlay.SetActive(false);
+        fieldItemChoiceOverlay.SetActive(true);
+        fieldItemChoiceOverlay.transform.SetAsLastSibling();
         magnifierRoot.gameObject.SetActive(false);
     }
 
     public void ChoosePhotoFragmentInspect()
     {
-        if (!PhotoFragmentChoiceOpen)
+        ChooseFieldItemInspect(FieldItemKind.PhotoFragment);
+    }
+
+    public void ChooseUsbInspect()
+    {
+        ChooseFieldItemInspect(FieldItemKind.Usb);
+    }
+
+    private void ChooseFieldItemInspect(FieldItemKind item)
+    {
+        if (activeFieldItem != item || !fieldItemChoiceOverlay.activeSelf)
             return;
 
-        photoFragmentChoiceOverlay.SetActive(false);
-        photoFragmentInspectOverlay.SetActive(true);
-        photoFragmentInspectOverlay.transform.SetAsLastSibling();
+        ConfigureFieldItemPresentation(item);
+        fieldItemChoiceOverlay.SetActive(false);
+        fieldItemInspectOverlay.SetActive(true);
+        fieldItemInspectOverlay.transform.SetAsLastSibling();
     }
 
     public Room1FieldItemAcquisitionResult ChoosePhotoFragmentAcquire()
     {
-        Room1FieldItemAcquisitionResult result = controller.AcquirePhotoFragment();
+        return AcquireFieldItem(FieldItemKind.PhotoFragment);
+    }
+
+    public Room1FieldItemAcquisitionResult ChooseUsbAcquire()
+    {
+        return AcquireFieldItem(FieldItemKind.Usb);
+    }
+
+    private Room1FieldItemAcquisitionResult AcquireFieldItem(FieldItemKind item)
+    {
+        Room1FieldItemAcquisitionResult result = item == FieldItemKind.PhotoFragment
+            ? controller.AcquirePhotoFragment()
+            : controller.AcquireUsb();
+
+        CloseFieldItemOverlay();
+        RefreshDeskDrawerPresentation();
 
         switch (result)
         {
             case Room1FieldItemAcquisitionResult.Acquired:
-                ClosePhotoFragmentFieldOverlay();
-                RefreshDeskDrawerPresentation();
-                ShowMessage("사진 조각을 인벤토리에 넣었다. 다음 방에서도 필요할 것 같다.");
+                ShowMessage(item == FieldItemKind.PhotoFragment
+                    ? "사진 조각을 인벤토리에 넣었다. 다음 방에서도 필요할 것 같다."
+                    : "USB를 인벤토리에 넣었다.");
                 break;
             case Room1FieldItemAcquisitionResult.AlreadyOwned:
-                ClosePhotoFragmentFieldOverlay();
-                RefreshDeskDrawerPresentation();
-                ShowMessage("이미 챙긴 사진 조각이다.");
+                ShowMessage(item == FieldItemKind.PhotoFragment
+                    ? "이미 챙긴 사진 조각이다."
+                    : "이미 챙긴 USB다.");
                 break;
             default:
-                ClosePhotoFragmentFieldOverlay();
-                RefreshDeskDrawerPresentation();
-                ShowMessage("사진 조각을 챙길 수 없다. 인벤토리를 확인하자.");
+                ShowMessage(item == FieldItemKind.PhotoFragment
+                    ? "사진 조각을 챙길 수 없다. 인벤토리를 확인하자."
+                    : "USB를 챙길 수 없다. 인벤토리를 확인하자.");
                 break;
         }
 
         return result;
+    }
+
+    private void ConfigureFieldItemPresentation(FieldItemKind item)
+    {
+        bool isPhoto = item == FieldItemKind.PhotoFragment;
+        Sprite sprite = isPhoto ? library.photoFragmentItem : library.usbItem;
+        string name = isPhoto ? "사진 조각" : "USB";
+
+        fieldChoiceTitle.text = isPhoto ? "오래된 사진 조각" : name;
+        fieldChoiceDescription.text = "어떻게 할까?";
+        fieldInspectTitle.text = name;
+        fieldInspectDescription.text = isPhoto
+            ? "흐릿한 오래된 단체사진의 왼쪽 조각이다.\n다음 방에서도 필요할 것 같다."
+            : "작은 USB 메모리다. 사건과 관련된 자료가 들어 있을 것 같다.";
+        fieldInspectVisual.sprite = sprite;
+        fieldInspectVisual.color = sprite != null
+            ? Color.white
+            : isPhoto
+                ? new Color(0.78f, 0.62f, 0.28f, 1f)
+                : new Color(0.3f, 0.62f, 0.72f, 0.98f);
+        fieldInspectVisualLabel.text = name;
+        fieldInspectVisualLabel.gameObject.SetActive(sprite == null);
     }
 
     public void CancelPhotoFragmentChoice()
@@ -675,38 +751,50 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         ClosePhotoFragmentFieldOverlay();
     }
 
+    public void CancelUsbChoice()
+    {
+        CloseUsbFieldOverlay();
+    }
+
     public void ClosePhotoFragmentFieldOverlay()
     {
-        if (photoFragmentChoiceOverlay != null)
-            photoFragmentChoiceOverlay.SetActive(false);
-        if (photoFragmentInspectOverlay != null)
-            photoFragmentInspectOverlay.SetActive(false);
+        if (activeFieldItem == FieldItemKind.PhotoFragment)
+            CloseFieldItemOverlay();
     }
 
-    public Room1FieldItemAcquisitionResult CollectUsbFromDesk()
+    public void CloseUsbFieldOverlay()
     {
-        Room1FieldItemAcquisitionResult result = controller.CollectUsb();
-        RefreshDeskDrawerPresentation();
-        return result;
+        if (activeFieldItem == FieldItemKind.Usb)
+            CloseFieldItemOverlay();
     }
 
-    private void HandlePhotoFragmentOverlayPointer(Vector2 pointerPosition)
+    private void CloseFieldItemOverlay()
     {
-        if (PhotoFragmentChoiceOpen)
+        if (fieldItemChoiceOverlay != null)
+            fieldItemChoiceOverlay.SetActive(false);
+        if (fieldItemInspectOverlay != null)
+            fieldItemInspectOverlay.SetActive(false);
+        activeFieldItem = FieldItemKind.None;
+    }
+
+    private void HandleFieldItemOverlayPointer(Vector2 pointerPosition)
+    {
+        FieldItemKind item = activeFieldItem;
+        if (fieldItemChoiceOverlay.activeSelf)
         {
-            if (ContainsPointer(photoChoiceInspectButton, pointerPosition))
-                ChoosePhotoFragmentInspect();
-            else if (ContainsPointer(photoChoiceAcquireButton, pointerPosition))
-                ChoosePhotoFragmentAcquire();
-            else if (ContainsPointer(photoChoiceCancelButton, pointerPosition))
-                CancelPhotoFragmentChoice();
+            if (ContainsPointer(fieldChoiceInspectButton, pointerPosition))
+                ChooseFieldItemInspect(item);
+            else if (ContainsPointer(fieldChoiceAcquireButton, pointerPosition))
+                AcquireFieldItem(item);
+            else if (ContainsPointer(fieldChoiceCancelButton, pointerPosition))
+                CloseFieldItemOverlay();
             return;
         }
 
-        if (ContainsPointer(photoInspectAcquireButton, pointerPosition))
-            ChoosePhotoFragmentAcquire();
-        else if (ContainsPointer(photoInspectCloseButton, pointerPosition))
-            ClosePhotoFragmentFieldOverlay();
+        if (ContainsPointer(fieldInspectAcquireButton, pointerPosition))
+            AcquireFieldItem(item);
+        else if (ContainsPointer(fieldInspectCloseButton, pointerPosition))
+            CloseFieldItemOverlay();
     }
 
     private bool ContainsPointer(RectTransform rect, Vector2 pointerPosition)
@@ -756,8 +844,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             : new Color(0.3f, 0.62f, 0.72f, 0.98f);
         usbLayerLabel.gameObject.SetActive(library.usbItem == null);
 
-        if (OwnsPhotoFragment())
-            ClosePhotoFragmentFieldOverlay();
+        if ((OwnsPhotoFragment() && activeFieldItem == FieldItemKind.PhotoFragment) ||
+            (OwnsUsb() && activeFieldItem == FieldItemKind.Usb))
+            CloseFieldItemOverlay();
     }
 
     private void InspectDoorKeypad()
@@ -812,7 +901,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void SetView(RoomView nextView, bool rememberCurrent)
     {
-        ClosePhotoFragmentFieldOverlay();
+        CloseFieldItemOverlay();
 
         if (hasCurrentView && nextView == currentView)
         {
