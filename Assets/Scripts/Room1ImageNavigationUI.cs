@@ -193,6 +193,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
 
+        if (IsPointerBlockedByInventory(pointerPosition))
+        {
+            magnifierRoot.gameObject.SetActive(false);
+            ClearHotspotHighlights();
+            return;
+        }
+
         if (FieldItemOverlayOpen)
         {
             magnifierRoot.gameObject.SetActive(false);
@@ -201,13 +208,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             if (Pointer.current.press.wasPressedThisFrame)
                 HandleFieldItemOverlayPointer(pointerPosition);
 
-            return;
-        }
-
-        if (inventory != null && inventory.IsPointerOverInventory(pointerPosition))
-        {
-            magnifierRoot.gameObject.SetActive(false);
-            ClearHotspotHighlights();
             return;
         }
 
@@ -261,6 +261,14 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             hotspot.action?.Invoke();
             return;
         }
+    }
+
+    public bool IsPointerBlockedByInventory(Vector2 screenPosition)
+    {
+        // A consumed outside click stays blocked even though it already closed the panel.
+        return inventory != null &&
+            (inventory.ConsumedPointerDownThisFrame ||
+             inventory.IsPointerOverInventory(screenPosition));
     }
 
     public void HideCollectible(InventoryItemType type)

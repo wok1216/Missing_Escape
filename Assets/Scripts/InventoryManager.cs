@@ -15,6 +15,8 @@ public enum InventoryItemType
     PhotoFragment
 }
 
+// Inventory must claim pointer-down before room views evaluate the same frame.
+[DefaultExecutionOrder(-1000)]
 public class InventoryManager : MonoBehaviour, IInventoryAccess
 {
     private sealed class InventoryEntry
@@ -63,11 +65,13 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     private bool detailOpen;
     private bool hoverVisible;
     private int cardIndex = -1;
+    private int consumedPointerDownFrame = -1;
 
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
     public bool IsCardOpen => IsOpen && cardOpen && !detailOpen;
     public bool IsDetailOpen => IsOpen && detailOpen;
     public bool IsHoverVisible => IsOpen && hoverVisible;
+    public bool ConsumedPointerDownThisFrame => consumedPointerDownFrame == Time.frameCount;
     public int ItemCount => items.Count;
     public int SlotCapacity => slotBackgrounds.Count;
     public int SlotColumns => slotGrid != null ? slotGrid.constraintCount : 0;
@@ -136,56 +140,73 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
         UpdatePointerHover(pointerPosition);
 
-        if (!Pointer.current.press.wasPressedThisFrame)
-            return;
+        if (Pointer.current.press.wasPressedThisFrame)
+            ProcessPointerDown(pointerPosition);
+    }
 
+    public bool ProcessPointerDown(Vector2 screenPosition)
+    {
         if (inventoryButtonRect != null &&
-            RectTransformUtility.RectangleContainsScreenPoint(inventoryButtonRect, pointerPosition))
+            RectTransformUtility.RectangleContainsScreenPoint(inventoryButtonRect, screenPosition))
         {
+            MarkPointerDownConsumed();
             if (IsOpen)
                 Close();
             else
                 Open();
-            return;
+            return true;
         }
 
         if (!IsOpen)
-            return;
+            return false;
 
-        if (detailOpen && Contains(backButtonRect, pointerPosition))
+        MarkPointerDownConsumed();
+
+        if (detailOpen && Contains(backButtonRect, screenPosition))
         {
             BackFromDetail();
-            return;
+            return true;
         }
 
         if (cardOpen)
         {
-            if (Contains(useButtonRect, pointerPosition))
+            if (Contains(useButtonRect, screenPosition))
             {
                 UseCardItem();
-                return;
+                return true;
             }
-            if (Contains(confirmButtonRect, pointerPosition))
+            if (Contains(confirmButtonRect, screenPosition))
             {
                 ConfirmCard();
-                return;
+                return true;
             }
-            if (Contains(cancelButtonRect, pointerPosition))
+            if (Contains(cancelButtonRect, screenPosition))
             {
                 CancelCard();
-                return;
+                return true;
             }
         }
 
         for (int i = 0; i < slotBackgrounds.Count; i++)
         {
             if (!RectTransformUtility.RectangleContainsScreenPoint(
-                    slotBackgrounds[i].rectTransform, pointerPosition))
+                    slotBackgrounds[i].rectTransform, screenPosition))
                 continue;
 
             SelectSlot(i);
-            return;
+            return true;
         }
+
+        if (IsPointerOverInventory(screenPosition))
+            return true;
+
+        Close();
+        return true;
+    }
+
+    private void MarkPointerDownConsumed()
+    {
+        consumedPointerDownFrame = Time.frameCount;
     }
 
     public void Open()

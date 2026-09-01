@@ -98,6 +98,7 @@ public static class Room1BatchSmokeTest
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
             TestCompactInventoryPresentation(inventoryManager, inventory);
+            TestOutsideInventoryPointerConsumption(imageUI, inventoryManager, inventory);
             TestPhoneAndNewspaperFieldItems(controller, imageUI, inventoryManager, inventory);
             TestDeskDrawerObjects(controller, imageUI, inventoryManager, inventory);
             TestOwnedInventoryActions(controller, imageUI, inventoryManager, inventory);
@@ -198,6 +199,42 @@ public static class Room1BatchSmokeTest
                 selected == InventoryItemType.TornPiece,
             "Bag close mutated ownership/events/selection or left transient UI open.");
         inventoryManager.ItemUsed -= countUsed;
+        inventory.ClearSelection();
+    }
+
+    private static void TestOutsideInventoryPointerConsumption(
+        Room1ImageNavigationUI imageUI,
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(inventory.TrySelectItem(InventoryItemType.TornPiece),
+            "Outside-click setup could not select an owned inventory item.");
+
+        int itemCount = inventoryManager.ItemCount;
+        int eventCount = 0;
+        Action<InventoryItemType> countEvent = _ => eventCount++;
+        inventoryManager.ItemAdded += countEvent;
+        inventoryManager.ItemCombined += countEvent;
+        inventoryManager.ItemUsed += countEvent;
+
+        inventoryManager.Open();
+        Vector2 outsidePoint = new Vector2(1f, Mathf.Max(1f, Screen.height - 1f));
+        Require(!inventoryManager.IsPointerOverInventory(outsidePoint),
+            "Outside-click test point unexpectedly overlapped inventory chrome.");
+        Require(inventoryManager.ProcessPointerDown(outsidePoint),
+            "Open inventory did not consume an outside pointer-down.");
+        Require(!inventoryManager.IsOpen && inventoryManager.ConsumedPointerDownThisFrame,
+            "Outside pointer-down did not close inventory and mark the input consumed.");
+        Require(imageUI.IsPointerBlockedByInventory(outsidePoint),
+            "ROOM1 did not block the consumed outside pointer-down from reaching room hotspots.");
+        Require(inventoryManager.ItemCount == itemCount && eventCount == 0 &&
+                inventory.TryGetSelectedItem(out InventoryItemType selected) &&
+                selected == InventoryItemType.TornPiece,
+            "Outside inventory close mutated ownership, events, or selection.");
+
+        inventoryManager.ItemAdded -= countEvent;
+        inventoryManager.ItemCombined -= countEvent;
+        inventoryManager.ItemUsed -= countEvent;
         inventory.ClearSelection();
     }
 
