@@ -73,6 +73,26 @@ public static class InventoryItemPresentationCatalog
                     "다음 방까지 보관해야 할 오래된 사진 조각이다.",
                     "오래된 단체사진의 왼쪽 조각이다. 나머지 조각을 찾을 때까지 가지고 가자.",
                     InventoryCardAction.Inspect);
+            case InventoryItemType.OldMetalHook:
+                return new InventoryItemPresentation(
+                    "낡은 금속 갈고리",
+                    "무언가 걸어 당길 수 있는 낡은 갈고리다.",
+                    "끝이 구부러진 낡은 금속 갈고리다. 손이 닿지 않는 곳에 쓸 수 있을 것 같다.",
+                    InventoryCardAction.Inspect);
+            case InventoryItemType.SinkPhotoX:
+                return CreateSinkPhoto("X");
+            case InventoryItemType.SinkPhotoY:
+                return CreateSinkPhoto("Y");
+            case InventoryItemType.SinkPhotoZ:
+                return CreateSinkPhoto("Z");
+            case InventoryItemType.SinkPhotoW:
+                return CreateSinkPhoto("W");
+            case InventoryItemType.RightOldPhotoFragment:
+                return new InventoryItemPresentation(
+                    "사진 조각 (오른쪽)",
+                    "흐릿한 오래된 사진의 오른쪽 조각이다.",
+                    "한 사람이 찍힌 흐릿한 오래된 사진 조각이다. 왼쪽 조각과는 별도로 보관해야 한다.",
+                    InventoryCardAction.Inspect);
             default:
                 string fallbackName = type.ToString();
                 return new InventoryItemPresentation(
@@ -81,5 +101,14 @@ public static class InventoryItemPresentationCatalog
                     $"{fallbackName}에 대한 자세한 정보는 아직 없다.",
                     InventoryCardAction.Inspect);
         }
+    }
+
+    private static InventoryItemPresentation CreateSinkPhoto(string label)
+    {
+        return new InventoryItemPresentation(
+            "싱크대 사진 " + label,
+            "암실 확대기로 확인할 수 있는 젖은 사진이다.",
+            "싱크대에서 건진 사진 " + label + "이다. 확대기로 비춰 보면 단서를 읽을 수 있을 것 같다.",
+            InventoryCardAction.Inspect);
     }
 }

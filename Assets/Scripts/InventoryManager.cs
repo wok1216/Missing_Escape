@@ -12,7 +12,13 @@ public enum InventoryItemType
     Phone,
     USB,
     Newspaper,
-    PhotoFragment
+    PhotoFragment,
+    OldMetalHook,
+    SinkPhotoX,
+    SinkPhotoY,
+    SinkPhotoZ,
+    SinkPhotoW,
+    RightOldPhotoFragment
 }
 
 // Inventory must claim pointer-down before room views evaluate the same frame.

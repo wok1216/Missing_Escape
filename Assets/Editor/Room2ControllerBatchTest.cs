@@ -1,0 +1,185 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+public static class Room2ControllerBatchTest
+{
+    [MenuItem("Tools/Room 2/Run Controller Test")]
+    public static void Run()
+    {
+        int exitCode = 0;
+
+        try
+        {
+            TestRejectsMissingInventory();
+            TestItemTargetsAndRetainedItems();
+            TestOneTimeCollectionsAndMappings();
+            TestKeypadAndOnwardEligibility();
+            Debug.Log("[Room2ControllerBatchTest] PASS - ROOM2 controller behaviors completed.");
+        }
+        catch (Exception exception)
+        {
+            exitCode = 1;
+            Debug.LogException(exception);
+        }
+
+        if (Application.isBatchMode)
+            EditorApplication.Exit(exitCode);
+    }
+
+    private static void TestRejectsMissingInventory()
+    {
+        bool threw = false;
+        try
+        {
+            _ = new Room2GameController(null);
+        }
+        catch (ArgumentNullException)
+        {
+            threw = true;
+        }
+
+        Require(threw, "ROOM2 controller silently accepted a missing inventory dependency.");
+    }
+
+    private static void TestItemTargetsAndRetainedItems()
+    {
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
+
+        Require(controller.UseItemOnTarget(InventoryItemType.Phone, Room2ItemUseTarget.Computer) ==
+                    ItemUseResult.WrongItem,
+            "Computer accepted an unrelated item.");
+        Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
+                    ItemUseResult.MissingPrerequisite,
+            "Computer accepted a USB that was not actually carried.");
+        inventory.AddItemOnce(InventoryItemType.USB, null);
+        Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
+                    ItemUseResult.Success && controller.Rules.IsMemoAvailable,
+            "Carried USB did not reveal the computer memo.");
+        Require(inventory.HasItem(InventoryItemType.USB), "USB was consumed by computer use.");
+        Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
+                    ItemUseResult.AlreadyComplete,
+            "Repeated USB use did not preserve the reopenable memo state.");
+
+        Require(controller.TryDrainSinkByHand() == Room2ActionResult.IncorrectInput,
+            "Hand use drained the sink.");
+        Require(controller.UseItemOnTarget(InventoryItemType.OldMetalHook, Room2ItemUseTarget.Sink) ==
+                    ItemUseResult.MissingPrerequisite,
+            "Uncarried hook drained the sink.");
+        Require(controller.CollectHook() == Room2ActionResult.Success &&
+                    inventory.HasItem(InventoryItemType.OldMetalHook),
+            "Hook collection did not add the hook once.");
+        Require(controller.CollectHook() == Room2ActionResult.AlreadyComplete && inventory.AddCount == 2,
+            "Repeated hook collection duplicated the hook.");
+        Require(controller.UseItemOnTarget(InventoryItemType.OldMetalHook, Room2ItemUseTarget.Sink) ==
+                    ItemUseResult.Success && controller.Rules.IsSinkDrained,
+            "Carried hook did not drain the sink.");
+        Require(inventory.HasItem(InventoryItemType.OldMetalHook), "Hook was consumed by sink use.");
+    }
+
+    private static void TestOneTimeCollectionsAndMappings()
+    {
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
+
+        Require(controller.CollectSinkPhotos() == Room2ActionResult.MissingPrerequisite,
+            "Photos were collected before the sink drained.");
+        Require(controller.CollectHook() == Room2ActionResult.Success,
+            "Photo setup could not collect hook.");
+        Require(controller.UseItemOnTarget(InventoryItemType.OldMetalHook, Room2ItemUseTarget.Sink) ==
+                    ItemUseResult.Success,
+            "Photo setup could not drain sink.");
+        Require(controller.CollectSinkPhotos() == Room2ActionResult.Success,
+            "Drained sink did not add its photos.");
+        Require(inventory.AddCount == 5 && inventory.HasItem(InventoryItemType.SinkPhotoX) &&
+                    inventory.HasItem(InventoryItemType.SinkPhotoY) &&
+                    inventory.HasItem(InventoryItemType.SinkPhotoZ) &&
+                    inventory.HasItem(InventoryItemType.SinkPhotoW),
+            "Sink collection did not add four distinct photos exactly once.");
+        Require(controller.CollectSinkPhotos() == Room2ActionResult.AlreadyComplete && inventory.AddCount == 5,
+            "Repeated photo collection duplicated an inventory item.");
+        Require(controller.UseItemOnTarget(InventoryItemType.PhotoFragment, Room2ItemUseTarget.Enlarger) ==
+                    ItemUseResult.WrongItem,
+            "Enlarger accepted an old-photo fragment.");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoX, 1);
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoY, 2);
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoZ, 3);
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoW, 4);
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhotoX, Room2ItemUseTarget.Enlarger) ==
+                    ItemUseResult.AlreadyComplete,
+            "Repeated X use did not preserve its mapping state.");
+        Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.Success &&
+                    inventory.HasItem(InventoryItemType.RightOldPhotoFragment),
+            "Right old-photo fragment was not added.");
+        Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.AlreadyComplete,
+            "Repeated right fragment collection was not idempotent.");
+    }
+
+    private static void TestKeypadAndOnwardEligibility()
+    {
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
+
+        Require(controller.SubmitKeypad("0000") == Room2ActionResult.IncorrectInput,
+            "Wrong keypad code unlocked the exit.");
+        Require(controller.SubmitKeypad("3412") == Room2ActionResult.Success && controller.Rules.IsExitUnlocked,
+            "Keypad 3412 did not unlock the exit.");
+        Require(controller.CheckOnwardEligibility() == Room2OnwardResult.MissingLeftPiece,
+            "Onward gate did not require the real carried left fragment.");
+        inventory.AddItemOnce(InventoryItemType.PhotoFragment, null);
+        Require(controller.CheckOnwardEligibility() == Room2OnwardResult.MissingRightPiece,
+            "Onward gate did not require the real carried right fragment.");
+        Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.Success &&
+                    controller.CheckOnwardEligibility() == Room2OnwardResult.Eligible,
+            "Both separately carried old-photo fragments did not allow onward eligibility.");
+    }
+
+    private static void AssertPhotoMapping(
+        Room2GameController controller,
+        FakeInventoryAccess inventory,
+        InventoryItemType photo,
+        int expectedMapping)
+    {
+        Require(controller.UseItemOnTarget(photo, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success,
+            "Enlarger did not reveal carried photo " + photo + ".");
+        Require(inventory.HasItem(photo), "Enlarger consumed photo " + photo + ".");
+        Require(controller.TryGetPhotoMapping(photo, out int mapping) && mapping == expectedMapping,
+            "Revealed mapping was unavailable for reinspection on " + photo + ".");
+    }
+
+    private sealed class FakeInventoryAccess : IInventoryAccess
+    {
+        private readonly HashSet<InventoryItemType> items = new HashSet<InventoryItemType>();
+
+        public int AddCount { get; private set; }
+
+        public bool HasItem(InventoryItemType type) => items.Contains(type);
+
+        public bool AddItemOnce(InventoryItemType type, Sprite sprite)
+        {
+            if (!items.Add(type))
+                return false;
+
+            AddCount++;
+            return true;
+        }
+
+        public bool TrySelectItem(InventoryItemType type) => HasItem(type);
+        public bool TryGetSelectedItem(out InventoryItemType type)
+        {
+            type = default(InventoryItemType);
+            return false;
+        }
+        public void ClearSelection() { }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}
+#endif
