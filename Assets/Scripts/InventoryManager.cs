@@ -39,11 +39,13 @@ public class InventoryManager : MonoBehaviour
     private readonly List<InventoryEntry> items = new List<InventoryEntry>();
     private readonly List<Image> slotBackgrounds = new List<Image>();
     private readonly List<Image> slotIcons = new List<Image>();
+    private readonly List<Text> slotLabels = new List<Text>();
 
     private int selectedIndex = -1;
     private Sprite wholeNewspaperSprite;
     private RectTransform inventoryButtonRect;
     private GameObject inventoryPanel;
+    private Font inventoryFont;
 
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
     public int ItemCount => items.Count;
@@ -71,6 +73,7 @@ public class InventoryManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        inventoryFont = CreateRuntimeFont();
         FindAndHideWholeNewspaper();
         CreateInventoryUI();
         RefreshUI();
@@ -309,6 +312,25 @@ public class InventoryManager : MonoBehaviour
         iconImage.raycastTarget = false;
         iconImage.enabled = false;
         slotIcons.Add(iconImage);
+
+        GameObject labelObject = new GameObject("ItemLabel");
+        labelObject.transform.SetParent(slotObject.transform, false);
+        RectTransform labelRect = labelObject.AddComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(4f, 4f);
+        labelRect.offsetMax = new Vector2(-4f, -4f);
+
+        Text label = labelObject.AddComponent<Text>();
+        label.font = inventoryFont;
+        label.fontSize = 11;
+        label.alignment = TextAnchor.LowerCenter;
+        label.color = Color.white;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        label.raycastTarget = false;
+        label.enabled = false;
+        slotLabels.Add(label);
     }
 
     private void CreateInventoryButton(Transform canvasTransform)
@@ -380,8 +402,43 @@ public class InventoryManager : MonoBehaviour
             bool hasItem = i < items.Count;
             slotIcons[i].enabled = hasItem;
             slotIcons[i].sprite = hasItem ? items[i].sprite : null;
+            slotLabels[i].enabled = hasItem;
+            slotLabels[i].text = hasItem ? GetItemLabel(items[i].type) : string.Empty;
+            slotLabels[i].fontSize = hasItem && items[i].sprite == null ? 15 : 11;
+            slotLabels[i].alignment = hasItem && items[i].sprite == null
+                ? TextAnchor.MiddleCenter
+                : TextAnchor.LowerCenter;
             slotBackgrounds[i].color = i == selectedIndex ? SelectedSlotColor() : NormalSlotColor();
         }
+    }
+
+    private static string GetItemLabel(InventoryItemType type)
+    {
+        switch (type)
+        {
+            case InventoryItemType.Phone: return "휴대폰";
+            case InventoryItemType.USB: return "USB";
+            case InventoryItemType.Newspaper: return "신문";
+            case InventoryItemType.PhotoFragment: return "사진\n조각";
+            case InventoryItemType.TornNewspaper: return "찢어진\n신문";
+            case InventoryItemType.TornPiece: return "신문\n조각";
+            case InventoryItemType.WholeNewspaper: return "완성된\n신문";
+            default: return type.ToString();
+        }
+    }
+
+    private static Font CreateRuntimeFont()
+    {
+        string[] preferredFonts =
+        {
+            "Apple SD Gothic Neo",
+            "Malgun Gothic",
+            "Noto Sans CJK KR",
+            "Arial Unicode MS",
+            "Arial"
+        };
+
+        return Font.CreateDynamicFontFromOSFont(preferredFonts, 18);
     }
 
     private static Color NormalSlotColor()

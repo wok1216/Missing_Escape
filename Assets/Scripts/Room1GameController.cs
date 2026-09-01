@@ -13,8 +13,10 @@ public class Room1GameController : MonoBehaviour
     public bool PhoneCollected => inventory != null && inventory.HasItem(InventoryItemType.Phone);
     public bool UsbCollected => inventory != null && inventory.HasItem(InventoryItemType.USB);
     public bool NewspaperCollected => inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
+    public bool PhotoFragmentCollected => inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
 
-    private const string PhonePassword = "0004";
+    private const string PhonePassword = "5711";
+    private const string DoorPassword = "736";
 
     private InventoryManager inventory;
     private IRoom1View roomUI;
@@ -146,18 +148,24 @@ public class Room1GameController : MonoBehaviour
         CollectRoomItem(InventoryItemType.USB, imageLibrary != null ? imageLibrary.usbItem : null, "USB");
     }
 
+    public void CollectPhotoFragment()
+    {
+        CollectRoomItem(InventoryItemType.PhotoFragment,
+            imageLibrary != null ? imageLibrary.photoFragmentItem : null, "오래된 사진 조각");
+    }
+
     public bool SubmitPhonePassword(string enteredPassword)
     {
         if (enteredPassword != PhonePassword)
         {
-            ShowMessage("비밀번호가 틀렸다. 힌트는 ‘사라진 사람의 수’다.");
+            ShowMessage("비밀번호가 틀렸다. 잠금화면의 힌트대로 To Do List를 다시 살펴보자.");
             return false;
         }
 
         if (!PhoneUnlocked)
         {
             PhoneUnlocked = true;
-            Debug.Log("1번 방 진행: 휴대전화 암호 0004 해제", this);
+            Debug.Log("1번 방 진행: 휴대전화 암호 5711 해제", this);
         }
 
         roomUI.ShowPhoneHome();
@@ -184,6 +192,25 @@ public class Room1GameController : MonoBehaviour
         Debug.Log("1번 방 진행: 출입문 잠금 해제", this);
     }
 
+    public bool SubmitDoorPassword(string enteredPassword)
+    {
+        if (enteredPassword != DoorPassword)
+        {
+            ShowMessage("문 비밀번호가 틀렸다. 휴대전화 갤러리의 격자 힌트를 다시 확인하자.");
+            return false;
+        }
+
+        if (!DoorUnlocked)
+        {
+            DoorUnlocked = true;
+            roomUI.SetDoorUnlocked(true);
+            Debug.Log("1번 방 진행: 문 비밀번호 736 해제", this);
+        }
+
+        ShowMessage("전자 잠금장치에 초록불이 들어왔다. 이제 문을 열 수 있다.");
+        return true;
+    }
+
     public void TryExitRoom()
     {
         if (!DoorUnlocked)
@@ -192,9 +219,9 @@ public class Room1GameController : MonoBehaviour
             return;
         }
 
-        if (!PhoneCollected || !UsbCollected || !NewspaperCollected)
+        if (!PhoneCollected || !UsbCollected || !NewspaperCollected || !PhotoFragmentCollected)
         {
-            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문을 모두 챙겨야 한다.");
+            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문, 사진 조각을 모두 챙겨야 한다.");
             return;
         }
 
@@ -236,6 +263,9 @@ public class Room1GameController : MonoBehaviour
                 break;
             case InventoryItemType.USB:
                 ShowMessage("ROOM 1에서 찾은 USB다. 다음 방의 컴퓨터에 연결할 수 있을 것 같다.");
+                break;
+            case InventoryItemType.PhotoFragment:
+                ShowMessage("흐릿한 단체사진의 왼쪽 조각이다. 다른 방에서 나머지 조각을 찾아야 한다.");
                 break;
         }
     }

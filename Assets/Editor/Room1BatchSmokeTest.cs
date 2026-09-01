@@ -57,7 +57,7 @@ public static class Room1BatchSmokeTest
                 "Phone was not added to the inventory.");
 
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
-            Require(controller.SubmitPhonePassword("0004"), "Correct phone password was rejected.");
+            Require(controller.SubmitPhonePassword("5711"), "Correct phone password was rejected.");
             Require(controller.PhoneUnlocked, "Phone did not unlock.");
 
             controller.ReadNewspaper();
@@ -65,7 +65,12 @@ public static class Room1BatchSmokeTest
             Require(InventoryManager.Instance.HasItem(InventoryItemType.Newspaper),
                 "Newspaper was not added to the inventory.");
 
-            controller.UnlockDoorFromPhone();
+            controller.CollectPhotoFragment();
+            Require(InventoryManager.Instance.HasItem(InventoryItemType.PhotoFragment),
+                "Photo fragment was not added to the inventory.");
+
+            Require(!controller.SubmitDoorPassword("123"), "Wrong door password was accepted.");
+            Require(controller.SubmitDoorPassword("736"), "Correct door password was rejected.");
             Require(controller.DoorUnlocked, "Door did not unlock.");
 
             controller.TryExitRoom();

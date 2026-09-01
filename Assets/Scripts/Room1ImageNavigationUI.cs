@@ -62,6 +62,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Coroutine messageRoutine;
     private GameObject passwordDisplayObject;
     private Text passwordDisplayText;
+    private GameObject doorPasswordDisplayObject;
+    private Text doorPasswordDisplayText;
     private GameObject doorStatusObject;
     private Text doorStatusText;
     private GameObject clearOverlay;
@@ -77,6 +79,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Texture2D magnifierBorderTexture;
     private bool magnifierEnabled;
     private string enteredPassword = string.Empty;
+    private string enteredDoorPassword = string.Empty;
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
@@ -94,6 +97,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CreateCanvas();
         CreateNavigationChrome();
         CreatePhoneOverlays();
+        CreateDoorPasswordOverlay();
         CreateDoorStatus();
         CreateClearOverlay();
         RegisterHotspots();
@@ -308,6 +312,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         doorStatusObject.SetActive(false);
     }
 
+    private void CreateDoorPasswordOverlay()
+    {
+        Image display = CreateImage(imageFrame, "DoorPasswordDisplay",
+            new Color(0.015f, 0.01f, 0.012f, 0.86f));
+        doorPasswordDisplayObject = display.gameObject;
+        SetNormalizedRect(display.rectTransform, 666f, 278f, 236f, 82f);
+        doorPasswordDisplayText = CreateText(display.rectTransform, "Digits", "_ _ _", 34,
+            TextAnchor.MiddleCenter, new Color(1f, 0.22f, 0.18f, 1f));
+        Stretch(doorPasswordDisplayText.rectTransform, 5f);
+        doorPasswordDisplayObject.SetActive(false);
+    }
+
     private void CreateClearOverlay()
     {
         Image overlay = CreateImage(canvas.GetComponent<RectTransform>(), "RoomClearOverlay",
@@ -415,6 +431,21 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.PhoneHome, 750f, 275f, 120f, 150f,
             "갤러리의 문 비밀번호 힌트 확인", () => SetView(RoomView.PhoneGallery, true));
 
+        RegisterDoorKey(1, 664f, 420f);
+        RegisterDoorKey(2, 747f, 420f);
+        RegisterDoorKey(3, 830f, 420f);
+        RegisterDoorKey(4, 664f, 507f);
+        RegisterDoorKey(5, 747f, 507f);
+        RegisterDoorKey(6, 830f, 507f);
+        RegisterDoorKey(7, 664f, 594f);
+        RegisterDoorKey(8, 747f, 594f);
+        RegisterDoorKey(9, 830f, 594f);
+        AddPixelHotspot(RoomView.DoorKeypad, 664f, 681f, 72f, 72f,
+            "한 자리 지우기", DeleteDoorPasswordDigit, () => !controller.DoorUnlocked);
+        RegisterDoorKey(0, 747f, 681f);
+        AddPixelHotspot(RoomView.DoorKeypad, 830f, 681f, 72f, 72f,
+            "문 비밀번호 확인", SubmitDoorPassword, () => !controller.DoorUnlocked);
+
         RegisterPhoneKey(1, 655f, 493f);
         RegisterPhoneKey(2, 726f, 493f);
         RegisterPhoneKey(3, 797f, 493f);
@@ -435,6 +466,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         AddPixelHotspot(RoomView.Phone, x, y, 70f, 70f, $"숫자 {number}",
             () => AddPasswordDigit(number), () => !controller.PhoneUnlocked);
+    }
+
+    private void RegisterDoorKey(int number, float x, float y)
+    {
+        AddPixelHotspot(RoomView.DoorKeypad, x, y, 72f, 72f, $"숫자 {number}",
+            () => AddDoorPasswordDigit(number), () => !controller.DoorUnlocked);
     }
 
     private void OpenUsbDrawerView()
@@ -458,14 +495,70 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void InspectPhotoFragment()
     {
-        ShowMessage("흐릿한 오래된 단체사진의 왼쪽 조각이다. 다음 방에서도 필요할 것 같다.");
+        if (controller.PhotoFragmentCollected)
+        {
+            ShowMessage("사진 조각은 이미 인벤토리에 챙겨 두었다.");
+            return;
+        }
+
+        controller.CollectPhotoFragment();
+        sceneImage.sprite = GetSprite(RoomView.PhotoDrawer);
+        magnifierSceneImage.sprite = sceneImage.sprite;
     }
 
     private void InspectDoorKeypad()
     {
+        enteredDoorPassword = string.Empty;
+        RefreshDoorPasswordDisplay();
         SetView(RoomView.DoorKeypad, true);
         if (!controller.DoorUnlocked)
             ShowMessage("세 자리 비밀번호가 필요하다. 휴대전화 갤러리의 격자 힌트와 관련 있어 보인다.");
+    }
+
+    private void AddDoorPasswordDigit(int number)
+    {
+        if (enteredDoorPassword.Length >= 3)
+            return;
+
+        enteredDoorPassword += number.ToString();
+        RefreshDoorPasswordDisplay();
+    }
+
+    private void DeleteDoorPasswordDigit()
+    {
+        if (enteredDoorPassword.Length == 0)
+            return;
+
+        enteredDoorPassword = enteredDoorPassword.Substring(0, enteredDoorPassword.Length - 1);
+        RefreshDoorPasswordDisplay();
+    }
+
+    private void SubmitDoorPassword()
+    {
+        if (controller.SubmitDoorPassword(enteredDoorPassword))
+        {
+            GoBack();
+            return;
+        }
+
+        enteredDoorPassword = string.Empty;
+        RefreshDoorPasswordDisplay();
+    }
+
+    private void RefreshDoorPasswordDisplay()
+    {
+        if (doorPasswordDisplayText == null)
+            return;
+
+        string display = string.Empty;
+        for (int i = 0; i < 3; i++)
+        {
+            display += i < enteredDoorPassword.Length ? enteredDoorPassword[i].ToString() : "_";
+            if (i < 2)
+                display += " ";
+        }
+
+        doorPasswordDisplayText.text = display;
     }
 
     private void AddPasswordDigit(int number)
@@ -530,6 +623,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         hintText.text = GetViewHint(nextView);
 
         passwordDisplayObject.SetActive(nextView == RoomView.Phone && !controller.PhoneUnlocked);
+        doorPasswordDisplayObject.SetActive(nextView == RoomView.DoorKeypad && !controller.DoorUnlocked);
         doorStatusObject.SetActive(nextView == RoomView.Door);
         RefreshDoorStatus();
         ClearHotspotHighlights();
@@ -559,7 +653,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             case RoomView.Drawer: return library.drawer;
             case RoomView.UsbDrawer: return library.usbDrawer;
             case RoomView.UsbDetail: return library.usbDetail;
-            case RoomView.PhotoDrawer: return library.photoDrawer;
+            case RoomView.PhotoDrawer:
+                return controller.PhotoFragmentCollected && library.emptyPhotoDrawer != null
+                    ? library.emptyPhotoDrawer
+                    : library.photoDrawer;
             case RoomView.Phone: return library.phone;
             case RoomView.PhoneHome: return library.phoneHome;
             case RoomView.PhoneMessages: return library.phoneMessages;
@@ -624,7 +721,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             case RoomView.Desk: return "투두리스트 · 하루일과 · 신문 · 양쪽 첫 번째 서랍을 눌러 확인";
             case RoomView.UsbDrawer: return "서랍 속 USB를 눌러 인벤토리에 넣기";
             case RoomView.PhotoDrawer: return "서랍 속 사진 조각을 눌러 확인";
-            case RoomView.Phone: return "힌트: To Do List에 적힌 항목의 수 · * 지우기 · # 확인";
+            case RoomView.Phone: return "힌트: To Do List를 숫자로 바꿔 입력 · * 지우기 · # 확인";
             case RoomView.PhoneHome: return "메시지 또는 갤러리 앱을 눌러 확인";
             case RoomView.PhoneMessages: return "민서와 서윤의 메시지에서 사건의 흔적을 확인";
             case RoomView.PhoneGallery: return "격자와 세 기호를 문 옆 키패드와 대조";
