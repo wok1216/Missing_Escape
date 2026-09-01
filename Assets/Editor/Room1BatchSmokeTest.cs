@@ -37,6 +37,8 @@ public static class Room1BatchSmokeTest
 
         try
         {
+            TestFieldItemAcquisitionContract();
+
             Room1GameController controller = UnityEngine.Object.FindFirstObjectByType<Room1GameController>();
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
@@ -98,6 +100,10 @@ public static class Room1BatchSmokeTest
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
+            Require(controller.AcquireUsb() == Room1FieldItemAcquisitionResult.Acquired,
+                "First USB acquisition did not return Acquired.");
+            Require(controller.AcquireUsb() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+                "Repeated USB acquisition did not return AlreadyOwned.");
             controller.CollectUsb();
             Require(inventory.HasItem(InventoryItemType.USB),
                 "USB was not added to the inventory.");
@@ -122,6 +128,10 @@ public static class Room1BatchSmokeTest
             Require(!controller.RoomCleared,
                 "Room cleared without the required photo fragment.");
 
+            Require(controller.AcquirePhotoFragment() == Room1FieldItemAcquisitionResult.Acquired,
+                "First photo fragment acquisition did not return Acquired.");
+            Require(controller.AcquirePhotoFragment() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+                "Repeated photo fragment acquisition did not return AlreadyOwned.");
             controller.CollectPhotoFragment();
             Require(inventory.HasItem(InventoryItemType.PhotoFragment),
                 "Photo fragment was not added to the inventory.");
@@ -143,6 +153,124 @@ public static class Room1BatchSmokeTest
         {
             Debug.LogException(exception);
             Exit(1);
+        }
+    }
+
+    private static void TestFieldItemAcquisitionContract()
+    {
+        FakeInventoryAccess acquiredInventory = new FakeInventoryAccess();
+        Room1FieldItemAcquisitionResult acquired = Room1FieldItemAcquisition.Acquire(
+            acquiredInventory, InventoryItemType.USB, null);
+        Require(acquired == Room1FieldItemAcquisitionResult.Acquired,
+            "An absent item accepted by inventory did not return Acquired.");
+        Require(acquiredInventory.AddItemOnceCallCount == 1,
+            "Successful acquisition did not call AddItemOnce exactly once.");
+        Require(acquiredInventory.MutationCount == 1 &&
+                acquiredInventory.HasItem(InventoryItemType.USB),
+            "Successful acquisition did not create exactly one ownership mutation.");
+
+        Room1FieldItemAcquisitionResult repeated = Room1FieldItemAcquisition.Acquire(
+            acquiredInventory, InventoryItemType.USB, null);
+        Require(repeated == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated acquisition did not return AlreadyOwned.");
+        Require(acquiredInventory.AddItemOnceCallCount == 1,
+            "Repeated acquisition called AddItemOnce.");
+        Require(acquiredInventory.MutationCount == 1,
+            "Repeated acquisition created a duplicate event-equivalent mutation.");
+
+        FakeInventoryAccess ownedInventory = new FakeInventoryAccess(InventoryItemType.Phone);
+        Room1FieldItemAcquisitionResult owned = Room1FieldItemAcquisition.Acquire(
+            ownedInventory, InventoryItemType.Phone, null);
+        Require(owned == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Pre-owned item did not return AlreadyOwned.");
+        Require(ownedInventory.AddItemOnceCallCount == 0 && ownedInventory.MutationCount == 0,
+            "Pre-owned item attempted or fabricated an inventory mutation.");
+
+        FakeInventoryAccess rejectedInventory = new FakeInventoryAccess
+        {
+            AddSucceeds = false
+        };
+        Room1FieldItemAcquisitionResult rejected = Room1FieldItemAcquisition.Acquire(
+            rejectedInventory, InventoryItemType.Newspaper, null);
+        Require(rejected == Room1FieldItemAcquisitionResult.Rejected,
+            "Failed add without ownership did not return Rejected.");
+        Require(rejectedInventory.AddItemOnceCallCount == 1 &&
+                rejectedInventory.MutationCount == 0 &&
+                !rejectedInventory.HasItem(InventoryItemType.Newspaper),
+            "Rejected acquisition changed or fabricated ownership.");
+
+        FakeInventoryAccess reconciledInventory = new FakeInventoryAccess
+        {
+            AddSucceeds = false,
+            OwnOnFailedAdd = true
+        };
+        Room1FieldItemAcquisitionResult reconciled = Room1FieldItemAcquisition.Acquire(
+            reconciledInventory, InventoryItemType.PhotoFragment, null);
+        Require(reconciled == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Ownership established during a failed add was not reconciled as AlreadyOwned.");
+        Require(reconciledInventory.AddItemOnceCallCount == 1 &&
+                reconciledInventory.MutationCount == 1 &&
+                reconciledInventory.HasItem(InventoryItemType.PhotoFragment),
+            "Failed-add ownership reconciliation did not preserve the real inventory state.");
+
+        Room1FieldItemAcquisitionResult nullInventory = Room1FieldItemAcquisition.Acquire(
+            null, InventoryItemType.USB, null);
+        Require(nullInventory == Room1FieldItemAcquisitionResult.Rejected,
+            "Null inventory did not return Rejected.");
+    }
+
+    private sealed class FakeInventoryAccess : IInventoryAccess
+    {
+        private bool ownsItem;
+        private InventoryItemType ownedType;
+
+        public FakeInventoryAccess()
+        {
+        }
+
+        public FakeInventoryAccess(InventoryItemType initiallyOwnedType)
+        {
+            ownsItem = true;
+            ownedType = initiallyOwnedType;
+        }
+
+        public bool AddSucceeds { get; set; } = true;
+        public bool OwnOnFailedAdd { get; set; }
+        public int AddItemOnceCallCount { get; private set; }
+        public int MutationCount { get; private set; }
+
+        public bool HasItem(InventoryItemType type)
+        {
+            return ownsItem && ownedType == type;
+        }
+
+        public bool AddItemOnce(InventoryItemType type, Sprite sprite)
+        {
+            AddItemOnceCallCount++;
+
+            if (AddSucceeds || OwnOnFailedAdd)
+            {
+                ownsItem = true;
+                ownedType = type;
+                MutationCount++;
+            }
+
+            return AddSucceeds;
+        }
+
+        public bool TrySelectItem(InventoryItemType type)
+        {
+            return false;
+        }
+
+        public bool TryGetSelectedItem(out InventoryItemType type)
+        {
+            type = default(InventoryItemType);
+            return false;
+        }
+
+        public void ClearSelection()
+        {
         }
     }
 

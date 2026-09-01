@@ -134,24 +134,44 @@ public class Room1GameController : MonoBehaviour
         Debug.Log("1번 방 진행: 서랍 열림", this);
     }
 
+    public Room1FieldItemAcquisitionResult AcquirePhone()
+    {
+        return AcquireRoomItem(InventoryItemType.Phone,
+            imageLibrary != null ? imageLibrary.phoneItem : null);
+    }
+
+    public Room1FieldItemAcquisitionResult AcquireUsb()
+    {
+        return AcquireRoomItem(InventoryItemType.USB,
+            imageLibrary != null ? imageLibrary.usbItem : null);
+    }
+
+    public Room1FieldItemAcquisitionResult AcquireNewspaper()
+    {
+        return AcquireRoomItem(InventoryItemType.Newspaper,
+            imageLibrary != null ? imageLibrary.newspaperItem : null);
+    }
+
+    public Room1FieldItemAcquisitionResult AcquirePhotoFragment()
+    {
+        return AcquireRoomItem(InventoryItemType.PhotoFragment,
+            imageLibrary != null ? imageLibrary.photoFragmentItem : null);
+    }
+
     public void OpenPhone()
     {
-        CollectRoomItem(InventoryItemType.Phone, imageLibrary != null ? imageLibrary.phoneItem : null,
-            "휴대전화");
-
+        ReportAcquisition(AcquirePhone(), "휴대전화");
         roomUI.ShowPhone(PhoneUnlocked);
     }
 
     public void CollectUsb()
     {
-        CollectRoomItem(InventoryItemType.USB, imageLibrary != null ? imageLibrary.usbItem : null, "USB");
+        ReportAcquisition(AcquireUsb(), "USB");
     }
 
     public void CollectPhotoFragment()
     {
-        CollectRoomItem(InventoryItemType.PhotoFragment,
-            imageLibrary != null ? imageLibrary.photoFragmentItem : null,
-            "오래된 단체사진의 왼쪽 조각");
+        ReportAcquisition(AcquirePhotoFragment(), "오래된 단체사진의 왼쪽 조각");
         ShowMessage("흐릿한 오래된 단체사진의 왼쪽 조각이다. 다음 방에서도 필요할 것 같다.");
     }
 
@@ -217,8 +237,7 @@ public class Room1GameController : MonoBehaviour
 
     public void ReadNewspaper()
     {
-        CollectRoomItem(InventoryItemType.Newspaper,
-            imageLibrary != null ? imageLibrary.newspaperItem : null, "신문");
+        ReportAcquisition(AcquireNewspaper(), "신문");
         NewspaperRead = true;
         roomUI.ShowNewspaper();
         Debug.Log("1번 방 단서 확인: 실종자는 총 4명", this);
@@ -249,12 +268,14 @@ public class Room1GameController : MonoBehaviour
         }
     }
 
-    private void CollectRoomItem(InventoryItemType type, Sprite sprite, string itemName)
+    private Room1FieldItemAcquisitionResult AcquireRoomItem(InventoryItemType type, Sprite sprite)
     {
-        if (inventory.HasItem(type))
-            return;
+        return Room1FieldItemAcquisition.Acquire(inventory, type, sprite);
+    }
 
-        if (!inventory.AddItem(type, sprite))
+    private void ReportAcquisition(Room1FieldItemAcquisitionResult result, string itemName)
+    {
+        if (result != Room1FieldItemAcquisitionResult.Acquired)
             return;
 
         roomUI.ShowMessage($"{itemName}을(를) 인벤토리에 넣었다.");
