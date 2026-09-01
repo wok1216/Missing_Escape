@@ -13,6 +13,7 @@ public class Room1GameController : MonoBehaviour
     public bool PhoneCollected => inventory != null && inventory.HasItem(InventoryItemType.Phone);
     public bool UsbCollected => inventory != null && inventory.HasItem(InventoryItemType.USB);
     public bool NewspaperCollected => inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
+    public bool PhotoFragmentCollected => inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
 
     private const string PhonePassword = "0004";
 
@@ -146,6 +147,14 @@ public class Room1GameController : MonoBehaviour
         CollectRoomItem(InventoryItemType.USB, imageLibrary != null ? imageLibrary.usbItem : null, "USB");
     }
 
+    public void CollectPhotoFragment()
+    {
+        CollectRoomItem(InventoryItemType.PhotoFragment,
+            imageLibrary != null ? imageLibrary.photoFragmentItem : null,
+            "오래된 단체사진의 왼쪽 조각");
+        ShowMessage("흐릿한 오래된 단체사진의 왼쪽 조각이다. 다음 방에서도 필요할 것 같다.");
+    }
+
     public bool SubmitPhonePassword(string enteredPassword)
     {
         if (enteredPassword != PhonePassword)
@@ -192,9 +201,9 @@ public class Room1GameController : MonoBehaviour
             return;
         }
 
-        if (!PhoneCollected || !UsbCollected || !NewspaperCollected)
+        if (!PhoneCollected || !UsbCollected || !NewspaperCollected || !PhotoFragmentCollected)
         {
-            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문을 모두 챙겨야 한다.");
+            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문, 오래된 단체사진의 왼쪽 조각을 모두 챙겨야 한다.");
             return;
         }
 

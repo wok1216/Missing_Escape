@@ -458,7 +458,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void InspectPhotoFragment()
     {
-        ShowMessage("흐릿한 오래된 단체사진의 왼쪽 조각이다. 다음 방에서도 필요할 것 같다.");
+        controller.CollectPhotoFragment();
     }
 
     private void InspectDoorKeypad()

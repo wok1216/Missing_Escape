@@ -69,7 +69,22 @@ public static class Room1BatchSmokeTest
             Require(controller.DoorUnlocked, "Door did not unlock.");
 
             controller.TryExitRoom();
-            Require(controller.RoomCleared, "Room clear state was not reached.");
+            Require(!controller.RoomCleared,
+                "Room cleared without the required photo fragment.");
+
+            controller.CollectPhotoFragment();
+            Require(InventoryManager.Instance.HasItem(InventoryItemType.PhotoFragment),
+                "Photo fragment was not added to the inventory.");
+            Require(controller.PhotoFragmentCollected,
+                "Photo fragment collection state was not observable on the controller.");
+
+            int itemCountAfterPhotoCollection = InventoryManager.Instance.ItemCount;
+            controller.CollectPhotoFragment();
+            Require(InventoryManager.Instance.ItemCount == itemCountAfterPhotoCollection,
+                "Collecting the photo fragment twice duplicated the inventory item.");
+
+            controller.TryExitRoom();
+            Require(controller.RoomCleared, "Room clear state was not reached with all required items.");
 
             Debug.Log("[Room1SmokeTest] PASS - Room 1 full state flow completed.");
             Exit(0);
