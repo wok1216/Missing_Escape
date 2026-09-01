@@ -28,7 +28,7 @@ Deliver a playable placeholder flow for ROOM2 and ROOM3 with:
 - automated rule tests and Unity smoke coverage;
 - replaceable placeholder UI and content slots.
 
-The first pass does **not** need final backgrounds, object art, drag/drop, animations, sound, effects, polished hotspots, rewarded-ad integration, save/load, or ROOM4 implementation.
+The first pass does **not** need final backgrounds, object art, animations, sound, effects, polished hotspots, rewarded-ad integration, save/load, or ROOM4 implementation. ROOM2's playable item-on-target UX does require drag/drop after the shared interaction extraction checkpoint; selected-item callbacks remain acceptable only for rule/controller tests and temporary developer verification.
 
 ## 3. Current repository baseline
 
@@ -105,7 +105,7 @@ The View:
 - does not decide whether a puzzle succeeds;
 - keeps images and hotspot/layout data replaceable.
 
-Do not copy `Room1PrototypeUI` into two monolithic files and then modify them independently. Reuse only small UI creation helpers that demonstrably reduce duplication; do not begin a broad ROOM1 refactor.
+Do not copy `Room1PrototypeUI` or `Room1ImageNavigationUI` into two monolithic files and then modify them independently. After ROOM1 item/inventory UX passes its integration test, execute Step 6.1 in [`ROOM1_ITEM_INVENTORY_UX_PLAN.md`](ROOM1_ITEM_INVENTORY_UX_PLAN.md): extract only interaction mechanisms with real ROOM2 consumers, then reuse those modules from ROOM2. Keep room puzzle meaning in room-specific Rules/Controllers and avoid a universal room-object base class.
 
 ## 6. Ambiguity policy
 
@@ -113,7 +113,7 @@ Implement confirmed behavior; reserve a named integration point for unresolved b
 
 | Unresolved area | First-pass treatment |
 |---|---|
-| Drag/drop vs selected-item use | Do not implement drag/drop. Add only a selected-item query/clear interface to the current inventory and keep target callbacks independent of pointer mechanics. |
+| Drag/drop and selected-item use | ROOM2 playable UX uses inventory-item drag/drop onto room targets. Keep target callbacks independent of pointer mechanics so rule/controller tests can invoke the same item-target request directly. Selected-item-then-click may remain a developer fallback but is not the intended ROOM2 player path. |
 | Item consumption after use | Preserve the item's identity and mark room progress separately unless the final shared contract explicitly requires consumption. Do not silently remove items. |
 | Transition gate vs prior-room backtracking | Implement a transition-eligibility check and missing-item result. Do not build backtracking or commit to irreversible transition until the owner chooses the policy. Never fabricate missing items. |
 | Timer | Display/use the shared timer only if ROOM1 provides a stable contract. Do not create a second timer. |
@@ -231,6 +231,8 @@ Represent at least:
 
 ### ROOM2 placeholder View
 
+Build it from stateful room objects rather than full-screen images that encode puzzle state. Reuse the shared field-item presentation, inventory metadata, and item-target drag contracts extracted after ROOM1 integration; do not duplicate ROOM1 modal code.
+
 Provide labeled surfaces for:
 
 - computer and reopenable memo;
@@ -242,7 +244,7 @@ Provide labeled surfaces for:
 - exit keypad;
 - message/refusal area.
 
-The View may use buttons instead of drag/drop. The Rules/controller call must remain usable by a future drag/drop adapter.
+Developer tests may invoke Rules/controller item-target requests directly, but the normal ROOM2 placeholder player path must expose inventory drag/drop. Both paths call the same controller request.
 
 ## 10. ROOM3 Rules slice
 
@@ -342,9 +344,18 @@ For each method, write one failing behavior test, implement only enough to pass,
 4. Keep newspaper combination behavior passing unchanged.
 5. Run ROOM1 smoke tests immediately after this step.
 
+### Step 4.5 — extract shared interaction primitives with the first ROOM2 consumers
+
+1. Complete ROOM1 item/inventory integration and its manual smoke path first.
+2. Follow Step 6.1 of [`ROOM1_ITEM_INVENTORY_UX_PLAN.md`](ROOM1_ITEM_INVENTORY_UX_PLAN.md).
+3. Reuse the proven field-item choice/presentation and inventory metadata mechanisms for ROOM2 hook/photos/right-piece objects instead of copying ROOM1 View code.
+4. Add an item-target contract shared by direct controller tests and ROOM2 drag/drop targets.
+5. Keep ROOM1 and ROOM2 puzzle-specific state/results in their own controllers and Rules.
+6. Verify ROOM1 behavior before and after extraction.
+
 ### Step 5 — implement ROOM2 placeholder flow
 
-1. Create controller and placeholder View.
+1. Create controller and placeholder View from stateful room objects and the extracted interaction primitives.
 2. Bind inventory acquisition/use through the shared seam.
 3. Implement memo, sink, photos, enlarger, old-photo drawer, keypad, and transition-eligibility behavior.
 4. Add ROOM2 batch smoke coverage.
@@ -378,7 +389,7 @@ After expected images are supplied:
 2. align hotspots and responsive layout;
 3. replace placeholder modals with final clue surfaces;
 4. add animations/audio/effects;
-5. optionally bind drag/drop through the existing controller calls;
+5. polish the already-required drag/drop presentation without changing its controller requests;
 6. rerun all rule, smoke, and manual flows.
 
 ## 12. Commit boundaries
@@ -389,10 +400,11 @@ Keep review and merge conflict resolution small:
 2. `fix: carry room 1 photo fragment into later rooms` — include its regression tests
 3. `feat: add minimal shared inventory access seam` — include seam tests
 4. `feat: add room 2 rule slices` — commit only green vertical slices with their tests
-5. `feat: add room 2 placeholder flow` — include its smoke coverage
-6. `feat: add room 3 rule slices` — commit only green vertical slices with their tests
-7. `feat: add room 3 placeholder flow` — include its smoke coverage
-8. `test: verify room 1 to room 3 continuity`
+5. `refactor: extract shared room interaction primitives` — only with ROOM1 regression coverage and real ROOM2 consumers
+6. `feat: add room 2 placeholder flow` — include drag/drop player path and smoke coverage
+7. `feat: add room 3 rule slices` — commit only green vertical slices with their tests
+8. `feat: add room 3 placeholder flow` — include its smoke coverage
+9. `test: verify room 1 to room 3 continuity`
 
 Do not mix final asset work into these commits.
 

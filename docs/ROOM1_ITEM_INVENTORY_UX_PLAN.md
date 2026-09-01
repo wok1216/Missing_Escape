@@ -358,6 +358,34 @@ Phone, USB, Newspaper에 동일 계약과 공통 방 오브젝트 모델을 적�
 
 **커밋 후보:** `test: verify room 1 item and inventory UX`
 
+### Step 6.1 — ROOM2 전 공통 상호작용 추출 체크포인트
+
+ROOM1 통합 검증을 통과한 실제 동작과 ROOM2의 첫 소비자를 함께 놓고 공통 메커니즘만 추출한다. ROOM1 구현을 이름만 바꿔 범용 프레임워크로 선언하거나, 아직 소비자가 없는 추상화를 미리 만들지 않는다.
+
+반복이 확인된 후보:
+
+```text
+FieldItemInteraction             확인 / 획득 / 취소와 결과 처리
+InventoryItemPresentationCatalog 이름 / 짧은 설명 / 상세 설명 / 허용 행동
+CollectibleObjectPresentation    소유·컨테이너 상태에 따른 레이어·핫스팟
+IItemUseTarget                   드래그 아이템 수용과 대상 사용 요청
+ItemUseResult                    성공 / 잘못된 아이템 / 선행조건 부족 / 이미 완료
+```
+
+추출 기준:
+
+- ROOM1에서 플레이 검증된 동작이고 ROOM2에 실제 동일 소비자가 있어야 한다.
+- 공통 모듈은 아이템 ID, 표시 데이터, 획득 요청, 대상 사용 결과만 다룬다.
+- ROOM1 휴대폰·신문·문 규칙과 ROOM2 USB·싱크대·확대기·키패드 규칙은 각 방 Controller/Rules에 남긴다.
+- 모든 방 오브젝트를 하나의 거대 기반 클래스나 상태 enum으로 합치지 않는다.
+- 기존 `Room1FieldItemAcquisition`처럼 메커니즘은 범용인데 이름만 방에 묶인 코드는 실제 ROOM2 사용 시점에 일반화한다.
+- ROOM2 View는 확인된 공통 UI를 재사용하며 ROOM1 모달 코드를 복사하지 않는다.
+- 추출 전후 ROOM1 통합 테스트가 동일하게 통과해야 한다.
+
+**완료 기준:** ROOM2 Controller/View가 복사 없이 소비할 최소 공통 API와 ROOM1 회귀 증거가 준비되어 있다.
+
+**커밋 후보:** `refactor: extract shared room interaction primitives`
+
 ## 7. 검증 전략
 
 ### 자동 검증
@@ -399,7 +427,7 @@ Unity가 이미 프로젝트를 열고 있을 때 별도 batch instance를 동�
 
 ## 9. ROOM2와의 경계
 
-이번 플랜은 ROOM2 퍼즐을 구현하지 않는다. 다만 ROOM2도 같은 오브젝트 원칙을 따른다. 예를 들어 싱크대의 물/마개/사진, 컴퓨터의 메모 접근 상태, 확대기, 오른쪽 사진 조각 서랍은 화면 이름이 아니라 각각의 오브젝트 상태로 모델링해야 한다. 이후 ROOM2가 공유하는 것은 다음뿐이다.
+이번 플랜은 ROOM2 퍼즐을 구현하지 않는다. Step 6.1에서 실제 ROOM2 소비자와 함께 공통 상호작용을 추출한 뒤 ROOM2 View/Controller를 구현한다. ROOM2도 같은 오브젝트 원칙을 따른다. 예를 들어 싱크대의 물/마개/사진, 컴퓨터의 메모 접근 상태, 확대기, 오른쪽 사진 조각 서랍은 화면 이름이 아니라 각각의 오브젝트 상태로 모델링해야 한다. 이후 ROOM2가 공유하는 것은 다음뿐이다.
 
 - 지속되는 보유 아이템
 - `IInventoryAccess`의 보유·추가·선택·조회 계약
