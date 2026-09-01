@@ -97,6 +97,7 @@ public static class Room1BatchSmokeTest
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
+            TestPhotoFragmentFieldLayer(imageUI, inventoryManager, inventory);
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
@@ -128,20 +129,10 @@ public static class Room1BatchSmokeTest
             Require(!controller.RoomCleared,
                 "Room cleared without the required photo fragment.");
 
-            Require(controller.AcquirePhotoFragment() == Room1FieldItemAcquisitionResult.Acquired,
-                "First photo fragment acquisition did not return Acquired.");
-            Require(controller.AcquirePhotoFragment() == Room1FieldItemAcquisitionResult.AlreadyOwned,
-                "Repeated photo fragment acquisition did not return AlreadyOwned.");
-            controller.CollectPhotoFragment();
             Require(inventory.HasItem(InventoryItemType.PhotoFragment),
-                "Photo fragment was not added to the inventory.");
+                "Photo fragment acquired through the field UI was not retained in inventory.");
             Require(controller.PhotoFragmentCollected,
-                "Photo fragment collection state was not observable on the controller.");
-
-            int itemCountAfterPhotoCollection = InventoryManager.Instance.ItemCount;
-            controller.CollectPhotoFragment();
-            Require(InventoryManager.Instance.ItemCount == itemCountAfterPhotoCollection,
-                "Collecting the photo fragment twice duplicated the inventory item.");
+                "Photo fragment field UI acquisition was not observable on the controller.");
 
             controller.TryExitRoom();
             Require(controller.RoomCleared, "Room clear state was not reached with all required items.");
@@ -154,6 +145,92 @@ public static class Room1BatchSmokeTest
             Debug.LogException(exception);
             Exit(1);
         }
+    }
+
+    private static void TestPhotoFragmentFieldLayer(
+        Room1ImageNavigationUI imageUI,
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(!inventory.HasItem(InventoryItemType.PhotoFragment),
+            "Photo fragment was unexpectedly owned before the field-layer smoke test.");
+
+        imageUI.OpenPhotoDrawerInteraction();
+        Require(imageUI.PhotoFragmentLayerVisible,
+            "Unowned photo fragment layer was not visible on PhotoDrawer entry.");
+        Require(imageUI.PhotoFragmentHotspotEnabled,
+            "Unowned photo fragment hotspot was not enabled on PhotoDrawer entry.");
+
+        int itemCountBeforeChoice = inventoryManager.ItemCount;
+        imageUI.OpenPhotoFragmentChoice();
+        Require(imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
+            "Photo fragment choice overlay did not open as a single field overlay.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Opening the photo fragment choice acquired an item.");
+
+        imageUI.ChoosePhotoFragmentInspect();
+        Require(!imageUI.PhotoFragmentChoiceOpen && imageUI.PhotoFragmentInspectOpen,
+            "Inspect did not replace the choice overlay.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Inspecting the photo fragment acquired an item.");
+
+        imageUI.ClosePhotoFragmentFieldOverlay();
+        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
+            "Closing photo fragment inspection left a field overlay open.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Closing photo fragment inspection mutated inventory.");
+
+        imageUI.OpenPhotoFragmentChoice();
+        imageUI.CancelPhotoFragmentChoice();
+        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
+            "Cancelling photo fragment choice left a field overlay open.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Cancelling photo fragment choice mutated inventory.");
+
+        imageUI.OpenPhotoFragmentChoice();
+        imageUI.ShowPhone(false);
+        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
+            "Changing RoomView did not close the photo fragment field overlay.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Changing RoomView from the field overlay mutated inventory.");
+        imageUI.OpenPhotoDrawerInteraction();
+        Require(imageUI.PhotoFragmentLayerVisible && imageUI.PhotoFragmentHotspotEnabled,
+            "PhotoDrawer re-entry did not reconstruct unowned photo fragment visibility.");
+
+        int photoAddedCount = 0;
+        Action<InventoryItemType> countPhotoAdded = type =>
+        {
+            if (type == InventoryItemType.PhotoFragment)
+                photoAddedCount++;
+        };
+        inventoryManager.ItemAdded += countPhotoAdded;
+
+        imageUI.OpenPhotoFragmentChoice();
+        imageUI.ChoosePhotoFragmentInspect();
+        Room1FieldItemAcquisitionResult acquired = imageUI.ChoosePhotoFragmentAcquire();
+        Require(acquired == Room1FieldItemAcquisitionResult.Acquired,
+            "Photo fragment UI acquisition did not return Acquired.");
+        Require(inventoryManager.ItemCount == itemCountBeforeChoice + 1 && photoAddedCount == 1,
+            "Photo fragment UI acquisition did not add exactly one inventory item.");
+        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
+            "Owned photo fragment layer or hotspot remained active.");
+        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
+            "Successful photo fragment acquisition left a field overlay open.");
+
+        imageUI.OpenPhotoDrawerInteraction();
+        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
+            "PhotoDrawer re-entry did not reconstruct owned photo fragment visibility.");
+
+        int itemCountAfterAcquisition = inventoryManager.ItemCount;
+        Room1FieldItemAcquisitionResult repeated = imageUI.ChoosePhotoFragmentAcquire();
+        Require(repeated == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated photo fragment UI acquisition did not return AlreadyOwned.");
+        Require(inventoryManager.ItemCount == itemCountAfterAcquisition && photoAddedCount == 1,
+            "Repeated photo fragment UI acquisition duplicated the item or ItemAdded event.");
+        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
+            "AlreadyOwned reconciliation restored the photo fragment layer or hotspot.");
+
+        inventoryManager.ItemAdded -= countPhotoAdded;
     }
 
     private static void TestFieldItemAcquisitionContract()

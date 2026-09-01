@@ -76,10 +76,27 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Texture2D magnifierMaskTexture;
     private Texture2D magnifierBorderTexture;
     private bool magnifierEnabled;
+    private GameObject photoFragmentLayer;
+    private Image photoFragmentLayerImage;
+    private Text photoFragmentLayerLabel;
+    private GameObject photoFragmentChoiceOverlay;
+    private GameObject photoFragmentInspectOverlay;
+    private RectTransform photoChoiceInspectButton;
+    private RectTransform photoChoiceAcquireButton;
+    private RectTransform photoChoiceCancelButton;
+    private RectTransform photoInspectAcquireButton;
+    private RectTransform photoInspectCloseButton;
     private string enteredPassword = string.Empty;
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
+    public bool PhotoFragmentLayerVisible => photoFragmentLayer != null && photoFragmentLayer.activeSelf;
+    public bool PhotoFragmentHotspotEnabled => initialized &&
+        currentView == RoomView.PhotoDrawer && !OwnsPhotoFragment();
+    public bool PhotoFragmentChoiceOpen => photoFragmentChoiceOverlay != null &&
+        photoFragmentChoiceOverlay.activeSelf;
+    public bool PhotoFragmentInspectOpen => photoFragmentInspectOverlay != null &&
+        photoFragmentInspectOverlay.activeSelf;
 
     public void Initialize(
         Room1GameController roomController,
@@ -95,9 +112,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CreateNavigationChrome();
         CreatePhoneOverlays();
         CreateDoorStatus();
+        CreatePhotoFragmentFieldUI();
         CreateClearOverlay();
         RegisterHotspots();
         CreateMagnifier();
+
+        if (inventory != null)
+            inventory.ItemAdded += HandleItemAdded;
 
         initialized = true;
         SetView(RoomView.Overview, false);
@@ -110,6 +131,17 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             return;
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
+
+        if (PhotoFragmentChoiceOpen || PhotoFragmentInspectOpen)
+        {
+            magnifierRoot.gameObject.SetActive(false);
+            ClearHotspotHighlights();
+
+            if (Pointer.current.press.wasPressedThisFrame)
+                HandlePhotoFragmentOverlayPointer(pointerPosition);
+
+            return;
+        }
 
         if (inventory != null && inventory.IsPointerOverInventory(pointerPosition))
         {
@@ -308,6 +340,94 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         doorStatusObject.SetActive(false);
     }
 
+    private void CreatePhotoFragmentFieldUI()
+    {
+        Image layer = CreateImage(imageFrame, "PhotoFragmentLayer",
+            new Color(0.78f, 0.62f, 0.28f, 0.96f));
+        photoFragmentLayer = layer.gameObject;
+        photoFragmentLayerImage = layer;
+        SetNormalizedRect(layer.rectTransform, 246f, 787f, 145f, 109f);
+        layer.preserveAspect = true;
+
+        photoFragmentLayerLabel = CreateText(layer.rectTransform, "PlaceholderLabel", "사진 조각", 22,
+            TextAnchor.MiddleCenter, new Color(0.12f, 0.08f, 0.03f, 1f));
+        Stretch(photoFragmentLayerLabel.rectTransform, 6f);
+
+        photoFragmentChoiceOverlay = CreateFieldOverlay("PhotoFragmentChoiceOverlay");
+        RectTransform choicePanel = CreateFieldPanel(photoFragmentChoiceOverlay.transform,
+            "오래된 사진 조각", "어떻게 할까?");
+        photoChoiceInspectButton = CreateFieldButton(choicePanel, "InspectButton", "확인한다",
+            new Vector2(-250f, -105f));
+        photoChoiceAcquireButton = CreateFieldButton(choicePanel, "AcquireButton", "획득한다",
+            new Vector2(0f, -105f));
+        photoChoiceCancelButton = CreateFieldButton(choicePanel, "CancelButton", "취소",
+            new Vector2(250f, -105f));
+
+        photoFragmentInspectOverlay = CreateFieldOverlay("PhotoFragmentInspectOverlay");
+        RectTransform inspectPanel = CreateFieldPanel(photoFragmentInspectOverlay.transform,
+            "사진 조각", "흐릿한 오래된 단체사진의 왼쪽 조각이다.\n다음 방에서도 필요할 것 같다.");
+        CreatePhotoFragmentInspectVisual(inspectPanel);
+        photoInspectAcquireButton = CreateFieldButton(inspectPanel, "AcquireButton", "획득한다",
+            new Vector2(-140f, -150f));
+        photoInspectCloseButton = CreateFieldButton(inspectPanel, "CloseButton", "닫기",
+            new Vector2(140f, -150f));
+
+        photoFragmentChoiceOverlay.SetActive(false);
+        photoFragmentInspectOverlay.SetActive(false);
+        RefreshPhotoFragmentPresentation();
+    }
+
+    private GameObject CreateFieldOverlay(string objectName)
+    {
+        Image overlay = CreateImage(imageFrame, objectName, new Color(0.01f, 0.01f, 0.015f, 0.84f));
+        Stretch(overlay.rectTransform);
+        return overlay.gameObject;
+    }
+
+    private RectTransform CreateFieldPanel(Transform parent, string title, string description)
+    {
+        Image panel = CreateImage((RectTransform)parent, "Panel", new Color(0.07f, 0.065f, 0.055f, 0.98f));
+        SetAnchoredRect(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(920f, 430f));
+
+        Text titleText = CreateText(panel.rectTransform, "Title", title, 38,
+            TextAnchor.MiddleCenter, new Color(0.95f, 0.79f, 0.36f, 1f));
+        SetAnchoredRect(titleText.rectTransform, new Vector2(0.5f, 0.78f), new Vector2(780f, 70f));
+
+        Text descriptionText = CreateText(panel.rectTransform, "Description", description, 27,
+            TextAnchor.MiddleCenter, new Color(0.94f, 0.92f, 0.86f, 1f));
+        SetAnchoredRect(descriptionText.rectTransform, new Vector2(0.5f, 0.57f), new Vector2(760f, 105f));
+        return panel.rectTransform;
+    }
+
+    private RectTransform CreateFieldButton(
+        RectTransform parent, string objectName, string label, Vector2 position)
+    {
+        Image button = CreateImage(parent, objectName, new Color(0.16f, 0.14f, 0.1f, 1f));
+        SetAnchoredRect(button.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(220f, 72f));
+        button.rectTransform.anchoredPosition = position;
+        Text text = CreateText(button.rectTransform, "Label", label, 27,
+            TextAnchor.MiddleCenter, Color.white);
+        Stretch(text.rectTransform, 6f);
+        return button.rectTransform;
+    }
+
+    private void CreatePhotoFragmentInspectVisual(RectTransform panel)
+    {
+        Image visual = CreateImage(panel, "ItemVisual",
+            library.photoFragmentItem != null ? Color.white : new Color(0.78f, 0.62f, 0.28f, 1f));
+        SetAnchoredRect(visual.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(180f, 105f));
+        visual.rectTransform.anchoredPosition = new Vector2(0f, -28f);
+        visual.sprite = library.photoFragmentItem;
+        visual.preserveAspect = true;
+
+        if (library.photoFragmentItem == null)
+        {
+            Text label = CreateText(visual.rectTransform, "PlaceholderLabel", "사진 조각", 24,
+                TextAnchor.MiddleCenter, new Color(0.12f, 0.08f, 0.03f, 1f));
+            Stretch(label.rectTransform, 6f);
+        }
+    }
+
     private void CreateClearOverlay()
     {
         Image overlay = CreateImage(canvas.GetComponent<RectTransform>(), "RoomClearOverlay",
@@ -400,7 +520,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.UsbDrawer, 1040f, 700f, 275f, 230f,
             "서랍 안 USB 챙기기", CollectUsbAndInspect);
         AddPixelHotspot(RoomView.PhotoDrawer, 180f, 735f, 260f, 190f,
-            "오래된 단체사진 조각 확인", InspectPhotoFragment);
+            "오래된 단체사진 조각 확인", OpenPhotoFragmentChoice,
+            () => !OwnsPhotoFragment());
 
         AddPixelHotspot(RoomView.RightWall, 320f, 120f, 810f, 660f,
             "벽에 걸린 범행 도구 살펴보기", controller.InspectTools);
@@ -447,7 +568,73 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void OpenPhotoDrawerView()
     {
-        SetView(RoomView.PhotoDrawer, true);
+        OpenPhotoDrawerInteraction();
+    }
+
+    public void OpenPhotoDrawerInteraction()
+    {
+        SetView(RoomView.PhotoDrawer, currentView != RoomView.PhotoDrawer);
+        RefreshPhotoFragmentPresentation();
+    }
+
+    public void OpenPhotoFragmentChoice()
+    {
+        if (!PhotoFragmentHotspotEnabled)
+            return;
+
+        photoFragmentInspectOverlay.SetActive(false);
+        photoFragmentChoiceOverlay.SetActive(true);
+        photoFragmentChoiceOverlay.transform.SetAsLastSibling();
+        magnifierRoot.gameObject.SetActive(false);
+    }
+
+    public void ChoosePhotoFragmentInspect()
+    {
+        if (!PhotoFragmentChoiceOpen)
+            return;
+
+        photoFragmentChoiceOverlay.SetActive(false);
+        photoFragmentInspectOverlay.SetActive(true);
+        photoFragmentInspectOverlay.transform.SetAsLastSibling();
+    }
+
+    public Room1FieldItemAcquisitionResult ChoosePhotoFragmentAcquire()
+    {
+        Room1FieldItemAcquisitionResult result = controller.AcquirePhotoFragment();
+
+        switch (result)
+        {
+            case Room1FieldItemAcquisitionResult.Acquired:
+                ClosePhotoFragmentFieldOverlay();
+                RefreshPhotoFragmentPresentation();
+                ShowMessage("사진 조각을 인벤토리에 넣었다. 다음 방에서도 필요할 것 같다.");
+                break;
+            case Room1FieldItemAcquisitionResult.AlreadyOwned:
+                ClosePhotoFragmentFieldOverlay();
+                RefreshPhotoFragmentPresentation();
+                ShowMessage("이미 챙긴 사진 조각이다.");
+                break;
+            default:
+                ClosePhotoFragmentFieldOverlay();
+                RefreshPhotoFragmentPresentation();
+                ShowMessage("사진 조각을 챙길 수 없다. 인벤토리를 확인하자.");
+                break;
+        }
+
+        return result;
+    }
+
+    public void CancelPhotoFragmentChoice()
+    {
+        ClosePhotoFragmentFieldOverlay();
+    }
+
+    public void ClosePhotoFragmentFieldOverlay()
+    {
+        if (photoFragmentChoiceOverlay != null)
+            photoFragmentChoiceOverlay.SetActive(false);
+        if (photoFragmentInspectOverlay != null)
+            photoFragmentInspectOverlay.SetActive(false);
     }
 
     private void CollectUsbAndInspect()
@@ -456,9 +643,57 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         SetView(RoomView.UsbDetail, true);
     }
 
-    private void InspectPhotoFragment()
+    private void HandlePhotoFragmentOverlayPointer(Vector2 pointerPosition)
     {
-        controller.CollectPhotoFragment();
+        if (PhotoFragmentChoiceOpen)
+        {
+            if (ContainsPointer(photoChoiceInspectButton, pointerPosition))
+                ChoosePhotoFragmentInspect();
+            else if (ContainsPointer(photoChoiceAcquireButton, pointerPosition))
+                ChoosePhotoFragmentAcquire();
+            else if (ContainsPointer(photoChoiceCancelButton, pointerPosition))
+                CancelPhotoFragmentChoice();
+            return;
+        }
+
+        if (ContainsPointer(photoInspectAcquireButton, pointerPosition))
+            ChoosePhotoFragmentAcquire();
+        else if (ContainsPointer(photoInspectCloseButton, pointerPosition))
+            ClosePhotoFragmentFieldOverlay();
+    }
+
+    private bool ContainsPointer(RectTransform rect, Vector2 pointerPosition)
+    {
+        return rect != null && RectTransformUtility.RectangleContainsScreenPoint(
+            rect, pointerPosition, canvas.worldCamera);
+    }
+
+    private void HandleItemAdded(InventoryItemType type)
+    {
+        if (type == InventoryItemType.PhotoFragment)
+            RefreshPhotoFragmentPresentation();
+    }
+
+    private bool OwnsPhotoFragment()
+    {
+        return inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
+    }
+
+    private void RefreshPhotoFragmentPresentation()
+    {
+        if (photoFragmentLayer == null)
+            return;
+
+        bool visible = hasCurrentView && currentView == RoomView.PhotoDrawer && !OwnsPhotoFragment();
+        photoFragmentLayer.SetActive(visible);
+        photoFragmentLayerImage.sprite = library.photoFragmentItem;
+        photoFragmentLayerImage.color = library.photoFragmentItem != null
+            ? Color.white
+            : new Color(0.78f, 0.62f, 0.28f, 0.96f);
+        photoFragmentLayerLabel.gameObject.SetActive(library.photoFragmentItem == null);
+
+        if (OwnsPhotoFragment())
+            ClosePhotoFragmentFieldOverlay();
     }
 
     private void InspectDoorKeypad()
@@ -513,8 +748,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void SetView(RoomView nextView, bool rememberCurrent)
     {
+        ClosePhotoFragmentFieldOverlay();
+
         if (hasCurrentView && nextView == currentView)
+        {
+            RefreshPhotoFragmentPresentation();
             return;
+        }
 
         if (rememberCurrent && hasCurrentView)
             history.Push(currentView);
@@ -532,6 +772,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         passwordDisplayObject.SetActive(nextView == RoomView.Phone && !controller.PhoneUnlocked);
         doorStatusObject.SetActive(nextView == RoomView.Door);
         RefreshDoorStatus();
+        RefreshPhotoFragmentPresentation();
         ClearHotspotHighlights();
     }
 
@@ -559,7 +800,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             case RoomView.Drawer: return library.drawer;
             case RoomView.UsbDrawer: return library.usbDrawer;
             case RoomView.UsbDetail: return library.usbDetail;
-            case RoomView.PhotoDrawer: return library.photoDrawer;
+            case RoomView.PhotoDrawer: return library.emptyPhotoDrawer != null
+                ? library.emptyPhotoDrawer
+                : library.photoDrawer;
             case RoomView.Phone: return library.phone;
             case RoomView.PhoneHome: return library.phoneHome;
             case RoomView.PhoneMessages: return library.phoneMessages;
@@ -763,6 +1006,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void OnDestroy()
     {
+        if (inventory != null)
+            inventory.ItemAdded -= HandleItemAdded;
+
         if (magnifierMaskSprite != null)
             Destroy(magnifierMaskSprite);
         if (magnifierBorderSprite != null)
