@@ -6,7 +6,14 @@ public class Room1GameController : MonoBehaviour
     public static Room1GameController Instance { get; private set; }
 
     public bool NewspaperRead { get; private set; }
-    public bool DrawerOpened { get; private set; }
+    public bool LeftDrawerOpen { get; private set; }
+    public bool RightDrawerOpen { get; private set; }
+
+    /// <summary>
+    /// Compatibility state for the right drawer that contains the USB.
+    /// This is not a shared state for both Desk drawers.
+    /// </summary>
+    public bool DrawerOpened => RightDrawerOpen;
     public bool PhoneUnlocked { get; private set; }
     public bool DoorUnlocked { get; private set; }
     public bool RoomCleared { get; private set; }
@@ -115,23 +122,39 @@ public class Room1GameController : MonoBehaviour
 
     public void InspectDesk()
     {
-        ShowMessage(DrawerOpened
-            ? "열린 서랍 안에서 휴대전화가 보인다."
-            : "낡은 책상이다. 가운데 서랍이 잠겨 있다.");
+        ShowMessage(RightDrawerOpen
+            ? "열린 오른쪽 서랍 안에서 USB가 보인다."
+            : "낡은 책상이다. 양쪽 첫 번째 서랍을 살펴볼 수 있다.");
     }
 
+    /// <summary>
+    /// Opens the right/USB drawer for compatibility with existing ROOM1 callers.
+    /// </summary>
     public void OpenDrawer()
     {
-        if (DrawerOpened)
+        if (RightDrawerOpen)
         {
-            ShowMessage("서랍은 이미 열려 있다.");
+            ShowMessage("오른쪽 서랍은 이미 열려 있다.");
             return;
         }
 
-        DrawerOpened = true;
+        RightDrawerOpen = true;
         roomUI.SetDrawerOpened(true);
-        ShowMessage("서랍을 열었다. 안에 USB가 있다.");
-        Debug.Log("1번 방 진행: 서랍 열림", this);
+        ShowMessage("오른쪽 서랍을 열었다. 안에 USB가 있다.");
+        Debug.Log("1번 방 진행: 오른쪽 서랍 열림", this);
+    }
+
+    public void ToggleLeftDrawer()
+    {
+        LeftDrawerOpen = !LeftDrawerOpen;
+        ShowMessage(LeftDrawerOpen ? "왼쪽 서랍을 열었다." : "왼쪽 서랍을 닫았다.");
+    }
+
+    public void ToggleRightDrawer()
+    {
+        RightDrawerOpen = !RightDrawerOpen;
+        roomUI.SetDrawerOpened(RightDrawerOpen);
+        ShowMessage(RightDrawerOpen ? "오른쪽 서랍을 열었다." : "오른쪽 서랍을 닫았다.");
     }
 
     public Room1FieldItemAcquisitionResult AcquirePhone()
@@ -164,9 +187,11 @@ public class Room1GameController : MonoBehaviour
         roomUI.ShowPhone(PhoneUnlocked);
     }
 
-    public void CollectUsb()
+    public Room1FieldItemAcquisitionResult CollectUsb()
     {
-        ReportAcquisition(AcquireUsb(), "USB");
+        Room1FieldItemAcquisitionResult result = AcquireUsb();
+        ReportAcquisition(result, "USB");
+        return result;
     }
 
     public void CollectPhotoFragment()

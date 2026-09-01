@@ -76,9 +76,14 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Texture2D magnifierMaskTexture;
     private Texture2D magnifierBorderTexture;
     private bool magnifierEnabled;
+    private GameObject leftDrawerLayer;
+    private GameObject rightDrawerLayer;
     private GameObject photoFragmentLayer;
     private Image photoFragmentLayerImage;
     private Text photoFragmentLayerLabel;
+    private GameObject usbLayer;
+    private Image usbLayerImage;
+    private Text usbLayerLabel;
     private GameObject photoFragmentChoiceOverlay;
     private GameObject photoFragmentInspectOverlay;
     private RectTransform photoChoiceInspectButton;
@@ -90,9 +95,15 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
+    public bool IsDeskView => hasCurrentView && currentView == RoomView.Desk;
+    public bool LeftDrawerLayerVisible => leftDrawerLayer != null && leftDrawerLayer.activeSelf;
+    public bool RightDrawerLayerVisible => rightDrawerLayer != null && rightDrawerLayer.activeSelf;
     public bool PhotoFragmentLayerVisible => photoFragmentLayer != null && photoFragmentLayer.activeSelf;
-    public bool PhotoFragmentHotspotEnabled => initialized &&
-        currentView == RoomView.PhotoDrawer && !OwnsPhotoFragment();
+    public bool PhotoFragmentHotspotEnabled => initialized && IsDeskView &&
+        controller.LeftDrawerOpen && !OwnsPhotoFragment();
+    public bool UsbLayerVisible => usbLayer != null && usbLayer.activeSelf;
+    public bool UsbHotspotEnabled => initialized && IsDeskView &&
+        controller.RightDrawerOpen && !OwnsUsb();
     public bool PhotoFragmentChoiceOpen => photoFragmentChoiceOverlay != null &&
         photoFragmentChoiceOverlay.activeSelf;
     public bool PhotoFragmentInspectOpen => photoFragmentInspectOverlay != null &&
@@ -112,7 +123,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CreateNavigationChrome();
         CreatePhoneOverlays();
         CreateDoorStatus();
-        CreatePhotoFragmentFieldUI();
+        CreateDeskDrawerUI();
         CreateClearOverlay();
         RegisterHotspots();
         CreateMagnifier();
@@ -209,6 +220,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     public void SetDrawerOpened(bool opened)
     {
+        RefreshDeskDrawerPresentation();
+
         if (opened && currentView == RoomView.Desk)
             ShowMessage("오른쪽 서랍이 열렸다. 안쪽의 USB를 확인하자.");
     }
@@ -340,18 +353,45 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         doorStatusObject.SetActive(false);
     }
 
-    private void CreatePhotoFragmentFieldUI()
+    private void CreateDeskDrawerUI()
     {
-        Image layer = CreateImage(imageFrame, "PhotoFragmentLayer",
+        Image leftDrawer = CreateImage(imageFrame, "LeftDrawerOpenLayer",
+            new Color(0.28f, 0.18f, 0.09f, 0.94f));
+        leftDrawerLayer = leftDrawer.gameObject;
+        SetNormalizedRect(leftDrawer.rectTransform, 205f, 625f, 305f, 170f);
+        Text leftLabel = CreateText(leftDrawer.rectTransform, "PlaceholderLabel", "왼쪽 서랍 열림", 21,
+            TextAnchor.UpperCenter, new Color(0.95f, 0.82f, 0.52f, 1f));
+        Stretch(leftLabel.rectTransform, 8f);
+
+        Image layer = CreateImage(leftDrawer.rectTransform, "PhotoFragmentLayer",
             new Color(0.78f, 0.62f, 0.28f, 0.96f));
         photoFragmentLayer = layer.gameObject;
         photoFragmentLayerImage = layer;
-        SetNormalizedRect(layer.rectTransform, 246f, 787f, 145f, 109f);
+        SetChildRect(layer.rectTransform, 42f, 52f, 145f, 96f, 305f, 170f);
         layer.preserveAspect = true;
 
         photoFragmentLayerLabel = CreateText(layer.rectTransform, "PlaceholderLabel", "사진 조각", 22,
             TextAnchor.MiddleCenter, new Color(0.12f, 0.08f, 0.03f, 1f));
         Stretch(photoFragmentLayerLabel.rectTransform, 6f);
+
+        Image rightDrawer = CreateImage(imageFrame, "RightDrawerOpenLayer",
+            new Color(0.22f, 0.16f, 0.1f, 0.94f));
+        rightDrawerLayer = rightDrawer.gameObject;
+        SetNormalizedRect(rightDrawer.rectTransform, 1020f, 625f, 310f, 170f);
+        Text rightLabel = CreateText(rightDrawer.rectTransform, "PlaceholderLabel", "오른쪽 서랍 열림", 21,
+            TextAnchor.UpperCenter, new Color(0.95f, 0.82f, 0.52f, 1f));
+        Stretch(rightLabel.rectTransform, 8f);
+
+        Image usb = CreateImage(rightDrawer.rectTransform, "UsbLayer",
+            library.usbItem != null ? Color.white : new Color(0.3f, 0.62f, 0.72f, 0.98f));
+        usbLayer = usb.gameObject;
+        usbLayerImage = usb;
+        SetChildRect(usb.rectTransform, 118f, 58f, 120f, 82f, 310f, 170f);
+        usb.sprite = library.usbItem;
+        usb.preserveAspect = true;
+        usbLayerLabel = CreateText(usb.rectTransform, "PlaceholderLabel", "USB", 23,
+            TextAnchor.MiddleCenter, new Color(0.04f, 0.1f, 0.13f, 1f));
+        Stretch(usbLayerLabel.rectTransform, 5f);
 
         photoFragmentChoiceOverlay = CreateFieldOverlay("PhotoFragmentChoiceOverlay");
         RectTransform choicePanel = CreateFieldPanel(photoFragmentChoiceOverlay.transform,
@@ -374,7 +414,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         photoFragmentChoiceOverlay.SetActive(false);
         photoFragmentInspectOverlay.SetActive(false);
-        RefreshPhotoFragmentPresentation();
+        RefreshDeskDrawerPresentation();
     }
 
     private GameObject CreateFieldOverlay(string objectName)
@@ -513,15 +553,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.Desk, 555f, 440f, 345f, 180f,
             "신문 읽기", controller.ReadNewspaper);
         AddPixelHotspot(RoomView.Desk, 205f, 625f, 305f, 170f,
-            "왼쪽 첫 번째 서랍 열기", OpenPhotoDrawerView);
+            "왼쪽 첫 번째 서랍 열기/닫기", ToggleLeftDrawer);
         AddPixelHotspot(RoomView.Desk, 1020f, 625f, 310f, 170f,
-            "오른쪽 첫 번째 서랍 열기", OpenUsbDrawerView);
+            "오른쪽 첫 번째 서랍 열기/닫기", ToggleRightDrawer);
 
-        AddPixelHotspot(RoomView.UsbDrawer, 1040f, 700f, 275f, 230f,
-            "서랍 안 USB 챙기기", CollectUsbAndInspect);
-        AddPixelHotspot(RoomView.PhotoDrawer, 180f, 735f, 260f, 190f,
+        // Item hotspots are registered after drawer regions because hit testing runs in reverse order.
+        // The remaining visible drawer area therefore always stays available for closing.
+        AddHotspot(RoomView.Desk, photoFragmentLayerImage.rectTransform,
             "오래된 단체사진 조각 확인", OpenPhotoFragmentChoice,
-            () => !OwnsPhotoFragment());
+            () => controller.LeftDrawerOpen && !OwnsPhotoFragment());
+        AddHotspot(RoomView.Desk, usbLayerImage.rectTransform,
+            "서랍 안 USB 챙기기", () => CollectUsbFromDesk(),
+            () => controller.RightDrawerOpen && !OwnsUsb());
 
         AddPixelHotspot(RoomView.RightWall, 320f, 120f, 810f, 660f,
             "벽에 걸린 범행 도구 살펴보기", controller.InspectTools);
@@ -558,23 +601,26 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             () => AddPasswordDigit(number), () => !controller.PhoneUnlocked);
     }
 
-    private void OpenUsbDrawerView()
+    public void OpenDesk()
     {
-        if (!controller.DrawerOpened)
-            controller.OpenDrawer();
-
-        SetView(RoomView.UsbDrawer, true);
+        SetView(RoomView.Desk, hasCurrentView && currentView != RoomView.Desk);
     }
 
-    private void OpenPhotoDrawerView()
+    public void NavigateBack()
     {
-        OpenPhotoDrawerInteraction();
+        GoBack();
     }
 
-    public void OpenPhotoDrawerInteraction()
+    public void ToggleLeftDrawer()
     {
-        SetView(RoomView.PhotoDrawer, currentView != RoomView.PhotoDrawer);
-        RefreshPhotoFragmentPresentation();
+        controller.ToggleLeftDrawer();
+        RefreshDeskDrawerPresentation();
+    }
+
+    public void ToggleRightDrawer()
+    {
+        controller.ToggleRightDrawer();
+        RefreshDeskDrawerPresentation();
     }
 
     public void OpenPhotoFragmentChoice()
@@ -606,17 +652,17 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         {
             case Room1FieldItemAcquisitionResult.Acquired:
                 ClosePhotoFragmentFieldOverlay();
-                RefreshPhotoFragmentPresentation();
+                RefreshDeskDrawerPresentation();
                 ShowMessage("사진 조각을 인벤토리에 넣었다. 다음 방에서도 필요할 것 같다.");
                 break;
             case Room1FieldItemAcquisitionResult.AlreadyOwned:
                 ClosePhotoFragmentFieldOverlay();
-                RefreshPhotoFragmentPresentation();
+                RefreshDeskDrawerPresentation();
                 ShowMessage("이미 챙긴 사진 조각이다.");
                 break;
             default:
                 ClosePhotoFragmentFieldOverlay();
-                RefreshPhotoFragmentPresentation();
+                RefreshDeskDrawerPresentation();
                 ShowMessage("사진 조각을 챙길 수 없다. 인벤토리를 확인하자.");
                 break;
         }
@@ -637,10 +683,11 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             photoFragmentInspectOverlay.SetActive(false);
     }
 
-    private void CollectUsbAndInspect()
+    public Room1FieldItemAcquisitionResult CollectUsbFromDesk()
     {
-        controller.CollectUsb();
-        SetView(RoomView.UsbDetail, true);
+        Room1FieldItemAcquisitionResult result = controller.CollectUsb();
+        RefreshDeskDrawerPresentation();
+        return result;
     }
 
     private void HandlePhotoFragmentOverlayPointer(Vector2 pointerPosition)
@@ -670,8 +717,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void HandleItemAdded(InventoryItemType type)
     {
-        if (type == InventoryItemType.PhotoFragment)
-            RefreshPhotoFragmentPresentation();
+        if (type == InventoryItemType.PhotoFragment || type == InventoryItemType.USB)
+            RefreshDeskDrawerPresentation();
     }
 
     private bool OwnsPhotoFragment()
@@ -679,18 +726,35 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         return inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
     }
 
-    private void RefreshPhotoFragmentPresentation()
+    private bool OwnsUsb()
     {
-        if (photoFragmentLayer == null)
+        return inventory != null && inventory.HasItem(InventoryItemType.USB);
+    }
+
+    private void RefreshDeskDrawerPresentation()
+    {
+        if (leftDrawerLayer == null || rightDrawerLayer == null)
             return;
 
-        bool visible = hasCurrentView && currentView == RoomView.PhotoDrawer && !OwnsPhotoFragment();
-        photoFragmentLayer.SetActive(visible);
+        bool deskVisible = hasCurrentView && currentView == RoomView.Desk;
+        leftDrawerLayer.SetActive(deskVisible && controller.LeftDrawerOpen);
+        rightDrawerLayer.SetActive(deskVisible && controller.RightDrawerOpen);
+
+        bool photoVisible = deskVisible && controller.LeftDrawerOpen && !OwnsPhotoFragment();
+        photoFragmentLayer.SetActive(photoVisible);
         photoFragmentLayerImage.sprite = library.photoFragmentItem;
         photoFragmentLayerImage.color = library.photoFragmentItem != null
             ? Color.white
             : new Color(0.78f, 0.62f, 0.28f, 0.96f);
         photoFragmentLayerLabel.gameObject.SetActive(library.photoFragmentItem == null);
+
+        bool usbVisible = deskVisible && controller.RightDrawerOpen && !OwnsUsb();
+        usbLayer.SetActive(usbVisible);
+        usbLayerImage.sprite = library.usbItem;
+        usbLayerImage.color = library.usbItem != null
+            ? Color.white
+            : new Color(0.3f, 0.62f, 0.72f, 0.98f);
+        usbLayerLabel.gameObject.SetActive(library.usbItem == null);
 
         if (OwnsPhotoFragment())
             ClosePhotoFragmentFieldOverlay();
@@ -752,7 +816,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         if (hasCurrentView && nextView == currentView)
         {
-            RefreshPhotoFragmentPresentation();
+            RefreshDeskDrawerPresentation();
             return;
         }
 
@@ -772,7 +836,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         passwordDisplayObject.SetActive(nextView == RoomView.Phone && !controller.PhoneUnlocked);
         doorStatusObject.SetActive(nextView == RoomView.Door);
         RefreshDoorStatus();
-        RefreshPhotoFragmentPresentation();
+        RefreshDeskDrawerPresentation();
         ClearHotspotHighlights();
     }
 
@@ -1117,6 +1181,22 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         rect.pivot = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = Vector2.zero;
         rect.sizeDelta = size;
+    }
+
+    private static void SetChildRect(
+        RectTransform rect,
+        float x,
+        float y,
+        float width,
+        float height,
+        float parentWidth,
+        float parentHeight)
+    {
+        rect.anchorMin = new Vector2(x / parentWidth, 1f - (y + height) / parentHeight);
+        rect.anchorMax = new Vector2((x + width) / parentWidth, 1f - y / parentHeight);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
     }
 
     private static void Stretch(RectTransform rect, float margin = 0f)

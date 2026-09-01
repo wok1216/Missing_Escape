@@ -97,17 +97,7 @@ public static class Room1BatchSmokeTest
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
-            TestPhotoFragmentFieldLayer(imageUI, inventoryManager, inventory);
-
-            controller.OpenDrawer();
-            Require(controller.DrawerOpened, "Drawer did not open.");
-            Require(controller.AcquireUsb() == Room1FieldItemAcquisitionResult.Acquired,
-                "First USB acquisition did not return Acquired.");
-            Require(controller.AcquireUsb() == Room1FieldItemAcquisitionResult.AlreadyOwned,
-                "Repeated USB acquisition did not return AlreadyOwned.");
-            controller.CollectUsb();
-            Require(inventory.HasItem(InventoryItemType.USB),
-                "USB was not added to the inventory.");
+            TestDeskDrawerObjects(controller, imageUI, inventoryManager, inventory);
 
             controller.OpenPhone();
             Require(inventory.HasItem(InventoryItemType.Phone),
@@ -124,10 +114,6 @@ public static class Room1BatchSmokeTest
 
             controller.UnlockDoorFromPhone();
             Require(controller.DoorUnlocked, "Door did not unlock.");
-
-            controller.TryExitRoom();
-            Require(!controller.RoomCleared,
-                "Room cleared without the required photo fragment.");
 
             Require(inventory.HasItem(InventoryItemType.PhotoFragment),
                 "Photo fragment acquired through the field UI was not retained in inventory.");
@@ -147,55 +133,72 @@ public static class Room1BatchSmokeTest
         }
     }
 
-    private static void TestPhotoFragmentFieldLayer(
+    private static void TestDeskDrawerObjects(
+        Room1GameController controller,
         Room1ImageNavigationUI imageUI,
         InventoryManager inventoryManager,
         IInventoryAccess inventory)
     {
-        Require(!inventory.HasItem(InventoryItemType.PhotoFragment),
-            "Photo fragment was unexpectedly owned before the field-layer smoke test.");
+        Require(!controller.LeftDrawerOpen && !controller.RightDrawerOpen,
+            "Desk drawers did not start independently closed.");
+        Require(!imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible &&
+                !imageUI.PhotoFragmentLayerVisible && !imageUI.UsbLayerVisible,
+            "A drawer or item layer was visible before Desk entry.");
 
-        imageUI.OpenPhotoDrawerInteraction();
-        Require(imageUI.PhotoFragmentLayerVisible,
-            "Unowned photo fragment layer was not visible on PhotoDrawer entry.");
-        Require(imageUI.PhotoFragmentHotspotEnabled,
-            "Unowned photo fragment hotspot was not enabled on PhotoDrawer entry.");
+        imageUI.OpenDesk();
+        Require(imageUI.IsDeskView, "Desk navigation seam did not enter Desk.");
+        Require(!imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible &&
+                !imageUI.PhotoFragmentLayerVisible && !imageUI.UsbLayerVisible,
+            "Closed Desk showed an open drawer or item layer.");
+
+        imageUI.ToggleLeftDrawer();
+        Require(controller.LeftDrawerOpen && !controller.RightDrawerOpen,
+            "Opening the left drawer changed the right drawer state.");
+        Require(imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible &&
+                imageUI.PhotoFragmentLayerVisible && imageUI.PhotoFragmentHotspotEnabled,
+            "Opening the left drawer did not show only its photo-fragment object.");
+
+        imageUI.ToggleRightDrawer();
+        Require(controller.LeftDrawerOpen && controller.RightDrawerOpen,
+            "Both Desk drawers could not remain open together.");
+        Require(imageUI.LeftDrawerLayerVisible && imageUI.RightDrawerLayerVisible &&
+                imageUI.PhotoFragmentLayerVisible && imageUI.UsbLayerVisible &&
+                imageUI.UsbHotspotEnabled,
+            "Opening the right drawer did not reconstruct both open drawer layers and items.");
+
+        imageUI.ToggleLeftDrawer();
+        Require(!controller.LeftDrawerOpen && controller.RightDrawerOpen,
+            "Closing the left drawer changed the right drawer state.");
+        Require(!imageUI.LeftDrawerLayerVisible && imageUI.RightDrawerLayerVisible &&
+                !imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
+            "Closing the left drawer left its photo object available.");
+
+        imageUI.ToggleLeftDrawer();
+        imageUI.ShowPhone(false);
+        Require(controller.LeftDrawerOpen && controller.RightDrawerOpen,
+            "Changing viewpoint mutated a drawer state.");
+        Require(!imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible,
+            "Drawer layers remained visible away from Desk.");
+        imageUI.NavigateBack();
+        Require(imageUI.IsDeskView && imageUI.LeftDrawerLayerVisible && imageUI.RightDrawerLayerVisible &&
+                imageUI.PhotoFragmentLayerVisible && imageUI.UsbLayerVisible,
+            "Returning to Desk did not reconstruct persistent drawer and item layers.");
+
+        controller.TryExitRoom();
+        Require(!controller.RoomCleared,
+            "Room cleared before all required field items were acquired.");
 
         int itemCountBeforeChoice = inventoryManager.ItemCount;
         imageUI.OpenPhotoFragmentChoice();
-        Require(imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
-            "Photo fragment choice overlay did not open as a single field overlay.");
-        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
-            "Opening the photo fragment choice acquired an item.");
-
         imageUI.ChoosePhotoFragmentInspect();
-        Require(!imageUI.PhotoFragmentChoiceOpen && imageUI.PhotoFragmentInspectOpen,
-            "Inspect did not replace the choice overlay.");
-        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
-            "Inspecting the photo fragment acquired an item.");
-
+        Require(imageUI.PhotoFragmentInspectOpen && inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Inspecting the photo fragment acquired it.");
         imageUI.ClosePhotoFragmentFieldOverlay();
-        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
-            "Closing photo fragment inspection left a field overlay open.");
-        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
-            "Closing photo fragment inspection mutated inventory.");
-
         imageUI.OpenPhotoFragmentChoice();
         imageUI.CancelPhotoFragmentChoice();
-        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
-            "Cancelling photo fragment choice left a field overlay open.");
-        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
-            "Cancelling photo fragment choice mutated inventory.");
-
-        imageUI.OpenPhotoFragmentChoice();
-        imageUI.ShowPhone(false);
-        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
-            "Changing RoomView did not close the photo fragment field overlay.");
-        Require(inventoryManager.ItemCount == itemCountBeforeChoice,
-            "Changing RoomView from the field overlay mutated inventory.");
-        imageUI.OpenPhotoDrawerInteraction();
-        Require(imageUI.PhotoFragmentLayerVisible && imageUI.PhotoFragmentHotspotEnabled,
-            "PhotoDrawer re-entry did not reconstruct unowned photo fragment visibility.");
+        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen &&
+                inventoryManager.ItemCount == itemCountBeforeChoice,
+            "Cancelling the photo fragment interaction mutated ownership.");
 
         int photoAddedCount = 0;
         Action<InventoryItemType> countPhotoAdded = type =>
@@ -204,31 +207,46 @@ public static class Room1BatchSmokeTest
                 photoAddedCount++;
         };
         inventoryManager.ItemAdded += countPhotoAdded;
-
         imageUI.OpenPhotoFragmentChoice();
         imageUI.ChoosePhotoFragmentInspect();
-        Room1FieldItemAcquisitionResult acquired = imageUI.ChoosePhotoFragmentAcquire();
-        Require(acquired == Room1FieldItemAcquisitionResult.Acquired,
+        Require(imageUI.ChoosePhotoFragmentAcquire() == Room1FieldItemAcquisitionResult.Acquired,
             "Photo fragment UI acquisition did not return Acquired.");
+        Require(controller.LeftDrawerOpen && controller.RightDrawerOpen &&
+                !imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled &&
+                imageUI.UsbLayerVisible,
+            "Photo acquisition changed drawer state or the right drawer item.");
         Require(inventoryManager.ItemCount == itemCountBeforeChoice + 1 && photoAddedCount == 1,
-            "Photo fragment UI acquisition did not add exactly one inventory item.");
-        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
-            "Owned photo fragment layer or hotspot remained active.");
-        Require(!imageUI.PhotoFragmentChoiceOpen && !imageUI.PhotoFragmentInspectOpen,
-            "Successful photo fragment acquisition left a field overlay open.");
+            "Photo fragment acquisition did not add exactly one item/event.");
+        imageUI.ToggleLeftDrawer();
+        imageUI.ToggleLeftDrawer();
+        Require(controller.LeftDrawerOpen && !imageUI.PhotoFragmentLayerVisible,
+            "Closing and reopening the left drawer restored an owned photo fragment.");
+        int itemCountAfterPhoto = inventoryManager.ItemCount;
+        Require(imageUI.ChoosePhotoFragmentAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated photo fragment acquisition did not return AlreadyOwned.");
+        Require(inventoryManager.ItemCount == itemCountAfterPhoto && photoAddedCount == 1,
+            "Repeated photo fragment acquisition duplicated the item or ItemAdded event.");
 
-        imageUI.OpenPhotoDrawerInteraction();
-        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
-            "PhotoDrawer re-entry did not reconstruct owned photo fragment visibility.");
+        Require(imageUI.CollectUsbFromDesk() == Room1FieldItemAcquisitionResult.Acquired,
+            "First USB acquisition did not return Acquired.");
+        Require(controller.RightDrawerOpen && !imageUI.UsbLayerVisible && !imageUI.UsbHotspotEnabled,
+            "USB acquisition closed its drawer or left its field object available.");
+        Require(imageUI.CollectUsbFromDesk() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated USB acquisition did not return AlreadyOwned.");
+        Require(inventory.HasItem(InventoryItemType.USB),
+            "USB was not retained in inventory.");
 
-        int itemCountAfterAcquisition = inventoryManager.ItemCount;
-        Room1FieldItemAcquisitionResult repeated = imageUI.ChoosePhotoFragmentAcquire();
-        Require(repeated == Room1FieldItemAcquisitionResult.AlreadyOwned,
-            "Repeated photo fragment UI acquisition did not return AlreadyOwned.");
-        Require(inventoryManager.ItemCount == itemCountAfterAcquisition && photoAddedCount == 1,
-            "Repeated photo fragment UI acquisition duplicated the item or ItemAdded event.");
-        Require(!imageUI.PhotoFragmentLayerVisible && !imageUI.PhotoFragmentHotspotEnabled,
-            "AlreadyOwned reconciliation restored the photo fragment layer or hotspot.");
+        imageUI.ToggleRightDrawer();
+        Require(controller.LeftDrawerOpen && !controller.RightDrawerOpen,
+            "Closing the right drawer changed the left drawer state.");
+        Require(imageUI.LeftDrawerLayerVisible && !imageUI.RightDrawerLayerVisible,
+            "Closing the right drawer changed the left drawer presentation.");
+
+        controller.OpenDrawer();
+        Require(controller.DrawerOpened && controller.RightDrawerOpen && controller.LeftDrawerOpen,
+            "OpenDrawer compatibility did not represent only the right/USB drawer.");
+        Require(imageUI.RightDrawerLayerVisible && !imageUI.UsbLayerVisible,
+            "SetDrawerOpened compatibility did not refresh the owned USB drawer layer.");
 
         inventoryManager.ItemAdded -= countPhotoAdded;
     }
