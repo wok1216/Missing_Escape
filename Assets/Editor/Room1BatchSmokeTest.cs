@@ -97,11 +97,12 @@ public static class Room1BatchSmokeTest
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
+            TestPhoneAndNewspaperFieldItems(controller, imageUI, inventoryManager, inventory);
             TestDeskDrawerObjects(controller, imageUI, inventoryManager, inventory);
 
             controller.OpenPhone();
             Require(inventory.HasItem(InventoryItemType.Phone),
-                "Phone was not added to the inventory.");
+                "Phone was not retained in the inventory.");
 
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
             Require(controller.SubmitPhonePassword("0004"), "Correct phone password was rejected.");
@@ -131,6 +132,112 @@ public static class Room1BatchSmokeTest
             Debug.LogException(exception);
             Exit(1);
         }
+    }
+
+    private static void TestPhoneAndNewspaperFieldItems(
+        Room1GameController controller,
+        Room1ImageNavigationUI imageUI,
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(imageUI.IsOverviewView && imageUI.PhoneLayerVisible && imageUI.PhoneHotspotEnabled,
+            "Overview did not initially show the unowned phone field object and hotspot.");
+
+        int itemCountBeforePhone = inventoryManager.ItemCount;
+        imageUI.OpenPhoneChoice();
+        Require(imageUI.PhoneChoiceOpen && inventoryManager.ItemCount == itemCountBeforePhone &&
+                !inventory.HasItem(InventoryItemType.Phone),
+            "Opening the phone choice acquired or used the phone.");
+        imageUI.ChoosePhoneInspect();
+        Require(imageUI.PhoneInspectOpen && imageUI.PhoneInspectUsesLibrarySprite &&
+                inventoryManager.ItemCount == itemCountBeforePhone,
+            "Inspecting the phone acquired it or did not bind library.phoneItem.");
+        imageUI.ClosePhoneFieldOverlay();
+        imageUI.OpenPhoneChoice();
+        imageUI.CancelPhoneChoice();
+        Require(!imageUI.PhoneChoiceOpen && !imageUI.PhoneInspectOpen &&
+                inventoryManager.ItemCount == itemCountBeforePhone,
+            "Cancelling the phone interaction mutated ownership.");
+
+        int phoneAddedCount = 0;
+        Action<InventoryItemType> countPhoneAdded = type =>
+        {
+            if (type == InventoryItemType.Phone)
+                phoneAddedCount++;
+        };
+        inventoryManager.ItemAdded += countPhoneAdded;
+        imageUI.OpenPhoneChoice();
+        imageUI.ChoosePhoneInspect();
+        Require(imageUI.ChoosePhoneAcquire() == Room1FieldItemAcquisitionResult.Acquired,
+            "Phone UI acquisition did not return Acquired.");
+        Require(imageUI.IsOverviewView && !imageUI.PhoneLayerVisible && !imageUI.PhoneHotspotEnabled &&
+                inventoryManager.ItemCount == itemCountBeforePhone + 1 && phoneAddedCount == 1,
+            "Phone acquisition did not stay in Overview and add exactly one item/event.");
+        imageUI.ShowPhone(false);
+        imageUI.NavigateBack();
+        Require(imageUI.IsOverviewView && !imageUI.PhoneLayerVisible && !imageUI.PhoneHotspotEnabled,
+            "An Overview view roundtrip restored the owned phone field object.");
+
+        int itemCountAfterPhone = inventoryManager.ItemCount;
+        Require(imageUI.ChoosePhoneAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated phone acquisition did not return AlreadyOwned.");
+        controller.OpenPhone();
+        Require(imageUI.IsPhoneView && inventoryManager.ItemCount == itemCountAfterPhone &&
+                phoneAddedCount == 1,
+            "OpenPhone did not open the owned phone flow without duplication.");
+        imageUI.NavigateBack();
+        inventoryManager.ItemAdded -= countPhoneAdded;
+
+        imageUI.OpenDesk();
+        Require(imageUI.IsDeskView && imageUI.NewspaperLayerVisible && imageUI.NewspaperHotspotEnabled,
+            "Desk did not initially show the unowned newspaper field object and hotspot.");
+
+        int itemCountBeforeNewspaper = inventoryManager.ItemCount;
+        imageUI.OpenNewspaperChoice();
+        Require(imageUI.NewspaperChoiceOpen && !controller.NewspaperRead &&
+                inventoryManager.ItemCount == itemCountBeforeNewspaper,
+            "Opening the newspaper choice acquired or read it.");
+        imageUI.ChooseNewspaperInspect();
+        Require(imageUI.NewspaperInspectOpen && imageUI.NewspaperInspectUsesLibrarySprite &&
+                !controller.NewspaperRead && inventoryManager.ItemCount == itemCountBeforeNewspaper,
+            "Inspecting the newspaper acquired/read it or did not bind library.newspaperItem.");
+        imageUI.CloseNewspaperFieldOverlay();
+        imageUI.OpenNewspaperChoice();
+        imageUI.CancelNewspaperChoice();
+        Require(!imageUI.NewspaperChoiceOpen && !imageUI.NewspaperInspectOpen &&
+                !controller.NewspaperRead && inventoryManager.ItemCount == itemCountBeforeNewspaper,
+            "Cancelling the newspaper interaction mutated ownership or read state.");
+
+        int newspaperAddedCount = 0;
+        Action<InventoryItemType> countNewspaperAdded = type =>
+        {
+            if (type == InventoryItemType.Newspaper)
+                newspaperAddedCount++;
+        };
+        inventoryManager.ItemAdded += countNewspaperAdded;
+        imageUI.OpenNewspaperChoice();
+        imageUI.ChooseNewspaperInspect();
+        Require(imageUI.ChooseNewspaperAcquire() == Room1FieldItemAcquisitionResult.Acquired,
+            "Newspaper UI acquisition did not return Acquired.");
+        Require(imageUI.IsDeskView && !imageUI.NewspaperLayerVisible &&
+                !imageUI.NewspaperHotspotEnabled && !controller.NewspaperRead &&
+                inventoryManager.ItemCount == itemCountBeforeNewspaper + 1 && newspaperAddedCount == 1,
+            "Newspaper acquisition changed view/read state or did not add exactly one item/event.");
+        imageUI.ShowPhone(false);
+        imageUI.NavigateBack();
+        Require(imageUI.IsDeskView && !imageUI.NewspaperLayerVisible &&
+                !imageUI.NewspaperHotspotEnabled && !controller.NewspaperRead,
+            "A Desk view roundtrip restored the owned newspaper or marked it read.");
+
+        int itemCountAfterNewspaper = inventoryManager.ItemCount;
+        Require(imageUI.ChooseNewspaperAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
+            "Repeated newspaper acquisition did not return AlreadyOwned.");
+        controller.ReadNewspaper();
+        Require(controller.NewspaperRead && imageUI.IsNewspaperView &&
+                inventoryManager.ItemCount == itemCountAfterNewspaper && newspaperAddedCount == 1,
+            "ReadNewspaper did not mark/read the owned newspaper without duplication.");
+        imageUI.NavigateBack();
+        inventoryManager.ItemAdded -= countNewspaperAdded;
     }
 
     private static void TestDeskDrawerObjects(

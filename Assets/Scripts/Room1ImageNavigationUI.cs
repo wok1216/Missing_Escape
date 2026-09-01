@@ -31,7 +31,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         None,
         PhotoFragment,
-        Usb
+        Usb,
+        Phone,
+        Newspaper
     }
 
     private sealed class Hotspot
@@ -83,6 +85,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Texture2D magnifierMaskTexture;
     private Texture2D magnifierBorderTexture;
     private bool magnifierEnabled;
+    private GameObject phoneLayer;
+    private Image phoneLayerImage;
+    private Text phoneLayerLabel;
+    private GameObject newspaperLayer;
+    private Image newspaperLayerImage;
+    private Text newspaperLayerLabel;
     private GameObject leftDrawerLayer;
     private GameObject rightDrawerLayer;
     private GameObject photoFragmentLayer;
@@ -109,7 +117,15 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
+    public bool IsOverviewView => hasCurrentView && currentView == RoomView.Overview;
     public bool IsDeskView => hasCurrentView && currentView == RoomView.Desk;
+    public bool IsPhoneView => hasCurrentView &&
+        (currentView == RoomView.Phone || currentView == RoomView.PhoneHome);
+    public bool IsNewspaperView => hasCurrentView && currentView == RoomView.Newspaper;
+    public bool PhoneLayerVisible => phoneLayer != null && phoneLayer.activeSelf;
+    public bool PhoneHotspotEnabled => initialized && IsOverviewView && !OwnsPhone();
+    public bool NewspaperLayerVisible => newspaperLayer != null && newspaperLayer.activeSelf;
+    public bool NewspaperHotspotEnabled => initialized && IsDeskView && !OwnsNewspaper();
     public bool LeftDrawerLayerVisible => leftDrawerLayer != null && leftDrawerLayer.activeSelf;
     public bool RightDrawerLayerVisible => rightDrawerLayer != null && rightDrawerLayer.activeSelf;
     public bool PhotoFragmentLayerVisible => photoFragmentLayer != null && photoFragmentLayer.activeSelf;
@@ -128,6 +144,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
     public bool UsbInspectUsesLibrarySprite => UsbInspectOpen &&
         fieldInspectVisual != null && fieldInspectVisual.sprite == library.usbItem;
+    public bool PhoneChoiceOpen => activeFieldItem == FieldItemKind.Phone &&
+        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+    public bool PhoneInspectOpen => activeFieldItem == FieldItemKind.Phone &&
+        fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
+    public bool PhoneInspectUsesLibrarySprite => PhoneInspectOpen &&
+        fieldInspectVisual != null && fieldInspectVisual.sprite == library.phoneItem;
+    public bool NewspaperChoiceOpen => activeFieldItem == FieldItemKind.Newspaper &&
+        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+    public bool NewspaperInspectOpen => activeFieldItem == FieldItemKind.Newspaper &&
+        fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
+    public bool NewspaperInspectUsesLibrarySprite => NewspaperInspectOpen &&
+        fieldInspectVisual != null && fieldInspectVisual.sprite == library.newspaperItem;
     private bool FieldItemOverlayOpen => fieldItemChoiceOverlay != null &&
         (fieldItemChoiceOverlay.activeSelf || fieldItemInspectOverlay.activeSelf);
 
@@ -237,7 +265,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     public void HideCollectible(InventoryItemType type)
     {
-        // 이미지 기반 화면에서는 신문이 배경 그림에 포함되어 있으므로 별도로 숨기지 않습니다.
+        RefreshDeskDrawerPresentation();
     }
 
     public void SetDrawerOpened(bool opened)
@@ -377,6 +405,28 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void CreateDeskDrawerUI()
     {
+        Image phone = CreateImage(imageFrame, "PhoneFieldLayer",
+            library.phoneItem != null ? Color.white : new Color(0.22f, 0.52f, 0.68f, 0.98f));
+        phoneLayer = phone.gameObject;
+        phoneLayerImage = phone;
+        SetNormalizedRect(phone.rectTransform, 710f, 800f, 190f, 170f);
+        phone.sprite = library.phoneItem;
+        phone.preserveAspect = true;
+        phoneLayerLabel = CreateText(phone.rectTransform, "PlaceholderLabel", "휴대전화", 23,
+            TextAnchor.MiddleCenter, Color.white);
+        Stretch(phoneLayerLabel.rectTransform, 5f);
+
+        Image newspaper = CreateImage(imageFrame, "NewspaperFieldLayer",
+            library.newspaperItem != null ? Color.white : new Color(0.72f, 0.68f, 0.54f, 0.98f));
+        newspaperLayer = newspaper.gameObject;
+        newspaperLayerImage = newspaper;
+        SetNormalizedRect(newspaper.rectTransform, 555f, 440f, 345f, 180f);
+        newspaper.sprite = library.newspaperItem;
+        newspaper.preserveAspect = true;
+        newspaperLayerLabel = CreateText(newspaper.rectTransform, "PlaceholderLabel", "신문", 23,
+            TextAnchor.MiddleCenter, new Color(0.12f, 0.1f, 0.07f, 1f));
+        Stretch(newspaperLayerLabel.rectTransform, 5f);
+
         Image leftDrawer = CreateImage(imageFrame, "LeftDrawerOpenLayer",
             new Color(0.28f, 0.18f, 0.09f, 0.94f));
         leftDrawerLayer = leftDrawer.gameObject;
@@ -560,15 +610,15 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             "잠긴 문을 자세히 살펴보기", () => SetView(RoomView.Door, true));
         AddPixelHotspot(RoomView.Overview, 1170f, 175f, 366f, 585f,
             "오른쪽 벽의 도구 살펴보기", () => SetView(RoomView.RightWall, true));
-        AddPixelHotspot(RoomView.Overview, 710f, 800f, 190f, 170f,
-            "바닥의 휴대전화 줍기", controller.OpenPhone);
+        AddHotspot(RoomView.Overview, phoneLayerImage.rectTransform,
+            "바닥의 휴대전화 확인", OpenPhoneChoice, () => !OwnsPhone());
 
         AddPixelHotspot(RoomView.Desk, 548f, 105f, 150f, 205f,
             "To Do List 읽기", () => SetView(RoomView.TodoList, true));
         AddPixelHotspot(RoomView.Desk, 700f, 105f, 165f, 205f,
             "하루일과 읽기", () => SetView(RoomView.DailySchedule, true));
-        AddPixelHotspot(RoomView.Desk, 555f, 440f, 345f, 180f,
-            "신문 읽기", controller.ReadNewspaper);
+        AddHotspot(RoomView.Desk, newspaperLayerImage.rectTransform,
+            "책상 위 신문 확인", OpenNewspaperChoice, () => !OwnsNewspaper());
         AddPixelHotspot(RoomView.Desk, 205f, 625f, 305f, 170f,
             "왼쪽 첫 번째 서랍 열기/닫기", ToggleLeftDrawer);
         AddPixelHotspot(RoomView.Desk, 1020f, 625f, 310f, 170f,
@@ -652,6 +702,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             OpenFieldItemChoice(FieldItemKind.Usb);
     }
 
+    public void OpenPhoneChoice()
+    {
+        if (PhoneHotspotEnabled)
+            OpenFieldItemChoice(FieldItemKind.Phone);
+    }
+
+    public void OpenNewspaperChoice()
+    {
+        if (NewspaperHotspotEnabled)
+            OpenFieldItemChoice(FieldItemKind.Newspaper);
+    }
+
     private void OpenFieldItemChoice(FieldItemKind item)
     {
         activeFieldItem = item;
@@ -670,6 +732,16 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     public void ChooseUsbInspect()
     {
         ChooseFieldItemInspect(FieldItemKind.Usb);
+    }
+
+    public void ChoosePhoneInspect()
+    {
+        ChooseFieldItemInspect(FieldItemKind.Phone);
+    }
+
+    public void ChooseNewspaperInspect()
+    {
+        ChooseFieldItemInspect(FieldItemKind.Newspaper);
     }
 
     private void ChooseFieldItemInspect(FieldItemKind item)
@@ -693,31 +765,54 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         return AcquireFieldItem(FieldItemKind.Usb);
     }
 
+    public Room1FieldItemAcquisitionResult ChoosePhoneAcquire()
+    {
+        return AcquireFieldItem(FieldItemKind.Phone);
+    }
+
+    public Room1FieldItemAcquisitionResult ChooseNewspaperAcquire()
+    {
+        return AcquireFieldItem(FieldItemKind.Newspaper);
+    }
+
     private Room1FieldItemAcquisitionResult AcquireFieldItem(FieldItemKind item)
     {
-        Room1FieldItemAcquisitionResult result = item == FieldItemKind.PhotoFragment
-            ? controller.AcquirePhotoFragment()
-            : controller.AcquireUsb();
+        Room1FieldItemAcquisitionResult result;
+        switch (item)
+        {
+            case FieldItemKind.PhotoFragment:
+                result = controller.AcquirePhotoFragment();
+                break;
+            case FieldItemKind.Usb:
+                result = controller.AcquireUsb();
+                break;
+            case FieldItemKind.Phone:
+                result = controller.AcquirePhone();
+                break;
+            case FieldItemKind.Newspaper:
+                result = controller.AcquireNewspaper();
+                break;
+            default:
+                result = Room1FieldItemAcquisitionResult.Rejected;
+                break;
+        }
 
         CloseFieldItemOverlay();
         RefreshDeskDrawerPresentation();
 
+        string itemName = GetFieldItemName(item);
         switch (result)
         {
             case Room1FieldItemAcquisitionResult.Acquired:
                 ShowMessage(item == FieldItemKind.PhotoFragment
                     ? "사진 조각을 인벤토리에 넣었다. 다음 방에서도 필요할 것 같다."
-                    : "USB를 인벤토리에 넣었다.");
+                    : $"{itemName}을(를) 인벤토리에 넣었다.");
                 break;
             case Room1FieldItemAcquisitionResult.AlreadyOwned:
-                ShowMessage(item == FieldItemKind.PhotoFragment
-                    ? "이미 챙긴 사진 조각이다."
-                    : "이미 챙긴 USB다.");
+                ShowMessage($"이미 챙긴 {itemName}이다.");
                 break;
             default:
-                ShowMessage(item == FieldItemKind.PhotoFragment
-                    ? "사진 조각을 챙길 수 없다. 인벤토리를 확인하자."
-                    : "USB를 챙길 수 없다. 인벤토리를 확인하자.");
+                ShowMessage($"{itemName}을(를) 챙길 수 없다. 인벤토리를 확인하자.");
                 break;
         }
 
@@ -726,24 +821,65 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void ConfigureFieldItemPresentation(FieldItemKind item)
     {
-        bool isPhoto = item == FieldItemKind.PhotoFragment;
-        Sprite sprite = isPhoto ? library.photoFragmentItem : library.usbItem;
-        string name = isPhoto ? "사진 조각" : "USB";
+        Sprite sprite;
+        string title;
+        string description;
+        Color placeholderColor;
 
-        fieldChoiceTitle.text = isPhoto ? "오래된 사진 조각" : name;
+        switch (item)
+        {
+            case FieldItemKind.PhotoFragment:
+                sprite = library.photoFragmentItem;
+                title = "오래된 사진 조각";
+                description = "흐릿한 오래된 단체사진의 왼쪽 조각이다.\n다음 방에서도 필요할 것 같다.";
+                placeholderColor = new Color(0.78f, 0.62f, 0.28f, 1f);
+                break;
+            case FieldItemKind.Usb:
+                sprite = library.usbItem;
+                title = "USB";
+                description = "작은 USB 메모리다. 사건과 관련된 자료가 들어 있을 것 같다.";
+                placeholderColor = new Color(0.3f, 0.62f, 0.72f, 0.98f);
+                break;
+            case FieldItemKind.Phone:
+                sprite = library.phoneItem;
+                title = "휴대전화";
+                description = "바닥에 떨어진 휴대전화다. 잠금 화면이 켜져 있다.";
+                placeholderColor = new Color(0.22f, 0.52f, 0.68f, 0.98f);
+                break;
+            case FieldItemKind.Newspaper:
+                sprite = library.newspaperItem;
+                title = "신문";
+                description = "실종 사건을 다룬 신문이다. 챙긴 뒤 자세히 읽을 수 있다.";
+                placeholderColor = new Color(0.72f, 0.68f, 0.54f, 0.98f);
+                break;
+            default:
+                sprite = null;
+                title = string.Empty;
+                description = string.Empty;
+                placeholderColor = Color.gray;
+                break;
+        }
+
+        fieldChoiceTitle.text = title;
         fieldChoiceDescription.text = "어떻게 할까?";
-        fieldInspectTitle.text = name;
-        fieldInspectDescription.text = isPhoto
-            ? "흐릿한 오래된 단체사진의 왼쪽 조각이다.\n다음 방에서도 필요할 것 같다."
-            : "작은 USB 메모리다. 사건과 관련된 자료가 들어 있을 것 같다.";
+        fieldInspectTitle.text = title;
+        fieldInspectDescription.text = description;
         fieldInspectVisual.sprite = sprite;
-        fieldInspectVisual.color = sprite != null
-            ? Color.white
-            : isPhoto
-                ? new Color(0.78f, 0.62f, 0.28f, 1f)
-                : new Color(0.3f, 0.62f, 0.72f, 0.98f);
-        fieldInspectVisualLabel.text = name;
+        fieldInspectVisual.color = sprite != null ? Color.white : placeholderColor;
+        fieldInspectVisualLabel.text = title;
         fieldInspectVisualLabel.gameObject.SetActive(sprite == null);
+    }
+
+    private static string GetFieldItemName(FieldItemKind item)
+    {
+        switch (item)
+        {
+            case FieldItemKind.PhotoFragment: return "사진 조각";
+            case FieldItemKind.Usb: return "USB";
+            case FieldItemKind.Phone: return "휴대전화";
+            case FieldItemKind.Newspaper: return "신문";
+            default: return "아이템";
+        }
     }
 
     public void CancelPhotoFragmentChoice()
@@ -756,6 +892,16 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CloseUsbFieldOverlay();
     }
 
+    public void CancelPhoneChoice()
+    {
+        ClosePhoneFieldOverlay();
+    }
+
+    public void CancelNewspaperChoice()
+    {
+        CloseNewspaperFieldOverlay();
+    }
+
     public void ClosePhotoFragmentFieldOverlay()
     {
         if (activeFieldItem == FieldItemKind.PhotoFragment)
@@ -765,6 +911,18 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     public void CloseUsbFieldOverlay()
     {
         if (activeFieldItem == FieldItemKind.Usb)
+            CloseFieldItemOverlay();
+    }
+
+    public void ClosePhoneFieldOverlay()
+    {
+        if (activeFieldItem == FieldItemKind.Phone)
+            CloseFieldItemOverlay();
+    }
+
+    public void CloseNewspaperFieldOverlay()
+    {
+        if (activeFieldItem == FieldItemKind.Newspaper)
             CloseFieldItemOverlay();
     }
 
@@ -805,8 +963,19 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void HandleItemAdded(InventoryItemType type)
     {
-        if (type == InventoryItemType.PhotoFragment || type == InventoryItemType.USB)
+        if (type == InventoryItemType.PhotoFragment || type == InventoryItemType.USB ||
+            type == InventoryItemType.Phone || type == InventoryItemType.Newspaper)
             RefreshDeskDrawerPresentation();
+    }
+
+    private bool OwnsPhone()
+    {
+        return inventory != null && inventory.HasItem(InventoryItemType.Phone);
+    }
+
+    private bool OwnsNewspaper()
+    {
+        return inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
     }
 
     private bool OwnsPhotoFragment()
@@ -824,7 +993,22 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         if (leftDrawerLayer == null || rightDrawerLayer == null)
             return;
 
+        bool overviewVisible = hasCurrentView && currentView == RoomView.Overview;
+        phoneLayer.SetActive(overviewVisible && !OwnsPhone());
+        phoneLayerImage.sprite = library.phoneItem;
+        phoneLayerImage.color = library.phoneItem != null
+            ? Color.white
+            : new Color(0.22f, 0.52f, 0.68f, 0.98f);
+        phoneLayerLabel.gameObject.SetActive(library.phoneItem == null);
+
         bool deskVisible = hasCurrentView && currentView == RoomView.Desk;
+        newspaperLayer.SetActive(deskVisible && !OwnsNewspaper());
+        newspaperLayerImage.sprite = library.newspaperItem;
+        newspaperLayerImage.color = library.newspaperItem != null
+            ? Color.white
+            : new Color(0.72f, 0.68f, 0.54f, 0.98f);
+        newspaperLayerLabel.gameObject.SetActive(library.newspaperItem == null);
+
         leftDrawerLayer.SetActive(deskVisible && controller.LeftDrawerOpen);
         rightDrawerLayer.SetActive(deskVisible && controller.RightDrawerOpen);
 
@@ -845,7 +1029,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         usbLayerLabel.gameObject.SetActive(library.usbItem == null);
 
         if ((OwnsPhotoFragment() && activeFieldItem == FieldItemKind.PhotoFragment) ||
-            (OwnsUsb() && activeFieldItem == FieldItemKind.Usb))
+            (OwnsUsb() && activeFieldItem == FieldItemKind.Usb) ||
+            (OwnsPhone() && activeFieldItem == FieldItemKind.Phone) ||
+            (OwnsNewspaper() && activeFieldItem == FieldItemKind.Newspaper))
             CloseFieldItemOverlay();
     }
 
