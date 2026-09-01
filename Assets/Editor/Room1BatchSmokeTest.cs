@@ -97,8 +97,11 @@ public static class Room1BatchSmokeTest
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
+            TestCompactInventoryPresentation(inventoryManager, inventory);
             TestPhoneAndNewspaperFieldItems(controller, imageUI, inventoryManager, inventory);
             TestDeskDrawerObjects(controller, imageUI, inventoryManager, inventory);
+            TestOwnedInventoryActions(controller, imageUI, inventoryManager, inventory);
+            TestTornNewspaperCombination(inventoryManager, inventory);
 
             controller.OpenPhone();
             Require(inventory.HasItem(InventoryItemType.Phone),
@@ -132,6 +135,70 @@ public static class Room1BatchSmokeTest
             Debug.LogException(exception);
             Exit(1);
         }
+    }
+
+    private static void TestCompactInventoryPresentation(
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(inventoryManager.SlotCapacity == 16 && inventoryManager.SlotColumns == 8 &&
+                inventoryManager.SlotRows == 2,
+            "Inventory was not sized as a compact 8x2 continuity inventory.");
+        Require(inventoryManager.ReferenceResolution == new Vector2(1536f, 1024f) &&
+                inventoryManager.IsBottomAnchored &&
+                inventoryManager.PanelSize.y < inventoryManager.ReferenceResolution.y * 0.4f &&
+                inventoryManager.PanelSize.x > inventoryManager.PanelSize.y,
+            "Inventory did not use compact bottom landscape geometry.");
+        Require(inventoryManager.SlotIconsPreserveAspect,
+            "Inventory slot icons did not preserve aspect.");
+
+        InventoryItemPresentation phone = InventoryItemPresentationCatalog.Get(InventoryItemType.Phone);
+        Require(phone.DisplayName == "휴대전화" && phone.ShortDescription.Contains("잠금") &&
+                phone.Action == InventoryCardAction.Use,
+            "Phone metadata did not expose the expected Korean identity, description, and Use action.");
+        InventoryItemPresentation usb = InventoryItemPresentationCatalog.Get(InventoryItemType.USB);
+        Require(usb.DisplayName == "USB" && usb.ShortDescription.Contains("컴퓨터") &&
+                usb.Action == InventoryCardAction.Inspect,
+            "USB metadata did not describe inspect-only computer use.");
+        InventoryItemPresentation photo = InventoryItemPresentationCatalog.Get(InventoryItemType.PhotoFragment);
+        Require(photo.DisplayName == "사진 조각" && photo.ShortDescription.Contains("다음 방") &&
+                photo.Action == InventoryCardAction.Inspect,
+            "Photo fragment metadata did not describe retained later-room inspection.");
+        InventoryItemPresentation fallback = InventoryItemPresentationCatalog.Get((InventoryItemType)999);
+        Require(fallback.DisplayName == "999" && fallback.ShortDescription.Length > 0 &&
+                fallback.DetailDescription.Length > 0 && fallback.Action == InventoryCardAction.Inspect,
+            "Unknown inventory metadata did not fall back safely from the enum value.");
+
+        int usedCount = 0;
+        Action<InventoryItemType> countUsed = _ => usedCount++;
+        inventoryManager.ItemUsed += countUsed;
+        int itemCount = inventoryManager.ItemCount;
+        inventoryManager.Open();
+        Require(inventoryManager.IsOpen && inventoryManager.OpenCardForOwnedItem(InventoryItemType.TornPiece),
+            "Owned slot did not open its card.");
+        Require(inventoryManager.IsCardOpen && !inventoryManager.IsDetailOpen &&
+                inventoryManager.CurrentCardType == InventoryItemType.TornPiece &&
+                inventoryManager.CurrentCardPresentation.DisplayName == "신문 조각",
+            "Item card did not expose the selected item metadata.");
+        Require(inventory.TryGetSelectedItem(out InventoryItemType selected) &&
+                selected == InventoryItemType.TornPiece,
+            "Opening an item card did not preserve the IInventoryAccess selection.");
+        inventoryManager.OpenCardForOwnedItem(InventoryItemType.TornPiece);
+        Require(usedCount == 0,
+            "Clicking the same selected slot emitted ItemUsed.");
+        inventoryManager.CancelCard();
+        Require(inventoryManager.IsOpen && !inventoryManager.IsCardOpen &&
+                inventoryManager.ItemCount == itemCount && usedCount == 0 &&
+                inventory.TryGetSelectedItem(out selected) && selected == InventoryItemType.TornPiece,
+            "Card cancel mutated ownership/events or arbitrarily cleared selection.");
+        inventoryManager.Close();
+        Require(!inventoryManager.IsOpen && !inventoryManager.IsCardOpen &&
+                !inventoryManager.IsDetailOpen && inventoryManager.ItemCount == itemCount &&
+                usedCount == 0 && inventory.TryGetSelectedItem(out selected) &&
+                selected == InventoryItemType.TornPiece,
+            "Bag close mutated ownership/events/selection or left transient UI open.");
+        inventoryManager.ItemUsed -= countUsed;
+        inventory.ClearSelection();
     }
 
     private static void TestPhoneAndNewspaperFieldItems(
@@ -181,10 +248,22 @@ public static class Room1BatchSmokeTest
         int itemCountAfterPhone = inventoryManager.ItemCount;
         Require(imageUI.ChoosePhoneAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
             "Repeated phone acquisition did not return AlreadyOwned.");
-        controller.OpenPhone();
+        int phoneUsedCount = 0;
+        Action<InventoryItemType> countPhoneUsed = type =>
+        {
+            if (type == InventoryItemType.Phone)
+                phoneUsedCount++;
+        };
+        inventoryManager.ItemUsed += countPhoneUsed;
+        inventoryManager.Open();
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.Phone),
+            "Owned Phone did not open an inventory card.");
+        inventoryManager.UseCardItem();
         Require(imageUI.IsPhoneView && inventoryManager.ItemCount == itemCountAfterPhone &&
-                phoneAddedCount == 1,
-            "OpenPhone did not open the owned phone flow without duplication.");
+                phoneAddedCount == 1 && phoneUsedCount == 1 &&
+                !inventoryManager.IsOpen && !inventoryManager.IsCardOpen,
+            "Explicit Phone Use did not emit once, retain the Phone, close inventory/card, and open phone UI.");
+        inventoryManager.ItemUsed -= countPhoneUsed;
         imageUI.NavigateBack();
         inventoryManager.ItemAdded -= countPhoneAdded;
 
@@ -232,10 +311,28 @@ public static class Room1BatchSmokeTest
         int itemCountAfterNewspaper = inventoryManager.ItemCount;
         Require(imageUI.ChooseNewspaperAcquire() == Room1FieldItemAcquisitionResult.AlreadyOwned,
             "Repeated newspaper acquisition did not return AlreadyOwned.");
-        controller.ReadNewspaper();
+        int newspaperUsedCount = 0;
+        Action<InventoryItemType> countNewspaperUsed = type =>
+        {
+            if (type == InventoryItemType.Newspaper)
+                newspaperUsedCount++;
+        };
+        inventoryManager.ItemUsed += countNewspaperUsed;
+        inventoryManager.Open();
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.Newspaper),
+            "Owned Newspaper did not reopen an inventory card.");
+        inventoryManager.ConfirmCard();
         Require(controller.NewspaperRead && imageUI.IsNewspaperView &&
-                inventoryManager.ItemCount == itemCountAfterNewspaper && newspaperAddedCount == 1,
-            "ReadNewspaper did not mark/read the owned newspaper without duplication.");
+                inventoryManager.ItemCount == itemCountAfterNewspaper && newspaperAddedCount == 1 &&
+                newspaperUsedCount == 1 && inventory.HasItem(InventoryItemType.Newspaper),
+            "Newspaper confirm did not read once and retain the reopenable item.");
+        imageUI.NavigateBack();
+        inventoryManager.Open();
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.Newspaper),
+            "Read Newspaper could not be reopened.");
+        inventoryManager.CancelCard();
+        inventoryManager.Close();
+        inventoryManager.ItemUsed -= countNewspaperUsed;
         imageUI.NavigateBack();
         inventoryManager.ItemAdded -= countNewspaperAdded;
     }
@@ -405,6 +502,95 @@ public static class Room1BatchSmokeTest
             "SetDrawerOpened compatibility did not refresh the owned USB drawer layer.");
 
         inventoryManager.ItemAdded -= countPhotoAdded;
+    }
+
+    private static void TestOwnedInventoryActions(
+        Room1GameController controller,
+        Room1ImageNavigationUI imageUI,
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(inventoryManager.GetSlotDisplayName(InventoryItemType.PhotoFragment) == "사진 조각",
+            "Null-sprite PhotoFragment slot did not retain its short display name fallback.");
+
+        int usedCount = 0;
+        Action<InventoryItemType> countUsed = _ => usedCount++;
+        inventoryManager.ItemUsed += countUsed;
+        int itemCount = inventoryManager.ItemCount;
+
+        inventoryManager.Open();
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.USB),
+            "Owned USB card did not open.");
+        inventoryManager.ConfirmCard();
+        Require(inventoryManager.IsDetailOpen && !inventoryManager.IsCardOpen && usedCount == 0 &&
+                !controller.RoomCleared && inventoryManager.ItemCount == itemCount,
+            "USB confirm emitted ItemUsed, fabricated progress, or mutated ownership.");
+        inventoryManager.BackFromDetail();
+        Require(inventoryManager.IsCardOpen && inventoryManager.CurrentCardType == InventoryItemType.USB,
+            "Detail back did not return to the USB card.");
+        inventoryManager.CancelCard();
+
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.PhotoFragment),
+            "Owned PhotoFragment card did not open.");
+        InventoryItemPresentation hover = inventoryManager.ShowHover(InventoryItemType.PhotoFragment);
+        Require(inventoryManager.IsHoverVisible && hover.DisplayName == "사진 조각" &&
+                hover.ShortDescription.Contains("다음 방"),
+            "Occupied-slot hover did not expose known name and one-line description.");
+        inventoryManager.ClearHover();
+        Require(!inventoryManager.IsHoverVisible,
+            "Leaving an occupied slot did not clear hover metadata.");
+        inventoryManager.ConfirmCard();
+        Require(inventoryManager.IsDetailOpen && usedCount == 0 && !controller.RoomCleared &&
+                inventoryManager.ItemCount == itemCount,
+            "PhotoFragment confirm emitted ItemUsed, fabricated progress, or mutated ownership.");
+        inventoryManager.Close();
+        Require(inventory.HasItem(InventoryItemType.USB) &&
+                inventory.HasItem(InventoryItemType.PhotoFragment),
+            "Inspect-only inventory actions removed an owned item.");
+        inventoryManager.ItemUsed -= countUsed;
+    }
+
+    private static void TestTornNewspaperCombination(
+        InventoryManager inventoryManager,
+        IInventoryAccess inventory)
+    {
+        Require(inventory.AddItemOnce(InventoryItemType.TornNewspaper, null),
+            "Torn newspaper setup item was not added.");
+        int combinedCount = 0;
+        Action<InventoryItemType> countCombined = type =>
+        {
+            if (type == InventoryItemType.WholeNewspaper)
+                combinedCount++;
+        };
+        inventoryManager.ItemCombined += countCombined;
+        inventoryManager.Open();
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.TornPiece),
+            "Torn piece could not be selected for combination.");
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.TornNewspaper),
+            "Torn newspaper could not be clicked for combination.");
+        Require(combinedCount == 1 && inventory.HasItem(InventoryItemType.WholeNewspaper) &&
+                !inventory.HasItem(InventoryItemType.TornPiece) &&
+                !inventory.HasItem(InventoryItemType.TornNewspaper),
+            "Torn newspaper pieces did not combine exactly once into WholeNewspaper.");
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.WholeNewspaper),
+            "Combined newspaper card could not be opened.");
+        Require(combinedCount == 1,
+            "Opening the combined newspaper duplicated combination.");
+        int wholeNewspaperUsedCount = 0;
+        Action<InventoryItemType> countWholeNewspaperUsed = type =>
+        {
+            if (type == InventoryItemType.WholeNewspaper)
+                wholeNewspaperUsedCount++;
+        };
+        inventoryManager.ItemUsed += countWholeNewspaperUsed;
+        inventoryManager.ConfirmCard();
+        Require(wholeNewspaperUsedCount == 1 && inventory.HasItem(InventoryItemType.WholeNewspaper),
+            "WholeNewspaper confirm did not read once and retain the item.");
+        Require(inventoryManager.OpenCardForOwnedItem(InventoryItemType.WholeNewspaper),
+            "Read WholeNewspaper could not be reopened.");
+        inventoryManager.Close();
+        inventoryManager.ItemUsed -= countWholeNewspaperUsed;
+        inventoryManager.ItemCombined -= countCombined;
     }
 
     private static void TestFieldItemAcquisitionContract()
