@@ -41,6 +41,56 @@ public static class Room1BatchSmokeTest
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
+
+            InventoryManager inventoryManager = InventoryManager.Instance;
+            Require(inventoryManager is IInventoryAccess,
+                "InventoryManager did not implement IInventoryAccess.");
+            IInventoryAccess inventory = inventoryManager;
+
+            int itemCountBeforeSeamCheck = inventoryManager.ItemCount;
+            int seamItemAddedCount = 0;
+            Action<InventoryItemType> countSeamItemAdded = _ => seamItemAddedCount++;
+            inventoryManager.ItemAdded += countSeamItemAdded;
+
+            Require(inventory.AddItemOnce(InventoryItemType.TornPiece, null),
+                "AddItemOnce did not add an absent item.");
+            Require(inventoryManager.ItemCount == itemCountBeforeSeamCheck + 1,
+                "AddItemOnce did not increase ItemCount for an absent item.");
+            Require(seamItemAddedCount == 1,
+                "AddItemOnce did not emit ItemAdded for an absent item.");
+            Require(!inventory.AddItemOnce(InventoryItemType.TornPiece, null),
+                "AddItemOnce added a duplicate item.");
+            Require(inventoryManager.ItemCount == itemCountBeforeSeamCheck + 1,
+                "Duplicate AddItemOnce changed ItemCount.");
+            Require(seamItemAddedCount == 1,
+                "Duplicate AddItemOnce emitted ItemAdded.");
+
+            inventoryManager.ItemAdded -= countSeamItemAdded;
+
+            Require(inventory.TrySelectItem(InventoryItemType.TornPiece),
+                "TrySelectItem did not select an existing item.");
+            Require(inventory.TryGetSelectedItem(out InventoryItemType selectedType) &&
+                    selectedType == InventoryItemType.TornPiece,
+                "TryGetSelectedItem did not return the selected item.");
+
+            inventory.ClearSelection();
+            Require(!inventory.TryGetSelectedItem(out selectedType),
+                "ClearSelection did not clear the selected item.");
+            Require(selectedType == default(InventoryItemType),
+                "TryGetSelectedItem did not return a safe default without a selection.");
+            inventory.ClearSelection();
+            Require(!inventory.TryGetSelectedItem(out _),
+                "ClearSelection was not idempotent.");
+
+            Require(inventory.TrySelectItem(InventoryItemType.TornPiece),
+                "TrySelectItem could not restore the seam-check selection.");
+            Require(!inventory.TrySelectItem(InventoryItemType.TornNewspaper),
+                "TrySelectItem selected an absent item.");
+            Require(inventory.TryGetSelectedItem(out selectedType) &&
+                    selectedType == InventoryItemType.TornPiece,
+                "Selecting an absent item corrupted the current selection.");
+            inventory.ClearSelection();
+
             Room1ImageNavigationUI imageUI = UnityEngine.Object.FindFirstObjectByType<Room1ImageNavigationUI>();
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
@@ -49,11 +99,11 @@ public static class Room1BatchSmokeTest
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
             controller.CollectUsb();
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.USB),
+            Require(inventory.HasItem(InventoryItemType.USB),
                 "USB was not added to the inventory.");
 
             controller.OpenPhone();
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.Phone),
+            Require(inventory.HasItem(InventoryItemType.Phone),
                 "Phone was not added to the inventory.");
 
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
@@ -62,7 +112,7 @@ public static class Room1BatchSmokeTest
 
             controller.ReadNewspaper();
             Require(controller.NewspaperRead, "Newspaper clue was not recorded.");
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.Newspaper),
+            Require(inventory.HasItem(InventoryItemType.Newspaper),
                 "Newspaper was not added to the inventory.");
 
             controller.UnlockDoorFromPhone();
@@ -73,7 +123,7 @@ public static class Room1BatchSmokeTest
                 "Room cleared without the required photo fragment.");
 
             controller.CollectPhotoFragment();
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.PhotoFragment),
+            Require(inventory.HasItem(InventoryItemType.PhotoFragment),
                 "Photo fragment was not added to the inventory.");
             Require(controller.PhotoFragmentCollected,
                 "Photo fragment collection state was not observable on the controller.");

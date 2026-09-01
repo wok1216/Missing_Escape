@@ -15,7 +15,7 @@ public enum InventoryItemType
     PhotoFragment
 }
 
-public class InventoryManager : MonoBehaviour
+public class InventoryManager : MonoBehaviour, IInventoryAccess
 {
     private class InventoryEntry
     {
@@ -142,6 +142,43 @@ public class InventoryManager : MonoBehaviour
     public bool HasItem(InventoryItemType type)
     {
         return items.Exists(entry => entry.type == type);
+    }
+
+    public bool AddItemOnce(InventoryItemType type, Sprite sprite)
+    {
+        if (HasItem(type))
+            return false;
+
+        return AddItem(type, sprite);
+    }
+
+    public bool TrySelectItem(InventoryItemType type)
+    {
+        int index = items.FindIndex(entry => entry.type == type);
+        if (index < 0)
+            return false;
+
+        selectedIndex = index;
+        RefreshUI();
+        return true;
+    }
+
+    public bool TryGetSelectedItem(out InventoryItemType type)
+    {
+        if (selectedIndex >= 0 && selectedIndex < items.Count)
+        {
+            type = items[selectedIndex].type;
+            return true;
+        }
+
+        type = default(InventoryItemType);
+        return false;
+    }
+
+    public void ClearSelection()
+    {
+        selectedIndex = -1;
+        RefreshUI();
     }
 
     private void SelectSlot(int index)
