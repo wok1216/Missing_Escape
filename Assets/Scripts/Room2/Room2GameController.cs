@@ -26,7 +26,7 @@ public sealed class Room2GameController
 
     public Room2Rules Rules { get; }
     public bool IsDrawerOpen { get; private set; }
-    public Room2Photo? ActiveEnlargerPhoto { get; private set; }
+    public Room2SinkPhoto? ActiveEnlargerPhoto { get; private set; }
 
     // Container presentation is independent from the right-piece ownership.
     public void ToggleDrawer()
@@ -68,28 +68,40 @@ public sealed class Room2GameController
         if (!Rules.IsSinkDrained)
             return Room2ActionResult.MissingPrerequisite;
 
-        if (!EnsureOwned(InventoryItemType.SinkPhotoX) ||
-            !EnsureOwned(InventoryItemType.SinkPhotoY) ||
-            !EnsureOwned(InventoryItemType.SinkPhotoZ) ||
-            !EnsureOwned(InventoryItemType.SinkPhotoW))
+        if (!EnsureOwned(InventoryItemType.SinkPhoto1) ||
+            !EnsureOwned(InventoryItemType.SinkPhoto2) ||
+            !EnsureOwned(InventoryItemType.SinkPhoto3) ||
+            !EnsureOwned(InventoryItemType.SinkPhoto4))
             return Room2ActionResult.MissingPrerequisite;
 
         return Rules.CollectSinkPhotos();
     }
 
-    public bool TryGetPhotoMapping(InventoryItemType itemType, out int mapping)
+    public bool TryGetPhotoReveal(InventoryItemType itemType, out Room2PhotoReveal reveal)
     {
-        if (!TryGetSinkPhoto(itemType, out Room2Photo photo))
+        if (!TryGetSinkPhoto(itemType, out Room2SinkPhoto photo))
         {
-            mapping = 0;
+            reveal = default(Room2PhotoReveal);
             return false;
         }
 
-        return Rules.TryGetPhotoMapping(photo, out mapping);
+        return Rules.TryGetPhotoReveal(photo, out reveal);
+    }
+
+    public bool TryGetPhotoMapping(InventoryItemType itemType, out int mapping)
+    {
+        if (TryGetPhotoReveal(itemType, out Room2PhotoReveal reveal))
+        {
+            mapping = reveal.VisibleNumber;
+            return true;
+        }
+
+        mapping = 0;
+        return false;
     }
 
     // Presentation-only selection: the Rules remain the source of reveal truth.
-    public bool PresentRevealedPhoto(Room2Photo photo)
+    public bool PresentRevealedPhoto(Room2SinkPhoto photo)
     {
         if (!Rules.IsPhotoRevealed(photo))
             return false;
@@ -171,7 +183,7 @@ public sealed class Room2GameController
 
     private ItemUseResult UsePhotoOnEnlarger(InventoryItemType itemType)
     {
-        if (!TryGetSinkPhoto(itemType, out Room2Photo photo))
+        if (!TryGetSinkPhoto(itemType, out Room2SinkPhoto photo))
             return ItemUseResult.WrongItem;
 
         if (!HasItem(itemType))
@@ -195,24 +207,24 @@ public sealed class Room2GameController
         }
     }
 
-    private static bool TryGetSinkPhoto(InventoryItemType itemType, out Room2Photo photo)
+    private static bool TryGetSinkPhoto(InventoryItemType itemType, out Room2SinkPhoto photo)
     {
         switch (itemType)
         {
-            case InventoryItemType.SinkPhotoX:
-                photo = Room2Photo.X;
+            case InventoryItemType.SinkPhoto1:
+                photo = Room2SinkPhoto.Photo1;
                 return true;
-            case InventoryItemType.SinkPhotoY:
-                photo = Room2Photo.Y;
+            case InventoryItemType.SinkPhoto2:
+                photo = Room2SinkPhoto.Photo2;
                 return true;
-            case InventoryItemType.SinkPhotoZ:
-                photo = Room2Photo.Z;
+            case InventoryItemType.SinkPhoto3:
+                photo = Room2SinkPhoto.Photo3;
                 return true;
-            case InventoryItemType.SinkPhotoW:
-                photo = Room2Photo.W;
+            case InventoryItemType.SinkPhoto4:
+                photo = Room2SinkPhoto.Photo4;
                 return true;
             default:
-                photo = default(Room2Photo);
+                photo = default(Room2SinkPhoto);
                 return false;
         }
     }

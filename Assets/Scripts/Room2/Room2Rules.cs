@@ -6,12 +6,34 @@ public enum Room2ActionResult
     IncorrectInput = 3
 }
 
-public enum Room2Photo
+public enum Room2SinkPhoto
+{
+    Photo1 = 0,
+    Photo2 = 1,
+    Photo3 = 2,
+    Photo4 = 3
+}
+
+public enum Room2HiddenMark
 {
     X = 0,
     Y = 1,
     Z = 2,
     W = 3
+}
+
+public readonly struct Room2PhotoReveal
+{
+    public Room2PhotoReveal(Room2SinkPhoto photo, int visibleNumber, Room2HiddenMark hiddenMark)
+    {
+        Photo = photo;
+        VisibleNumber = visibleNumber;
+        HiddenMark = hiddenMark;
+    }
+
+    public Room2SinkPhoto Photo { get; }
+    public int VisibleNumber { get; }
+    public Room2HiddenMark HiddenMark { get; }
 }
 
 public enum Room2OnwardResult
@@ -86,12 +108,12 @@ public sealed class Room2Rules
         return Room2ActionResult.Success;
     }
 
-    public bool IsPhotoAvailable(Room2Photo photo)
+    public bool IsPhotoAvailable(Room2SinkPhoto photo)
     {
         return AreSinkPhotosCollected && IsValidPhoto(photo);
     }
 
-    public Room2ActionResult InspectPhoto(Room2Photo photo)
+    public Room2ActionResult InspectPhoto(Room2SinkPhoto photo)
     {
         if (!IsValidPhoto(photo))
             return Room2ActionResult.IncorrectInput;
@@ -99,7 +121,7 @@ public sealed class Room2Rules
         if (!AreSinkPhotosCollected)
             return Room2ActionResult.MissingPrerequisite;
 
-        int index = (int)photo;
+        int index = GetPhotoIndex(photo);
         if (revealedPhotos[index])
             return Room2ActionResult.AlreadyComplete;
 
@@ -107,37 +129,32 @@ public sealed class Room2Rules
         return Room2ActionResult.Success;
     }
 
-    public bool IsPhotoRevealed(Room2Photo photo)
+    public bool IsPhotoRevealed(Room2SinkPhoto photo)
     {
-        return IsValidPhoto(photo) && revealedPhotos[(int)photo];
+        return IsValidPhoto(photo) && revealedPhotos[GetPhotoIndex(photo)];
     }
 
-    public bool TryGetPhotoMapping(Room2Photo photo, out int mapping)
+    public bool TryGetPhotoReveal(Room2SinkPhoto photo, out Room2PhotoReveal reveal)
     {
         if (!IsPhotoRevealed(photo))
         {
-            mapping = 0;
+            reveal = default(Room2PhotoReveal);
             return false;
         }
 
-        switch (photo)
+        return TryCreateReveal(photo, out reveal);
+    }
+
+    public bool TryGetPhotoMapping(Room2SinkPhoto photo, out int mapping)
+    {
+        if (TryGetPhotoReveal(photo, out Room2PhotoReveal reveal))
         {
-            case Room2Photo.X:
-                mapping = 1;
-                return true;
-            case Room2Photo.Y:
-                mapping = 2;
-                return true;
-            case Room2Photo.Z:
-                mapping = 3;
-                return true;
-            case Room2Photo.W:
-                mapping = 4;
-                return true;
-            default:
-                mapping = 0;
-                return false;
+            mapping = reveal.VisibleNumber;
+            return true;
         }
+
+        mapping = 0;
+        return false;
     }
 
     public Room2ActionResult CollectRightOldPhotoPiece()
@@ -174,8 +191,56 @@ public sealed class Room2Rules
         return Room2OnwardResult.Eligible;
     }
 
-    private static bool IsValidPhoto(Room2Photo photo)
+    private static bool TryCreateReveal(Room2SinkPhoto photo, out Room2PhotoReveal reveal)
     {
-        return photo >= Room2Photo.X && photo <= Room2Photo.W;
+        switch (photo)
+        {
+            case Room2SinkPhoto.Photo1:
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo1, 1, Room2HiddenMark.X);
+                return true;
+            case Room2SinkPhoto.Photo2:
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo2, 2, Room2HiddenMark.Y);
+                return true;
+            case Room2SinkPhoto.Photo3:
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo3, 3, Room2HiddenMark.Z);
+                return true;
+            case Room2SinkPhoto.Photo4:
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo4, 4, Room2HiddenMark.W);
+                return true;
+            default:
+                reveal = default(Room2PhotoReveal);
+                return false;
+        }
+    }
+
+    private static bool IsValidPhoto(Room2SinkPhoto photo)
+    {
+        switch (photo)
+        {
+            case Room2SinkPhoto.Photo1:
+            case Room2SinkPhoto.Photo2:
+            case Room2SinkPhoto.Photo3:
+            case Room2SinkPhoto.Photo4:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static int GetPhotoIndex(Room2SinkPhoto photo)
+    {
+        switch (photo)
+        {
+            case Room2SinkPhoto.Photo1:
+                return 0;
+            case Room2SinkPhoto.Photo2:
+                return 1;
+            case Room2SinkPhoto.Photo3:
+                return 2;
+            case Room2SinkPhoto.Photo4:
+                return 3;
+            default:
+                return -1;
+        }
     }
 }

@@ -148,19 +148,21 @@ public static class Room2PlayerNavigationViewTest
         Vector2 enlargerDrop = CenterOf(view.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.PhotoFragment, enlargerDrop) == ItemUseResult.WrongItem,
             "Enlarger accepted an old-photo fragment through the drag adapter.");
-        foreach (Room2Photo photo in new[] { Room2Photo.X, Room2Photo.Y, Room2Photo.Z, Room2Photo.W })
+        Room2SinkPhoto[] photos = { Room2SinkPhoto.Photo1, Room2SinkPhoto.Photo2, Room2SinkPhoto.Photo3, Room2SinkPhoto.Photo4 };
+        InventoryItemType[] items = { InventoryItemType.SinkPhoto1, InventoryItemType.SinkPhoto2, InventoryItemType.SinkPhoto3, InventoryItemType.SinkPhoto4 };
+        string[] labels = { "X=1", "Y=2", "Z=3", "W=4" };
+        for (int i = 0; i < photos.Length; i++)
         {
-            InventoryItemType item = (InventoryItemType)((int)InventoryItemType.SinkPhotoX + (int)photo);
-            Require(view.UseItemOnTargetAtScreenPosition(item, enlargerDrop) == ItemUseResult.Success &&
+            Require(view.UseItemOnTargetAtScreenPosition(items[i], enlargerDrop) == ItemUseResult.Success &&
                     view.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
-                    !string.IsNullOrEmpty(view.ActiveMappingLabel) && view.IsRevealedMappingLayerVisible,
-                "Player drag did not immediately open the visible reveal surface for " + photo + ".");
+                    view.ActiveMappingLabel == labels[i] && view.IsRevealedMappingLayerVisible,
+                "Player drag did not immediately open the visible reveal surface for " + photos[i] + ".");
             Require(view.CurrentBackgroundSprite == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").enlargerReveal,
                 "Revealed mapping did not use the canonical enlarger reveal image purpose.");
             view.NavigateBack();
         }
-        Require(view.InspectRevealedPhoto(Room2Photo.X) && view.ActiveMappingLabel == "X=1",
-            "Previously revealed X photo did not reopen with its mapping.");
+        Require(view.InspectRevealedPhoto(Room2SinkPhoto.Photo1) && view.ActiveMappingLabel == "X=1",
+            "Previously revealed photo 1 did not reopen with hidden mark X mapping.");
     }
 
     private static int itemCount;

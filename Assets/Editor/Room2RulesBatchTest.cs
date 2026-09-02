@@ -77,13 +77,16 @@ public static class Room2RulesBatchTest
         Require(rules.CollectSinkPhotos() == Room2ActionResult.MissingPrerequisite,
             "Photos were collectible before the sink drained.");
         Require(!rules.AreSinkPhotosCollected, "Refused photo collection created progress.");
-        Require(rules.InspectPhoto(Room2Photo.X) == Room2ActionResult.MissingPrerequisite,
+        Require(rules.InspectPhoto(Room2SinkPhoto.Photo1) == Room2ActionResult.MissingPrerequisite,
             "An uncollected photo could be inspected.");
-        Require(!rules.IsPhotoRevealed(Room2Photo.X),
+        Require(!rules.IsPhotoRevealed(Room2SinkPhoto.Photo1),
             "Inspecting an uncollected photo fabricated a reveal.");
-        Require(!rules.TryGetPhotoMapping(Room2Photo.X, out int unavailableMapping) &&
+        Require(!rules.TryGetPhotoMapping(Room2SinkPhoto.Photo1, out int unavailableMapping) &&
                 unavailableMapping == 0,
             "An uncollected photo exposed a mapping.");
+        Require(!rules.TryGetPhotoReveal(Room2SinkPhoto.Photo1, out Room2PhotoReveal unavailableReveal) &&
+                unavailableReveal.VisibleNumber == 0,
+            "An uncollected photo exposed a hidden mark reveal.");
 
         Require(rules.CollectHook() == Room2ActionResult.Success, "Photo setup could not collect hook.");
         Require(rules.TryDrainSinkWithHook() == Room2ActionResult.Success,
@@ -91,21 +94,21 @@ public static class Room2RulesBatchTest
         Require(rules.CollectSinkPhotos() == Room2ActionResult.Success,
             "Drained sink did not provide its four photos.");
         Require(rules.AreSinkPhotosCollected, "Photo collection state was not observable.");
-        Require(rules.IsPhotoAvailable(Room2Photo.X) && rules.IsPhotoAvailable(Room2Photo.Y) &&
-                rules.IsPhotoAvailable(Room2Photo.Z) && rules.IsPhotoAvailable(Room2Photo.W),
-            "Collection did not make four distinct X/Y/Z/W photos available.");
+        Require(rules.IsPhotoAvailable(Room2SinkPhoto.Photo1) && rules.IsPhotoAvailable(Room2SinkPhoto.Photo2) &&
+                rules.IsPhotoAvailable(Room2SinkPhoto.Photo3) && rules.IsPhotoAvailable(Room2SinkPhoto.Photo4),
+            "Collection did not make four distinct numbered photos available.");
         Require(rules.CollectSinkPhotos() == Room2ActionResult.AlreadyComplete,
             "Repeated photo collection did not report already complete.");
-        Require(!rules.TryGetPhotoMapping(Room2Photo.X, out int unrevealedMapping) &&
+        Require(!rules.TryGetPhotoMapping(Room2SinkPhoto.Photo1, out int unrevealedMapping) &&
                 unrevealedMapping == 0,
             "A collected but unrevealed photo exposed a mapping.");
 
-        AssertPhoto(rules, Room2Photo.X, 1);
-        AssertPhoto(rules, Room2Photo.Y, 2);
-        AssertPhoto(rules, Room2Photo.Z, 3);
-        AssertPhoto(rules, Room2Photo.W, 4);
+        AssertPhoto(rules, Room2SinkPhoto.Photo1, Room2HiddenMark.X, 1, "X=1");
+        AssertPhoto(rules, Room2SinkPhoto.Photo2, Room2HiddenMark.Y, 2, "Y=2");
+        AssertPhoto(rules, Room2SinkPhoto.Photo3, Room2HiddenMark.Z, 3, "Z=3");
+        AssertPhoto(rules, Room2SinkPhoto.Photo4, Room2HiddenMark.W, 4, "W=4");
 
-        Room2Photo invalid = (Room2Photo)999;
+        Room2SinkPhoto invalid = (Room2SinkPhoto)999;
         Require(!rules.IsPhotoAvailable(invalid), "Invalid photo identity appeared available.");
         Require(rules.InspectPhoto(invalid) == Room2ActionResult.IncorrectInput,
             "Invalid photo identity was not rejected.");
@@ -113,18 +116,30 @@ public static class Room2RulesBatchTest
         Require(!rules.TryGetPhotoMapping(invalid, out int invalidMapping),
             "Invalid photo identity fabricated a mapping.");
         Require(invalidMapping == 0, "Invalid mapping query did not return a safe default.");
-        Require(rules.IsPhotoRevealed(Room2Photo.X) && rules.IsPhotoRevealed(Room2Photo.Y) &&
-                rules.IsPhotoRevealed(Room2Photo.Z) && rules.IsPhotoRevealed(Room2Photo.W),
+        Require(!rules.TryGetPhotoReveal(invalid, out Room2PhotoReveal invalidReveal) && invalidReveal.VisibleNumber == 0,
+            "Invalid photo identity fabricated a hidden mark reveal.");
+        Require(rules.IsPhotoRevealed(Room2SinkPhoto.Photo1) && rules.IsPhotoRevealed(Room2SinkPhoto.Photo2) &&
+                rules.IsPhotoRevealed(Room2SinkPhoto.Photo3) && rules.IsPhotoRevealed(Room2SinkPhoto.Photo4),
             "Invalid photo interaction rolled valid reveal state backward.");
     }
 
-    private static void AssertPhoto(Room2Rules rules, Room2Photo photo, int expectedMapping)
+    private static void AssertPhoto(
+        Room2Rules rules,
+        Room2SinkPhoto photo,
+        Room2HiddenMark expectedHiddenMark,
+        int expectedMapping,
+        string expectedLabel)
     {
         Require(rules.InspectPhoto(photo) == Room2ActionResult.Success,
             photo + " could not be independently revealed after collection.");
         Require(rules.IsPhotoRevealed(photo), photo + " reveal was not observable.");
         Require(rules.TryGetPhotoMapping(photo, out int mapping) && mapping == expectedMapping,
-            photo + " did not expose the specified mapping " + expectedMapping + ".");
+            photo + " did not expose the specified visible number " + expectedMapping + ".");
+        Require(rules.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal) &&
+                reveal.Photo == photo && reveal.HiddenMark == expectedHiddenMark &&
+                reveal.VisibleNumber == expectedMapping &&
+                reveal.HiddenMark + "=" + reveal.VisibleNumber == expectedLabel,
+            photo + " did not keep numbered identity separate from hidden mark result.");
         Require(rules.InspectPhoto(photo) == Room2ActionResult.AlreadyComplete,
             photo + " reinspection did not report an already-visible reveal.");
         Require(rules.IsPhotoRevealed(photo), photo + " reveal did not remain reinspectable.");

@@ -79,14 +79,14 @@ public static class InventoryItemPresentationCatalog
                     "무언가 걸어 당길 수 있는 낡은 갈고리다.",
                     "끝이 구부러진 낡은 금속 갈고리다. 손이 닿지 않는 곳에 쓸 수 있을 것 같다.",
                     InventoryCardAction.Inspect);
-            case InventoryItemType.SinkPhotoX:
-                return CreateSinkPhoto("X");
-            case InventoryItemType.SinkPhotoY:
-                return CreateSinkPhoto("Y");
-            case InventoryItemType.SinkPhotoZ:
-                return CreateSinkPhoto("Z");
-            case InventoryItemType.SinkPhotoW:
-                return CreateSinkPhoto("W");
+            case InventoryItemType.SinkPhoto1:
+                return CreateSinkPhoto(1);
+            case InventoryItemType.SinkPhoto2:
+                return CreateSinkPhoto(2);
+            case InventoryItemType.SinkPhoto3:
+                return CreateSinkPhoto(3);
+            case InventoryItemType.SinkPhoto4:
+                return CreateSinkPhoto(4);
             case InventoryItemType.RightOldPhotoFragment:
                 return new InventoryItemPresentation(
                     "사진 조각 (오른쪽)",
@@ -103,12 +103,12 @@ public static class InventoryItemPresentationCatalog
         }
     }
 
-    private static InventoryItemPresentation CreateSinkPhoto(string label)
+    private static InventoryItemPresentation CreateSinkPhoto(int number)
     {
         return new InventoryItemPresentation(
-            "싱크대 사진 " + label,
+            "사진 " + number,
             "암실 확대기로 확인할 수 있는 젖은 사진이다.",
-            "싱크대에서 건진 사진 " + label + "이다. 확대기로 비춰 보면 단서를 읽을 수 있을 것 같다.",
+            "싱크대에서 건진 " + number + "번 사진이다. 확대기로 비춰 보면 단서를 확인할 수 있을 것 같다.",
             InventoryCardAction.Inspect);
     }
 }

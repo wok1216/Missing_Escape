@@ -14,6 +14,7 @@ public static class Room2ControllerBatchTest
         try
         {
             TestRejectsMissingInventory();
+            TestSinkPhotoInventoryPresentation();
             TestItemTargetsAndRetainedItems();
             TestOneTimeCollectionsAndMappings();
             TestKeypadAndOnwardEligibility();
@@ -42,6 +43,14 @@ public static class Room2ControllerBatchTest
         }
 
         Require(threw, "ROOM2 controller silently accepted a missing inventory dependency.");
+    }
+
+    private static void TestSinkPhotoInventoryPresentation()
+    {
+        AssertSinkPhotoPresentation(InventoryItemType.SinkPhoto1, "사진 1");
+        AssertSinkPhotoPresentation(InventoryItemType.SinkPhoto2, "사진 2");
+        AssertSinkPhotoPresentation(InventoryItemType.SinkPhoto3, "사진 3");
+        AssertSinkPhotoPresentation(InventoryItemType.SinkPhoto4, "사진 4");
     }
 
     private static void TestItemTargetsAndRetainedItems()
@@ -94,23 +103,23 @@ public static class Room2ControllerBatchTest
             "Photo setup could not drain sink.");
         Require(controller.CollectSinkPhotos() == Room2ActionResult.Success,
             "Drained sink did not add its photos.");
-        Require(inventory.AddCount == 5 && inventory.HasItem(InventoryItemType.SinkPhotoX) &&
-                    inventory.HasItem(InventoryItemType.SinkPhotoY) &&
-                    inventory.HasItem(InventoryItemType.SinkPhotoZ) &&
-                    inventory.HasItem(InventoryItemType.SinkPhotoW),
+        Require(inventory.AddCount == 5 && inventory.HasItem(InventoryItemType.SinkPhoto1) &&
+                    inventory.HasItem(InventoryItemType.SinkPhoto2) &&
+                    inventory.HasItem(InventoryItemType.SinkPhoto3) &&
+                    inventory.HasItem(InventoryItemType.SinkPhoto4),
             "Sink collection did not add four distinct photos exactly once.");
         Require(controller.CollectSinkPhotos() == Room2ActionResult.AlreadyComplete && inventory.AddCount == 5,
             "Repeated photo collection duplicated an inventory item.");
         Require(controller.UseItemOnTarget(InventoryItemType.PhotoFragment, Room2ItemUseTarget.Enlarger) ==
                     ItemUseResult.WrongItem,
             "Enlarger accepted an old-photo fragment.");
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoX, 1);
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoY, 2);
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoZ, 3);
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhotoW, 4);
-        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhotoX, Room2ItemUseTarget.Enlarger) ==
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto1, Room2HiddenMark.X, 1, "X=1");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto2, Room2HiddenMark.Y, 2, "Y=2");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto3, Room2HiddenMark.Z, 3, "Z=3");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto4, Room2HiddenMark.W, 4, "W=4");
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto1, Room2ItemUseTarget.Enlarger) ==
                     ItemUseResult.AlreadyComplete,
-            "Repeated X use did not preserve its mapping state.");
+            "Repeated photo 1 use did not preserve hidden mark X mapping state.");
         Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.Success &&
                     inventory.HasItem(InventoryItemType.RightOldPhotoFragment),
             "Right old-photo fragment was not added.");
@@ -141,13 +150,29 @@ public static class Room2ControllerBatchTest
         Room2GameController controller,
         FakeInventoryAccess inventory,
         InventoryItemType photo,
-        int expectedMapping)
+        Room2HiddenMark expectedHiddenMark,
+        int expectedMapping,
+        string expectedLabel)
     {
         Require(controller.UseItemOnTarget(photo, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success,
             "Enlarger did not reveal carried photo " + photo + ".");
         Require(inventory.HasItem(photo), "Enlarger consumed photo " + photo + ".");
         Require(controller.TryGetPhotoMapping(photo, out int mapping) && mapping == expectedMapping,
-            "Revealed mapping was unavailable for reinspection on " + photo + ".");
+            "Revealed visible number was unavailable for reinspection on " + photo + ".");
+        Require(controller.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal) &&
+                reveal.HiddenMark == expectedHiddenMark && reveal.VisibleNumber == expectedMapping &&
+                reveal.HiddenMark + "=" + reveal.VisibleNumber == expectedLabel,
+            "Revealed hidden mark and visible number were conflated or mislabeled on " + photo + ".");
+    }
+
+    private static void AssertSinkPhotoPresentation(InventoryItemType item, string expectedDisplayName)
+    {
+        InventoryItemPresentation presentation = InventoryItemPresentationCatalog.Get(item);
+        string combined = presentation.DisplayName + "\n" + presentation.ShortDescription + "\n" + presentation.DetailDescription;
+        Require(presentation.DisplayName == expectedDisplayName,
+            item + " inventory identity did not render as the numbered photo name.");
+        Require(!combined.Contains("X") && !combined.Contains("Y") && !combined.Contains("Z") && !combined.Contains("W"),
+            item + " inventory presentation leaked hidden enlarger mark text.");
     }
 
     private sealed class FakeInventoryAccess : IInventoryAccess

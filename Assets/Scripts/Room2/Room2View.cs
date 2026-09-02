@@ -147,7 +147,7 @@ public sealed class Room2View : MonoBehaviour
         bool showEnlargerReveal = false;
         if (result == ItemUseResult.Success || result == ItemUseResult.AlreadyComplete)
         {
-            if (target == Room2ItemUseTarget.Enlarger && TryGetPhotoFromItem(itemType, out Room2Photo photo))
+            if (target == Room2ItemUseTarget.Enlarger && TryGetPhotoFromItem(itemType, out Room2SinkPhoto photo))
                 showEnlargerReveal = controller.PresentRevealedPhoto(photo);
             RefreshActiveMapping();
         }
@@ -267,7 +267,7 @@ public sealed class Room2View : MonoBehaviour
         Refresh();
     }
 
-    public bool InspectRevealedPhoto(Room2Photo photo)
+    public bool InspectRevealedPhoto(Room2SinkPhoto photo)
     {
         bool shown = controller.PresentRevealedPhoto(photo);
         if (shown)
@@ -593,8 +593,9 @@ public sealed class Room2View : MonoBehaviour
 
     private void RefreshActiveMapping()
     {
-        if (controller.ActiveEnlargerPhoto.HasValue && controller.Rules.TryGetPhotoMapping(controller.ActiveEnlargerPhoto.Value, out int mapping))
-            ActiveMappingLabel = controller.ActiveEnlargerPhoto.Value + "=" + mapping;
+        if (controller.ActiveEnlargerPhoto.HasValue &&
+            controller.Rules.TryGetPhotoReveal(controller.ActiveEnlargerPhoto.Value, out Room2PhotoReveal reveal))
+            ActiveMappingLabel = reveal.HiddenMark + "=" + reveal.VisibleNumber;
         else
             ActiveMappingLabel = string.Empty;
         if (revealedMappingLabel != null)
@@ -677,24 +678,24 @@ public sealed class Room2View : MonoBehaviour
         }
     }
 
-    private static bool TryGetPhotoFromItem(InventoryItemType itemType, out Room2Photo photo)
+    private static bool TryGetPhotoFromItem(InventoryItemType itemType, out Room2SinkPhoto photo)
     {
         switch (itemType)
         {
-            case InventoryItemType.SinkPhotoX:
-                photo = Room2Photo.X;
+            case InventoryItemType.SinkPhoto1:
+                photo = Room2SinkPhoto.Photo1;
                 return true;
-            case InventoryItemType.SinkPhotoY:
-                photo = Room2Photo.Y;
+            case InventoryItemType.SinkPhoto2:
+                photo = Room2SinkPhoto.Photo2;
                 return true;
-            case InventoryItemType.SinkPhotoZ:
-                photo = Room2Photo.Z;
+            case InventoryItemType.SinkPhoto3:
+                photo = Room2SinkPhoto.Photo3;
                 return true;
-            case InventoryItemType.SinkPhotoW:
-                photo = Room2Photo.W;
+            case InventoryItemType.SinkPhoto4:
+                photo = Room2SinkPhoto.Photo4;
                 return true;
             default:
-                photo = default(Room2Photo);
+                photo = default(Room2SinkPhoto);
                 return false;
         }
     }
