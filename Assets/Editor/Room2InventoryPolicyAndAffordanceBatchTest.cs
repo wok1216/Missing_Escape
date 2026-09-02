@@ -108,7 +108,10 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
         {
             Require(inventory.AddItemOnce(InventoryItemType.USB, null), "Setup could not add USB.");
             Require(inventory.AddItemOnce(InventoryItemType.OldMetalHook, null), "Setup could not add hook.");
-            Require(inventory.AddItemOnce(InventoryItemType.SinkPhoto1, null), "Setup could not add numbered photo.");
+            Require(inventory.AddItemOnce(InventoryItemType.SinkPhoto1, null), "Setup could not add numbered photo 1.");
+            Require(inventory.AddItemOnce(InventoryItemType.SinkPhoto2, null), "Setup could not add numbered photo 2.");
+            Require(inventory.AddItemOnce(InventoryItemType.SinkPhoto3, null), "Setup could not add numbered photo 3.");
+            Require(inventory.AddItemOnce(InventoryItemType.SinkPhoto4, null), "Setup could not add numbered photo 4.");
             Room2GameController controller = new Room2GameController(inventory);
             Room2View view = viewRoot.AddComponent<Room2View>();
             view.Initialize(controller, inventory, library);
@@ -163,11 +166,39 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
 
             view.NavigateBack();
             Require(view.ActivateHotspot("EnlargerCloseup"), "Setup could not reach enlarger closeup.");
+            Require(controller.CollectSinkPhotos() == Room2ActionResult.Success,
+                "Setup could not bind carried numbered photos to ROOM2 photo availability.");
             Require(inventory.BeginItemDragFromSlot(3, new Vector2(100f, 100f)), "Real numbered-photo drag did not start.");
             view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
             Require(view.IsDragTargetAffordanceVisible("EnlargerPhotoTarget") && !view.IsDragTargetAffordanceVisible("SinkDrainTarget"),
-                "Numbered photo drag did not advertise only the active enlarger target.");
-            Require(inventory.CancelItemDrag(), "Photo drag cleanup failed.");
+                "Numbered photo drag did not advertise only the active enlarger object target.");
+            Vector2 enlargerDrop = CenterOf(viewRoot.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
+            SetRoomPointerGestureBlocked(view, true);
+            Require(inventory.ReleaseItemDrag(enlargerDrop) && view.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
+                    view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo1 && view.ActiveMappingLabel == "X=1",
+                "Real slot drag of Photo1 did not directly enter the enlarger result workspace.");
+            SetRoomPointerGestureBlocked(view, false);
+            Require(inventory.HasItem(InventoryItemType.SinkPhoto1), "Direct enlarger drop consumed Photo1.");
+
+            Require(inventory.BeginItemDragFromSlot(4, new Vector2(100f, 100f)), "Real Photo2 workspace drag did not start.");
+            view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
+            Require(view.IsDragTargetAffordanceVisible("EnlargerWorkspacePhotoTarget") && view.HasBackControl,
+                "Workspace did not advertise a live photo target while retaining Back.");
+            Vector2 workspaceDrop = CenterOf(viewRoot.transform, "Hotspot_EnlargerReveal_EnlargerWorkspacePhotoTarget");
+            int historyDepth = HistoryDepth(view);
+            SetRoomPointerGestureBlocked(view, true);
+            Require(inventory.ReleaseItemDrag(workspaceDrop) && view.ActiveMappingLabel == "Y=2" &&
+                    view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2 && HistoryDepth(view) == historyDepth,
+                "Real Photo2 workspace drop did not replace the result without pushing history.");
+            SetRoomPointerGestureBlocked(view, false);
+            Require(inventory.BeginItemDragFromSlot(5, new Vector2(100f, 100f)), "Real Photo3 workspace drag did not start.");
+            SetRoomPointerGestureBlocked(view, true);
+            bool photo3Released = inventory.ReleaseItemDrag(workspaceDrop);
+            SetRoomPointerGestureBlocked(view, false);
+            Require(photo3Released && view.ActiveMappingLabel == "Z=3" &&
+                    view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3 && view.HasBackControl &&
+                    IsControlActive(viewRoot.transform, "Hotspot_EnlargerReveal_EnlargerWorkspacePhotoTarget"),
+                "Real Photo3 workspace drop did not keep the continuous target and Back active.");
         }
         finally
         {
@@ -200,6 +231,13 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
         typeof(Room2View).GetField("roomPointerGestureBlocked", flags).SetValue(view, value);
         if (!value)
             typeof(Room2View).GetMethod("RefreshHotspots", flags).Invoke(view, null);
+    }
+
+    private static int HistoryDepth(Room2View view)
+    {
+        return ((System.Collections.ICollection)typeof(Room2View)
+            .GetField("history", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .GetValue(view)).Count;
     }
 
     private static bool IsControlActive(Transform root, string objectName)

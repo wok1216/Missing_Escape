@@ -27,6 +27,11 @@ public static class Room2ImageLibraryBuilder
         library.sinkEnlargerAreaCloseup = Load("Assets/Art/Room2/Views/Sink/room2_sink_enlarger_area_closeup.png");
         library.sinkCloseupPlugged = Load("Assets/Art/Room2/Views/Sink/room2_sink_closeup_plugged.png");
         library.enlargerReveal = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_reveal.png");
+        library.enlargedEmptyFloorBase = library.enlargerReveal;
+        library.enlargedPhoto1Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo1_result.png");
+        library.enlargedPhoto2Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo2_result.png");
+        library.enlargedPhoto3Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo3_result.png");
+        library.enlargedPhoto4Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo4_result.png");
         library.doorCloseup = Load("Assets/Art/Room2/Views/Door/room2_door_closeup.png");
         library.keypadCloseup = Load("Assets/Art/Room2/Views/Door/room2_keypad_closeup.png");
         EditorUtility.SetDirty(library);

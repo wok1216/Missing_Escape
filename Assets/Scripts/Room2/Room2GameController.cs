@@ -5,6 +5,73 @@ public enum Room2ItemUseTarget
     Enlarger
 }
 
+public enum Room2EnlargerWorkspaceKind
+{
+    Closed = 0,
+    BaseFloor = 1,
+    Photo1 = 2,
+    Photo2 = 3,
+    Photo3 = 4,
+    Photo4 = 5
+}
+
+public readonly struct Room2EnlargerWorkspaceState
+{
+    public Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind kind)
+    {
+        Kind = kind;
+    }
+
+    public Room2EnlargerWorkspaceKind Kind { get; }
+    public bool IsOpen => Kind != Room2EnlargerWorkspaceKind.Closed;
+    public bool IsBaseFloor => Kind == Room2EnlargerWorkspaceKind.BaseFloor;
+    public bool IsPhotoResult => TryGetPhoto(out _);
+
+    public bool TryGetPhoto(out Room2SinkPhoto photo)
+    {
+        switch (Kind)
+        {
+            case Room2EnlargerWorkspaceKind.Photo1:
+                photo = Room2SinkPhoto.Photo1;
+                return true;
+            case Room2EnlargerWorkspaceKind.Photo2:
+                photo = Room2SinkPhoto.Photo2;
+                return true;
+            case Room2EnlargerWorkspaceKind.Photo3:
+                photo = Room2SinkPhoto.Photo3;
+                return true;
+            case Room2EnlargerWorkspaceKind.Photo4:
+                photo = Room2SinkPhoto.Photo4;
+                return true;
+            default:
+                photo = default(Room2SinkPhoto);
+                return false;
+        }
+    }
+
+    public static Room2EnlargerWorkspaceState Closed =>
+        new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.Closed);
+    public static Room2EnlargerWorkspaceState BaseFloor =>
+        new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.BaseFloor);
+
+    public static Room2EnlargerWorkspaceState ForPhoto(Room2SinkPhoto photo)
+    {
+        switch (photo)
+        {
+            case Room2SinkPhoto.Photo1:
+                return new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.Photo1);
+            case Room2SinkPhoto.Photo2:
+                return new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.Photo2);
+            case Room2SinkPhoto.Photo3:
+                return new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.Photo3);
+            case Room2SinkPhoto.Photo4:
+                return new Room2EnlargerWorkspaceState(Room2EnlargerWorkspaceKind.Photo4);
+            default:
+                return Closed;
+        }
+    }
+}
+
 public sealed class Room2GameController
 {
     private readonly IInventoryAccess inventory;
@@ -26,7 +93,7 @@ public sealed class Room2GameController
 
     public Room2Rules Rules { get; }
     public bool IsDrawerOpen { get; private set; }
-    public Room2SinkPhoto? ActiveEnlargerPhoto { get; private set; }
+    public Room2EnlargerWorkspaceState EnlargerWorkspace { get; private set; } = Room2EnlargerWorkspaceState.Closed;
 
     // Container presentation is independent from the right-piece ownership.
     public void ToggleDrawer()
@@ -100,13 +167,22 @@ public sealed class Room2GameController
         return false;
     }
 
-    // Presentation-only selection: the Rules remain the source of reveal truth.
-    public bool PresentRevealedPhoto(Room2SinkPhoto photo)
+    public void OpenEnlargerBaseWorkspace()
+    {
+        EnlargerWorkspace = Room2EnlargerWorkspaceState.BaseFloor;
+    }
+
+    public void CloseEnlargerWorkspace()
+    {
+        EnlargerWorkspace = Room2EnlargerWorkspaceState.Closed;
+    }
+
+    public bool OpenEnlargerPhotoWorkspace(Room2SinkPhoto photo)
     {
         if (!Rules.IsPhotoRevealed(photo))
             return false;
 
-        ActiveEnlargerPhoto = photo;
+        EnlargerWorkspace = Room2EnlargerWorkspaceState.ForPhoto(photo);
         return true;
     }
 
@@ -189,7 +265,10 @@ public sealed class Room2GameController
         if (!HasItem(itemType))
             return ItemUseResult.MissingPrerequisite;
 
-        return ToItemUseResult(Rules.InspectPhoto(photo));
+        Room2ActionResult result = Rules.InspectPhoto(photo);
+        if (result == Room2ActionResult.Success || result == Room2ActionResult.AlreadyComplete)
+            EnlargerWorkspace = Room2EnlargerWorkspaceState.ForPhoto(photo);
+        return ToItemUseResult(result);
     }
 
     private static ItemUseResult ToItemUseResult(Room2ActionResult result)

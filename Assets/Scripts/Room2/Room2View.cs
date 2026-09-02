@@ -24,7 +24,8 @@ public enum Room2FieldChoice
     None,
     Hook,
     RightOldPhotoPiece,
-    SinkPhotos
+    SinkPhotos,
+    EnlargerObject
 }
 
 public sealed class Room2View : MonoBehaviour
@@ -96,6 +97,10 @@ public sealed class Room2View : MonoBehaviour
     public bool FieldModalBlocksRaycasts => modalBlocker != null && modalBlocker.GetComponent<Image>().raycastTarget;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
     public string ActiveMappingLabel { get; private set; }
+    public Room2EnlargerWorkspaceKind ActiveEnlargerWorkspaceKind => controller != null ? controller.EnlargerWorkspace.Kind : Room2EnlargerWorkspaceKind.Closed;
+    public bool IsEnlargerWorkspaceOpen => controller != null && controller.EnlargerWorkspace.IsOpen;
+    public bool IsEnlargerResultUsingFallback => controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
+        library != null && library.EnlargerResultFor(photo) == null;
     public string MessageText => message != null ? message.text : string.Empty;
     public string KeypadInputText => keypadInput != null ? keypadInput.text : string.Empty;
     public IReadOnlyList<string> ActiveHotspotIds => GetActiveHotspotIds();
@@ -161,17 +166,15 @@ public sealed class Room2View : MonoBehaviour
         }
 
         ItemUseResult result = controller.UseItemOnTarget(itemType, target);
-        bool showEnlargerReveal = false;
+        bool showEnlargerWorkspace = target == Room2ItemUseTarget.Enlarger &&
+            (result == ItemUseResult.Success || result == ItemUseResult.AlreadyComplete) &&
+            controller.EnlargerWorkspace.IsOpen;
         if (result == ItemUseResult.Success || result == ItemUseResult.AlreadyComplete)
-        {
-            if (target == Room2ItemUseTarget.Enlarger && TryGetPhotoFromItem(itemType, out Room2SinkPhoto photo))
-                showEnlargerReveal = controller.PresentRevealedPhoto(photo);
             RefreshActiveMapping();
-        }
 
         ShowItemUseResult(target, result);
-        if (showEnlargerReveal)
-            Navigate(Room2ViewSurface.EnlargerReveal);
+        if (showEnlargerWorkspace)
+            Navigate(Room2ViewSurface.EnlargerReveal, CurrentSurface != Room2ViewSurface.EnlargerReveal);
         else
             Refresh();
         return result;
@@ -256,6 +259,9 @@ public sealed class Room2View : MonoBehaviour
             case Room2FieldChoice.SinkPhotos:
                 ShowMessage(controller.Rules.IsSinkDrained ? "물이 빠진 싱크대 바닥에 젖은 사진 네 장이 남아 있다." : "물이 차 있어 사진을 집을 수 없다.");
                 return controller.Rules.IsSinkDrained ? Room2ActionResult.Success : Room2ActionResult.MissingPrerequisite;
+            case Room2FieldChoice.EnlargerObject:
+                ShowMessage("사진을 올리면 바닥에 비친 상을 크게 확인할 수 있을 것 같다.");
+                return Room2ActionResult.Success;
             default:
                 return Room2ActionResult.IncorrectInput;
         }
@@ -263,6 +269,8 @@ public sealed class Room2View : MonoBehaviour
 
     public Room2ActionResult ConfirmCollection()
     {
+        if (pendingChoice == Room2FieldChoice.EnlargerObject)
+            return UseEnlargerFromChoice();
         return AcquireCollection();
     }
 
@@ -280,6 +288,8 @@ public sealed class Room2View : MonoBehaviour
             case Room2FieldChoice.SinkPhotos:
                 result = controller.CollectSinkPhotos();
                 break;
+            case Room2FieldChoice.EnlargerObject:
+                return UseEnlargerFromChoice();
             default:
                 result = Room2ActionResult.IncorrectInput;
                 break;
@@ -297,9 +307,17 @@ public sealed class Room2View : MonoBehaviour
         Refresh();
     }
 
+    private Room2ActionResult UseEnlargerFromChoice()
+    {
+        controller.OpenEnlargerBaseWorkspace();
+        CloseFieldModal();
+        Navigate(Room2ViewSurface.EnlargerReveal);
+        return Room2ActionResult.Success;
+    }
+
     public bool InspectRevealedPhoto(Room2SinkPhoto photo)
     {
-        bool shown = controller.PresentRevealedPhoto(photo);
+        bool shown = controller.OpenEnlargerPhotoWorkspace(photo);
         if (shown)
             Navigate(Room2ViewSurface.EnlargerReveal);
         else
@@ -519,8 +537,9 @@ public sealed class Room2View : MonoBehaviour
         AddHotspot(Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => ShowMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
         AddHotspot(Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => BeginCollection(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
-        AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 635f, 380f, 250f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => ShowMessage("인벤토리의 싱크대 사진을 이곳으로 끌어 놓자."));
-        AddHotspot(Room2ViewSurface.EnlargerReveal, "RevealedPhoto", 380f, 295f, 650f, 465f, "확대된 숫자 대응을 다시 본다", () => ShowMessage(ActiveMappingLabel));
+        AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerObjectChoice", 905f, 355f, 380f, 245f, "확대기를 확인하거나 사용한다", () => BeginCollection(Room2FieldChoice.EnlargerObject));
+        AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 635f, 380f, 250f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => BeginCollection(Room2FieldChoice.EnlargerObject));
+        AddHotspot(Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 이 바닥에 끌어 놓아 바꿔 본다", () => ShowMessage(string.IsNullOrEmpty(ActiveMappingLabel) ? "사진을 올릴 빈 바닥이다." : ActiveMappingLabel));
 
         AddHotspot(Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => Navigate(Room2ViewSurface.Keypad));
         AddHotspot(Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
@@ -579,7 +598,10 @@ public sealed class Room2View : MonoBehaviour
     {
         if (history.Count == 0)
             return;
+        bool leavingWorkspace = CurrentSurface == Room2ViewSurface.EnlargerReveal;
         CurrentSurface = history.Pop();
+        if (leavingWorkspace)
+            controller.CloseEnlargerWorkspace();
         CloseFieldModal();
         Refresh();
     }
@@ -648,8 +670,8 @@ public sealed class Room2View : MonoBehaviour
 
     private void RefreshActiveMapping()
     {
-        if (controller.ActiveEnlargerPhoto.HasValue &&
-            controller.Rules.TryGetPhotoReveal(controller.ActiveEnlargerPhoto.Value, out Room2PhotoReveal reveal))
+        if (controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
+            controller.Rules.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal))
             ActiveMappingLabel = reveal.HiddenMark + "=" + reveal.VisibleNumber;
         else
             ActiveMappingLabel = string.Empty;
@@ -711,7 +733,7 @@ public sealed class Room2View : MonoBehaviour
             return itemType == InventoryItemType.USB;
         if (hotspot.id == "SinkDrainTarget")
             return itemType == InventoryItemType.OldMetalHook && !controller.Rules.IsSinkDrained;
-        if (hotspot.id == "EnlargerPhotoTarget")
+        if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
             return TryGetPhotoFromItem(itemType, out _);
         return false;
     }
@@ -737,7 +759,7 @@ public sealed class Room2View : MonoBehaviour
                 target = Room2ItemUseTarget.Sink;
                 return true;
             }
-            if (hotspot.id == "EnlargerPhotoTarget")
+            if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
             {
                 target = Room2ItemUseTarget.Enlarger;
                 return true;
@@ -824,13 +846,17 @@ public sealed class Room2View : MonoBehaviour
                 choiceTitle.text = "젖은 사진 네 장";
                 choiceDescription.text = "물이 빠진 싱크대 안에 남았다.";
                 break;
+            case Room2FieldChoice.EnlargerObject:
+                choiceTitle.text = "사진 확대기";
+                choiceDescription.text = "확대기 아래 바닥을 비춰 볼 수 있다.";
+                break;
             default:
                 choiceTitle.text = string.Empty;
                 choiceDescription.text = string.Empty;
                 break;
         }
         inspectButtonLabel.text = "확인한다";
-        acquireButtonLabel.text = "획득한다";
+        acquireButtonLabel.text = choice == Room2FieldChoice.EnlargerObject ? "사용한다" : "획득한다";
     }
 
     private void CloseFieldModal()
@@ -893,7 +919,9 @@ public sealed class Room2View : MonoBehaviour
             case Room2ViewSurface.EnlargerCloseup:
                 return library.sinkEnlargerAreaCloseup;
             case Room2ViewSurface.EnlargerReveal:
-                return library.enlargerReveal;
+                if (controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo))
+                    return library.EnlargerResultFor(photo) != null ? library.EnlargerResultFor(photo) : library.EnlargedEmptyFloorBase;
+                return library.EnlargedEmptyFloorBase;
             case Room2ViewSurface.DoorCloseup:
                 return library.doorCloseup;
             case Room2ViewSurface.Keypad:

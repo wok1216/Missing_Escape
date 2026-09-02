@@ -153,8 +153,20 @@ public static class Room2PlayerNavigationViewTest
 
         view.NavigateBack();
         Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
-        Require(HasExactly(view.ActiveHotspotIds, "EnlargerPhotoTarget"),
-            "Enlarger closeup did not expose the contextual photo target.");
+        Require(HasExactly(view.ActiveHotspotIds, "EnlargerObjectChoice", "EnlargerPhotoTarget"),
+            "Enlarger closeup did not expose both object choice and direct photo target.");
+        Require(view.ActivateHotspot("EnlargerObjectChoice"), "Clicking the enlarger object did not open its contextual choice.");
+        Require(view.InspectCollection() == Room2ActionResult.Success && view.CurrentSurface == Room2ViewSurface.EnlargerCloseup &&
+                view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Closed,
+            "Enlarger inspect choice entered workspace or fabricated a photo result.");
+        view.CancelCollection();
+        Require(!view.IsFieldModalOpen && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Closed,
+            "Enlarger cancel choice changed workspace state.");
+        Require(view.ActivateHotspot("EnlargerObjectChoice") && view.ConfirmCollection() == Room2ActionResult.Success &&
+                view.CurrentSurface == Room2ViewSurface.EnlargerReveal && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.BaseFloor &&
+                view.HasBackControl && Contains(view.ActiveHotspotIds, "EnlargerWorkspacePhotoTarget"),
+            "Enlarger use choice did not enter the base floor workspace with Back and a live drop target.");
+        view.NavigateBack();
         Vector2 inactiveComputerDrop = CenterOf(view.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, inactiveComputerDrop) == ItemUseResult.WrongItem,
             "Inactive/wrong-surface drop reached a ROOM2 target request.");
@@ -168,14 +180,45 @@ public static class Room2PlayerNavigationViewTest
         {
             Require(view.UseItemOnTargetAtScreenPosition(items[i], enlargerDrop) == ItemUseResult.Success &&
                     view.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
-                    view.ActiveMappingLabel == labels[i] && view.IsRevealedMappingLayerVisible,
-                "Player drag did not immediately open the visible reveal surface for " + photos[i] + ".");
-            Require(view.CurrentBackgroundSprite == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").enlargerReveal,
-                "Revealed mapping did not use the canonical enlarger reveal image purpose.");
-            view.NavigateBack();
+                    view.ActiveMappingLabel == labels[i] && view.IsRevealedMappingLayerVisible &&
+                    view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceState.ForPhoto(photos[i]).Kind,
+                "Player drag did not immediately open the typed workspace result surface for " + photos[i] + ".");
+            Require(view.CurrentBackgroundSprite == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").EnlargedEmptyFloorBase,
+                "Missing photo result art did not fall back to the canonical empty-floor base purpose.");
+            Require(view.IsEnlargerResultUsingFallback,
+                "Missing photo result art was not represented as an in-room fallback over a distinct result slot.");
+            if (i == 0)
+                break;
         }
+        Vector2 workspaceDrop = CenterOf(view.transform, "Hotspot_EnlargerReveal_EnlargerWorkspacePhotoTarget");
+        int historyDepth = HistoryDepth(view);
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto2, workspaceDrop) == ItemUseResult.Success &&
+                view.ActiveMappingLabel == "Y=2" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2 &&
+                view.HasBackControl && Contains(view.ActiveHotspotIds, "EnlargerWorkspacePhotoTarget") && HistoryDepth(view) == historyDepth,
+            "Workspace Photo2 replacement did not preserve Back/target or avoid duplicate history.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto3, workspaceDrop) == ItemUseResult.Success &&
+                view.ActiveMappingLabel == "Z=3" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3 &&
+                view.HasBackControl && Contains(view.ActiveHotspotIds, "EnlargerWorkspacePhotoTarget") && HistoryDepth(view) == historyDepth,
+            "Workspace Photo3 continuous replacement did not preserve Back/target or avoid duplicate history.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, workspaceDrop) == ItemUseResult.WrongItem &&
+                view.ActiveMappingLabel == "Z=3" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3,
+            "Wrong item drop in workspace changed the result state.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto3, new Vector2(1f, 1f)) == ItemUseResult.WrongItem &&
+                view.ActiveMappingLabel == "Z=3" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3,
+            "Empty-space release fabricated or changed an enlarger result.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto2, workspaceDrop) == ItemUseResult.AlreadyComplete &&
+                view.ActiveMappingLabel == "Y=2" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2,
+            "Re-dropping a revealed photo was not deterministic.");
+        view.NavigateBack();
         Require(view.InspectRevealedPhoto(Room2SinkPhoto.Photo1) && view.ActiveMappingLabel == "X=1",
             "Previously revealed photo 1 did not reopen with hidden mark X mapping.");
+        view.NavigateBack();
+        Require(view.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
+            "Back from reinspection did not return to the enlarger closeup.");
+        enlargerDrop = CenterOf(view.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto4, enlargerDrop) == ItemUseResult.Success &&
+                view.ActiveMappingLabel == "W=4" && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo4,
+            "Photo4 did not select its distinct result slot/fallback.");
     }
 
     private static int itemCount;
@@ -245,7 +288,10 @@ public static class Room2PlayerNavigationViewTest
         Require(library.sinkEnlargerArea != null, "sink/enlarger route image has no purpose.");
         Require(library.sinkEnlargerAreaCloseup != null, "enlarger closeup route image has no purpose.");
         Require(library.sinkCloseupPlugged != null, "plugged sink base has no purpose.");
-        Require(library.enlargerReveal != null, "enlarger reveal image has no purpose.");
+        Require(library.EnlargedEmptyFloorBase != null, "enlarged empty-floor base image has no purpose.");
+        Require(library.enlargedPhoto1Result == null && library.enlargedPhoto2Result == null &&
+                library.enlargedPhoto3Result == null && library.enlargedPhoto4Result == null,
+            "Test fixture unexpectedly has final enlarger result art; null should exercise localized fallback slots.");
         Require(library.doorCloseup != null, "door closeup image has no purpose.");
         Require(library.keypadCloseup != null, "keypad closeup image has no purpose.");
     }
@@ -297,6 +343,13 @@ public static class Room2PlayerNavigationViewTest
                 return found;
         }
         return null;
+    }
+
+    private static int HistoryDepth(Room2View view)
+    {
+        return ((System.Collections.ICollection)typeof(Room2View)
+            .GetField("history", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .GetValue(view)).Count;
     }
 
     private static bool Contains(IReadOnlyList<string> values, string value)

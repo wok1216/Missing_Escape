@@ -17,6 +17,7 @@ public static class Room2ControllerBatchTest
             TestSinkPhotoInventoryPresentation();
             TestItemTargetsAndRetainedItems();
             TestOneTimeCollectionsAndMappings();
+            TestEnlargerWorkspaceState();
             TestKeypadAndOnwardEligibility();
             Debug.Log("[Room2ControllerBatchTest] PASS - ROOM2 controller behaviors completed.");
         }
@@ -125,6 +126,40 @@ public static class Room2ControllerBatchTest
             "Right old-photo fragment was not added.");
         Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.AlreadyComplete,
             "Repeated right fragment collection was not idempotent.");
+    }
+
+    private static void TestEnlargerWorkspaceState()
+    {
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
+
+        Require(controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Closed,
+            "Enlarger workspace did not begin closed under controller ownership.");
+        controller.OpenEnlargerBaseWorkspace();
+        Require(controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.BaseFloor,
+            "Use choice did not enter the controller-owned base floor workspace.");
+        Require(!controller.OpenEnlargerPhotoWorkspace(Room2SinkPhoto.Photo1),
+            "Controller reopened an unrevealed photo result without Rules reveal truth.");
+        controller.CloseEnlargerWorkspace();
+        Require(controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Closed,
+            "Closing the enlarger workspace was not controller-owned.");
+
+        inventory.AddItemOnce(InventoryItemType.OldMetalHook, null);
+        Require(controller.CollectHook() == Room2ActionResult.Success, "Setup could not collect hook.");
+        Require(controller.UseItemOnTarget(InventoryItemType.OldMetalHook, Room2ItemUseTarget.Sink) == ItemUseResult.Success,
+            "Setup could not drain sink.");
+        Require(controller.CollectSinkPhotos() == Room2ActionResult.Success, "Setup could not collect numbered photos.");
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto2, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success &&
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2,
+            "Direct photo drop did not open the matching controller-owned photo result workspace.");
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto3, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success &&
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo3,
+            "Workspace replacement did not update the controller-owned photo result without leaving the subsystem.");
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto2, Room2ItemUseTarget.Enlarger) == ItemUseResult.AlreadyComplete &&
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2,
+            "Re-drop/reinspection was not deterministic for already revealed numbered photos.");
+        Require(controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto active) && active == Room2SinkPhoto.Photo2,
+            "Typed enlarger workspace state did not expose its numbered photo result.");
     }
 
     private static void TestKeypadAndOnwardEligibility()

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   overviewHookAvailable: {fileID: 21300000, guid: c500131934fc89c1a4e6e7c7763cf339, type: 3}
   overviewHookCollected: {fileID: 21300000, guid: 6e499f8d4b5daf7890c3c33be332a490, type: 3}
+  oldMetalHook: {fileID: 0}
   computerAreaDrawerClosed: {fileID: 21300000, guid: 759d88fc64336b488afaab79a78d22ee, type: 3}
   computerAreaDrawerOpen: {fileID: 21300000, guid: 781f6f479ba8fa94fbc801138675d4f3, type: 3}
   computerCloseup: {fileID: 21300000, guid: 9d2c866be7cbc0d2f1f5a40c52daa968, type: 3}
@@ -22,5 +23,10 @@ MonoBehaviour:
   sinkEnlargerAreaCloseup: {fileID: 21300000, guid: f4f35281e647dd175ee0b4c2fd268b04, type: 3}
   sinkCloseupPlugged: {fileID: 21300000, guid: fcbc825667b72e7c754dbd390a0512f8, type: 3}
   enlargerReveal: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
+  enlargedEmptyFloorBase: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
+  enlargedPhoto1Result: {fileID: 0}
+  enlargedPhoto2Result: {fileID: 0}
+  enlargedPhoto3Result: {fileID: 0}
+  enlargedPhoto4Result: {fileID: 0}
   doorCloseup: {fileID: 21300000, guid: f3a3711a6e1ce22ebdcc22610dcbf2f9, type: 3}
   keypadCloseup: {fileID: 21300000, guid: 82a56f071efef516ec9d95a7772a0232, type: 3}
