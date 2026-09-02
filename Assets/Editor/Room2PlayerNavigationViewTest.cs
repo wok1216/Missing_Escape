@@ -1,0 +1,331 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+public static class Room2PlayerNavigationViewTest
+{
+    [MenuItem("Tools/Room 2/Run Player Navigation View Test")]
+    public static void Run()
+    {
+        int exitCode = 0;
+        try
+        {
+            RunAssertionsOnly();
+            Debug.Log("[Room2PlayerNavigationViewTest] PASS - ROOM2 player navigation View behaves like contextual image navigation.");
+        }
+        catch (Exception exception)
+        {
+            exitCode = 1;
+            Debug.LogException(exception);
+        }
+
+        if (Application.isBatchMode)
+            EditorApplication.Exit(exitCode);
+    }
+
+    public static void RunAssertionsOnly()
+    {
+        Room2ImageLibraryBuilder.Rebuild();
+        Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
+        Require(library != null && library.IsReady, "ROOM2 image catalog did not bind every canonical view.");
+        AssertAllCanonicalImagesHavePurpose(library);
+
+        GameObject root = new GameObject("Room2PlayerNavigationViewTest_View");
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
+        Room2View view = root.AddComponent<Room2View>();
+        view.Initialize(controller, null, library);
+
+        AssertRejectedControlPanelSymptomsAbsent(root);
+        AssertOverviewContext(view, controller);
+        AssertComputerContext(view, controller, inventory);
+        AssertSinkAndEnlargerContext(view, controller, inventory);
+        AssertDoorAndKeypadContext(view, controller, root);
+        AssertRejectedControlPanelSymptomsAbsent(root);
+    }
+
+    private static void AssertOverviewContext(Room2View view, Room2GameController controller)
+    {
+        Sprite overviewBase = view.CurrentBackgroundSprite;
+        Require(view.CurrentSurface == Room2ViewSurface.Overview, "ROOM2 did not start at the overview image.");
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerArea", "SinkArea", "DoorArea", "FloorHook"),
+            "Overview did not expose only contextual computer/sink/door/hook hotspots.");
+        Require(!view.HasBackControl, "Overview should not show Back before entering a viewpoint.");
+
+        Require(view.ActivateHotspot("FloorHook"), "Floor hook hotspot was not clickable from overview.");
+        Require(view.IsFieldModalOpen && view.FieldModalBlocksRaycasts && view.ActiveHotspotIds.Count == 0,
+            "Field item modal did not consume room input.");
+        int before = controller.Rules.HasHook ? 1 : 0;
+        Require(view.InspectCollection() == Room2ActionResult.Success && !controller.Rules.HasHook,
+            "Inspecting the hook acquired it or mutated room facts.");
+        view.CancelCollection();
+        Require(!view.IsFieldModalOpen && !controller.Rules.HasHook && view.CurrentBackgroundSprite == overviewBase,
+            "Canceling the hook modal mutated state or swapped the stable overview base image.");
+        Require(view.ActivateHotspot("FloorHook") && view.AcquireCollection() == Room2ActionResult.Success,
+            "Acquiring the hook through its contextual modal failed.");
+        Require(controller.Rules.HasHook && !Contains(view.ActiveHotspotIds, "FloorHook") && view.CurrentBackgroundSprite == overviewBase,
+            "Acquired hook stayed interactable or changed the whole overview background.");
+        _ = before;
+    }
+
+    private static void AssertComputerContext(Room2View view, Room2GameController controller, FakeInventoryAccess inventory)
+    {
+        Require(view.ActivateHotspot("ComputerArea"), "Computer area was not reachable from overview hotspot.");
+        Sprite computerBase = view.CurrentBackgroundSprite;
+        Require(view.HasBackControl && HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "Drawer"),
+            "Computer area did not expose only computer and drawer hotspots.");
+        Require(view.ActivateHotspot("Drawer") && controller.IsDrawerOpen,
+            "Drawer hotspot did not open the controller-owned drawer fact.");
+        Require(view.CurrentBackgroundSprite == computerBase && view.IsDrawerLayerVisible,
+            "Drawer open was encoded by a whole-background switch instead of a localized patch.");
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "Drawer", "DrawerRightPhoto"),
+            "Open drawer did not contextually expose the right old-photo piece.");
+        Require(view.ActivateHotspot("DrawerRightPhoto"), "Right old-photo piece was not clickable only from the open drawer.");
+        int itemCount = inventory.ItemCount;
+        Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount && controller.IsDrawerOpen,
+            "Right old-photo inspect acquired inventory or closed the drawer.");
+        Require(view.AcquireCollection() == Room2ActionResult.Success && controller.IsDrawerOpen && view.CurrentBackgroundSprite == computerBase,
+            "Right old-photo acquire closed the drawer or swapped the computer-area base image.");
+        Require(!Contains(view.ActiveHotspotIds, "DrawerRightPhoto"), "Acquired right old-photo piece stayed interactable.");
+
+        Require(view.ActivateHotspot("ComputerCloseup"), "Computer closeup was not reachable from the computer area.");
+        Sprite computerCloseupBase = view.CurrentBackgroundSprite;
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerUsbTarget"),
+            "Computer closeup should expose only the contextual future USB target before USB success.");
+        inventory.AddItemOnce(InventoryItemType.USB, null);
+        Vector2 computerDrop = CenterOf(root: view.transform, objectName: "Hotspot_ComputerCloseup_ComputerUsbTarget");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.Phone, computerDrop) == ItemUseResult.WrongItem && !controller.Rules.IsMemoAvailable,
+            "Wrong item changed computer state through the drag adapter.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, computerDrop) == ItemUseResult.Success,
+            "Player drag adapter could not reveal the memo with a carried USB.");
+        Require(view.CurrentBackgroundSprite == computerCloseupBase && view.IsUsbLayerVisible,
+            "USB success changed the whole computer closeup instead of a localized patch.");
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerUsbTarget", "ComputerMemo"),
+            "Memo was not reopened from a contextual computer-screen hotspot after USB success.");
+        Require(view.ActivateHotspot("ComputerMemo") && view.MessageText.Contains("① X가 죽었을 때"),
+            "Computer memo hotspot did not show the specified memo text.");
+    }
+
+    private static void AssertSinkAndEnlargerContext(Room2View view, Room2GameController controller, FakeInventoryAccess inventory)
+    {
+        while (view.HasBackControl)
+            view.NavigateBack();
+        Require(view.ActivateHotspot("SinkArea"), "Sink/enlarger area was not reachable from overview hotspot.");
+        Require(HasExactly(view.ActiveHotspotIds, "SinkCloseup", "EnlargerCloseup"),
+            "Sink area did not expose only sink and enlarger routes.");
+        Require(view.ActivateHotspot("SinkCloseup"), "Sink closeup was not reachable contextually.");
+        Sprite sinkBase = view.CurrentBackgroundSprite;
+        Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget"),
+            "Plugged sink exposed actions unrelated to the current image.");
+        Require(view.ActivateHotspot("SinkDrainTarget") && !controller.Rules.IsSinkDrained,
+            "Clicking the sink by hand should not drain it in this no-drag slice.");
+        Vector2 sinkDrop = CenterOf(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, sinkDrop) == ItemUseResult.WrongItem && !controller.Rules.IsSinkDrained,
+            "Wrong item changed sink state through the drag adapter.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.Success,
+            "Player drag adapter could not drain the sink with the acquired hook.");
+        Require(view.CurrentBackgroundSprite == sinkBase && view.IsSinkDrainedLayerVisible,
+            "Drained sink changed the whole sink background instead of a localized patch.");
+        Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget", "SinkPhotos"),
+            "Drained sink did not contextually expose collectable photos.");
+        Require(view.ActivateHotspot("SinkPhotos"), "Sink photos were not clickable after drain.");
+        itemCount = inventory.ItemCount;
+        Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount,
+            "Inspecting sink photos auto-acquired inventory.");
+        Require(view.AcquireCollection() == Room2ActionResult.Success && !Contains(view.ActiveHotspotIds, "SinkPhotos"),
+            "Sink photos were not explicitly acquired or remained interactable after acquisition.");
+
+        view.NavigateBack();
+        Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
+        Require(HasExactly(view.ActiveHotspotIds, "EnlargerPhotoTarget"),
+            "Enlarger closeup did not expose the contextual photo target.");
+        Vector2 inactiveComputerDrop = CenterOf(view.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, inactiveComputerDrop) == ItemUseResult.WrongItem,
+            "Inactive/wrong-surface drop reached a ROOM2 target request.");
+        Vector2 enlargerDrop = CenterOf(view.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.PhotoFragment, enlargerDrop) == ItemUseResult.WrongItem,
+            "Enlarger accepted an old-photo fragment through the drag adapter.");
+        foreach (Room2Photo photo in new[] { Room2Photo.X, Room2Photo.Y, Room2Photo.Z, Room2Photo.W })
+        {
+            InventoryItemType item = (InventoryItemType)((int)InventoryItemType.SinkPhotoX + (int)photo);
+            Require(view.UseItemOnTargetAtScreenPosition(item, enlargerDrop) == ItemUseResult.Success &&
+                    view.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
+                    !string.IsNullOrEmpty(view.ActiveMappingLabel) && view.IsRevealedMappingLayerVisible,
+                "Player drag did not immediately open the visible reveal surface for " + photo + ".");
+            Require(view.CurrentBackgroundSprite == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").enlargerReveal,
+                "Revealed mapping did not use the canonical enlarger reveal image purpose.");
+            view.NavigateBack();
+        }
+        Require(view.InspectRevealedPhoto(Room2Photo.X) && view.ActiveMappingLabel == "X=1",
+            "Previously revealed X photo did not reopen with its mapping.");
+    }
+
+    private static int itemCount;
+
+    private static void AssertDoorAndKeypadContext(Room2View view, Room2GameController controller, GameObject root)
+    {
+        while (view.HasBackControl)
+            view.NavigateBack();
+        Require(view.ActivateHotspot("DoorArea"), "Door area was not reachable from overview hotspot.");
+        Require(HasExactly(view.ActiveHotspotIds, "DoorKeypad", "DoorExit"),
+            "Door closeup exposed non-door global controls.");
+        Require(view.ActivateHotspot("DoorKeypad"), "Keypad was not reached by clicking the keypad region.");
+        Require(view.CurrentSurface == Room2ViewSurface.Keypad && view.HasBackControl,
+            "Keypad did not become its own surface with coherent Back history.");
+        Require(root.transform.Find("Room2Canvas/ImageFrame/KeypadEntry") != null &&
+                root.transform.Find("Room2Canvas/ImageFrame/KeypadEntry").gameObject.activeInHierarchy,
+            "Usable keypad entry UI was not active only on the keypad surface.");
+        Require(HasExactly(view.ActiveHotspotIds), "Keypad surface should use keypad buttons, not global room hotspots.");
+        view.SetKeypadInput("0000");
+        Require(view.SubmitKeypadInput() == Room2ActionResult.IncorrectInput && !controller.Rules.IsExitUnlocked && string.IsNullOrEmpty(view.KeypadInputText),
+            "Wrong keypad entry unlocked the door or failed to preserve retry behavior.");
+        view.SetKeypadInput("3412");
+        Require(view.SubmitKeypadInput() == Room2ActionResult.Success && controller.Rules.IsExitUnlocked,
+            "3412 did not unlock through the player keypad UI.");
+        view.NavigateBack();
+        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
+            "Unlocked exit did not precisely report the missing ROOM1 left fragment.");
+        FakeInventoryAccess inventory = (FakeInventoryAccess)typeof(Room2GameController)
+            .GetField("inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .GetValue(controller);
+        inventory.AddItemOnce(InventoryItemType.PhotoFragment, null);
+        Require(view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM2 완료"),
+            "Unlocked exit did not present a ready-for-ROOM3 completion state once both fragments were carried.");
+    }
+
+    private static void AssertRejectedControlPanelSymptomsAbsent(GameObject root)
+    {
+        string[] rejectedLabels =
+        {
+            "방 전체", "메모/컴퓨터", "마개", "고리 확인", "서랍", "사진 조각", "물 빠진 사진"
+        };
+
+        string permanentButtonText = CollectPermanentButtonText(root.transform);
+        foreach (string rejectedLabel in rejectedLabels)
+            Require(!permanentButtonText.Contains(rejectedLabel),
+                "ROOM2 still exposes rejected permanent control-panel label outside contextual/modal UI: " + rejectedLabel);
+
+        string allVisibleText = CollectActiveText(root.transform);
+        Require(root.transform.Find("Room2Canvas/IndependentStateLayers") == null,
+            "ROOM2 still exposes the IndependentStateLayers debug dashboard object.");
+        Require(!allVisibleText.Contains("상태 레이어") && !allVisibleText.Contains("독립 UI"),
+            "ROOM2 still exposes internal state-layer debug text.");
+        Require(!allVisibleText.Contains("Overview") && !allVisibleText.Contains("ComputerArea") &&
+                !allVisibleText.Contains("SinkArea") && !allVisibleText.Contains("DoorCloseup"),
+            "ROOM2 still exposes enum/developer surface names to the player.");
+    }
+
+    private static void AssertAllCanonicalImagesHavePurpose(Room2ImageLibrary library)
+    {
+        Require(library.overviewHookAvailable != null, "overview hook-available base has no purpose.");
+        Require(library.overviewHookCollected != null, "overview hook-collected variant must remain catalogued for patch reference.");
+        Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
+        Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
+        Require(library.computerCloseup != null, "computer closeup base has no purpose.");
+        Require(library.computerCloseupUsbInserted != null, "USB-inserted computer variant must remain catalogued for patch reference.");
+        Require(library.sinkEnlargerArea != null, "sink/enlarger route image has no purpose.");
+        Require(library.sinkEnlargerAreaCloseup != null, "enlarger closeup route image has no purpose.");
+        Require(library.sinkCloseupPlugged != null, "plugged sink base has no purpose.");
+        Require(library.enlargerReveal != null, "enlarger reveal image has no purpose.");
+        Require(library.doorCloseup != null, "door closeup image has no purpose.");
+        Require(library.keypadCloseup != null, "keypad closeup image has no purpose.");
+    }
+
+    private static bool HasExactly(IReadOnlyList<string> actual, params string[] expected)
+    {
+        if (actual.Count != expected.Length)
+            return false;
+        HashSet<string> set = new HashSet<string>(actual);
+        foreach (string value in expected)
+            if (!set.Contains(value))
+                return false;
+        return true;
+    }
+
+    private static Vector2 CenterOf(Transform root, string objectName)
+    {
+        Transform found = FindByName(root, objectName);
+        Require(found != null, "Could not find " + objectName + " for player drag adapter test.");
+        RectTransform rect = found.GetComponent<RectTransform>();
+        Vector3[] corners = new Vector3[4];
+        rect.GetWorldCorners(corners);
+        Vector3 center = (corners[0] + corners[2]) * .5f;
+        return RectTransformUtility.WorldToScreenPoint(null, center);
+    }
+
+    private static Transform FindByName(Transform root, string objectName)
+    {
+        if (root.name == objectName)
+            return root;
+        foreach (Transform child in root)
+        {
+            Transform found = FindByName(child, objectName);
+            if (found != null)
+                return found;
+        }
+        return null;
+    }
+
+    private static bool Contains(IReadOnlyList<string> values, string value)
+    {
+        for (int i = 0; i < values.Count; i++)
+            if (values[i] == value)
+                return true;
+        return false;
+    }
+
+    private static string CollectPermanentButtonText(Transform root)
+    {
+        List<string> values = new List<string>();
+        foreach (Button button in root.GetComponentsInChildren<Button>(true))
+        {
+            if (!button.gameObject.activeInHierarchy || HasAncestor(button.transform, "FieldModalBlocker") ||
+                HasAncestor(button.transform, "KeypadEntry"))
+                continue;
+            foreach (Text text in button.GetComponentsInChildren<Text>(true))
+                if (text.gameObject.activeInHierarchy && !string.IsNullOrEmpty(text.text))
+                    values.Add(text.text);
+        }
+        return string.Join("\n", values);
+    }
+
+    private static bool HasAncestor(Transform transform, string objectName)
+    {
+        for (Transform current = transform; current != null; current = current.parent)
+            if (current.name == objectName)
+                return true;
+        return false;
+    }
+
+    private static string CollectActiveText(Transform root)
+    {
+        List<string> values = new List<string>();
+        foreach (Text text in root.GetComponentsInChildren<Text>(true))
+        {
+            if (text.gameObject.activeInHierarchy && !string.IsNullOrEmpty(text.text))
+                values.Add(text.text);
+        }
+        return string.Join("\n", values);
+    }
+
+    private sealed class FakeInventoryAccess : IInventoryAccess
+    {
+        private readonly HashSet<InventoryItemType> items = new HashSet<InventoryItemType>();
+        public int ItemCount => items.Count;
+        public bool HasItem(InventoryItemType type) => items.Contains(type);
+        public bool AddItemOnce(InventoryItemType type, Sprite sprite) => items.Add(type);
+        public bool TrySelectItem(InventoryItemType type) => HasItem(type);
+        public bool TryGetSelectedItem(out InventoryItemType type) { type = default(InventoryItemType); return false; }
+        public void ClearSelection() { }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}
+#endif

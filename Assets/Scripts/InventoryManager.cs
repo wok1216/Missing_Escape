@@ -36,6 +36,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     public event Action<InventoryItemType> ItemAdded;
     public event Action<InventoryItemType> ItemCombined;
     public event Action<InventoryItemType> ItemUsed;
+    public event Action<InventoryItemType, Vector2> ItemDragReleased;
 
     [Header("완성 신문 설정 (비워두면 이름으로 자동 탐색)")]
     public SpriteRenderer wholeNewspaperRenderer;
@@ -72,12 +73,24 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     private bool hoverVisible;
     private int cardIndex = -1;
     private int consumedPointerDownFrame = -1;
+    private int dragSlotIndex = -1;
+    private bool itemDragActive;
+    private GameObject dragGhost;
+    private Image dragGhostIcon;
+    private Text dragGhostLabel;
+    private int dragReleaseCount;
 
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
     public bool IsCardOpen => IsOpen && cardOpen && !detailOpen;
     public bool IsDetailOpen => IsOpen && detailOpen;
     public bool IsHoverVisible => IsOpen && hoverVisible;
     public bool ConsumedPointerDownThisFrame => consumedPointerDownFrame == Time.frameCount;
+    public bool IsDraggingItem => itemDragActive;
+    public bool DragGhostVisible => dragGhost != null && dragGhost.activeSelf;
+    public int DragReleaseCount => dragReleaseCount;
+    public InventoryItemType DraggedItemType => itemDragActive && dragSlotIndex >= 0 && dragSlotIndex < items.Count
+        ? items[dragSlotIndex].type
+        : default(InventoryItemType);
     public int ItemCount => items.Count;
     public int SlotCapacity => slotBackgrounds.Count;
     public int SlotColumns => slotGrid != null ? slotGrid.constraintCount : 0;
@@ -146,8 +159,14 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
         UpdatePointerHover(pointerPosition);
 
+        if (itemDragActive)
+            UpdateDragGhost(pointerPosition);
+
         if (Pointer.current.press.wasPressedThisFrame)
             ProcessPointerDown(pointerPosition);
+
+        if (Pointer.current.press.wasReleasedThisFrame)
+            ProcessPointerRelease(pointerPosition);
     }
 
     public bool ProcessPointerDown(Vector2 screenPosition)
@@ -199,7 +218,8 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
                     slotBackgrounds[i].rectTransform, screenPosition))
                 continue;
 
-            SelectSlot(i);
+            if (i < items.Count)
+                BeginItemDrag(i, screenPosition);
             return true;
         }
 
@@ -215,8 +235,136 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         consumedPointerDownFrame = Time.frameCount;
     }
 
+    public bool BeginItemDragFromSlot(int slotIndex, Vector2 screenPosition)
+    {
+        if (!IsOpen || slotIndex < 0 || slotIndex >= items.Count)
+            return false;
+
+        BeginItemDrag(slotIndex, screenPosition);
+        return true;
+    }
+
+    public bool CancelItemDrag()
+    {
+        if (!itemDragActive)
+            return false;
+
+        EndItemDrag(false, Vector2.zero);
+        return true;
+    }
+
+    public bool ReleaseItemDrag(Vector2 screenPosition)
+    {
+        if (!itemDragActive)
+            return false;
+
+        EndItemDrag(true, screenPosition);
+        return true;
+    }
+
+    private void ProcessPointerRelease(Vector2 screenPosition)
+    {
+        if (!itemDragActive)
+            return;
+
+        if (IsPointerOverInventory(screenPosition))
+        {
+            int releasedSlot = dragSlotIndex;
+            EndItemDrag(false, screenPosition);
+            if (releasedSlot >= 0 && releasedSlot < items.Count)
+                SelectSlot(releasedSlot);
+            return;
+        }
+
+        EndItemDrag(true, screenPosition);
+    }
+
+    private void BeginItemDrag(int slotIndex, Vector2 screenPosition)
+    {
+        if (slotIndex < 0 || slotIndex >= items.Count)
+            return;
+
+        MarkPointerDownConsumed();
+        dragSlotIndex = slotIndex;
+        itemDragActive = true;
+        selectedIndex = slotIndex;
+        DismissTransientPresentation();
+        EnsureDragGhost();
+        InventoryEntry entry = items[slotIndex];
+        dragGhostIcon.sprite = entry.sprite;
+        dragGhostIcon.enabled = entry.sprite != null;
+        dragGhostLabel.text = InventoryItemPresentationCatalog.Get(entry.type).DisplayName;
+        dragGhost.SetActive(true);
+        UpdateDragGhost(screenPosition);
+        RefreshUI();
+    }
+
+    private void EndItemDrag(bool notifyRelease, Vector2 screenPosition)
+    {
+        if (!itemDragActive)
+            return;
+
+        InventoryItemType type = DraggedItemType;
+        itemDragActive = false;
+        dragSlotIndex = -1;
+        if (dragGhost != null)
+            dragGhost.SetActive(false);
+        RefreshUI();
+
+        if (notifyRelease)
+        {
+            dragReleaseCount++;
+            ItemDragReleased?.Invoke(type, screenPosition);
+        }
+    }
+
+    private void EnsureDragGhost()
+    {
+        if (dragGhost != null)
+            return;
+
+        Transform canvasTransform = inventoryButtonRect != null ? inventoryButtonRect.parent : transform;
+        dragGhost = CreatePanel(canvasTransform, "ItemDragGhost", new Vector2(190f, 82f), new Color(.05f, .04f, .03f, .86f));
+        Image panelImage = dragGhost.GetComponent<Image>();
+        panelImage.raycastTarget = false;
+        RectTransform ghostRect = dragGhost.GetComponent<RectTransform>();
+        ghostRect.pivot = new Vector2(0f, 1f);
+        ghostRect.SetAsLastSibling();
+
+        GameObject iconObject = new GameObject("Icon");
+        iconObject.transform.SetParent(ghostRect, false);
+        RectTransform iconRect = iconObject.AddComponent<RectTransform>();
+        iconRect.anchorMin = new Vector2(0f, .5f);
+        iconRect.anchorMax = new Vector2(0f, .5f);
+        iconRect.pivot = new Vector2(0f, .5f);
+        iconRect.anchoredPosition = new Vector2(10f, 0f);
+        iconRect.sizeDelta = new Vector2(58f, 58f);
+        dragGhostIcon = iconObject.AddComponent<Image>();
+        dragGhostIcon.preserveAspect = true;
+        dragGhostIcon.raycastTarget = false;
+
+        dragGhostLabel = CreateText(ghostRect, "Label", string.Empty, 18, TextAnchor.MiddleLeft);
+        dragGhostLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
+        dragGhostLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+        dragGhostLabel.rectTransform.offsetMin = new Vector2(76f, 0f);
+        dragGhostLabel.rectTransform.offsetMax = new Vector2(-8f, 0f);
+        dragGhostLabel.raycastTarget = false;
+        dragGhost.SetActive(false);
+    }
+
+    private void UpdateDragGhost(Vector2 screenPosition)
+    {
+        if (dragGhost == null)
+            return;
+
+        RectTransform rect = dragGhost.GetComponent<RectTransform>();
+        rect.position = screenPosition + new Vector2(18f, -18f);
+        rect.SetAsLastSibling();
+    }
+
     public void Open()
     {
+        EnsureInventoryUiCreated();
         if (inventoryPanel != null)
             inventoryPanel.SetActive(true);
         RefreshUI();
@@ -457,6 +605,15 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
 
         wholeNewspaperSprite = wholeNewspaperRenderer.sprite;
         wholeNewspaperRenderer.gameObject.SetActive(false);
+    }
+
+    private void EnsureInventoryUiCreated()
+    {
+        if (inventoryPanel != null && slotBackgrounds.Count == SlotCount)
+            return;
+        if (uiFont == null)
+            uiFont = CreateRuntimeFont();
+        CreateInventoryUI();
     }
 
     private void CreateInventoryUI()

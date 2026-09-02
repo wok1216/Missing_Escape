@@ -25,6 +25,14 @@ public sealed class Room2GameController
     }
 
     public Room2Rules Rules { get; }
+    public bool IsDrawerOpen { get; private set; }
+    public Room2Photo? ActiveEnlargerPhoto { get; private set; }
+
+    // Container presentation is independent from the right-piece ownership.
+    public void ToggleDrawer()
+    {
+        IsDrawerOpen = !IsDrawerOpen;
+    }
 
     // Both direct tests and a future drag adapter enter through this request.
     public ItemUseResult UseItemOnTarget(InventoryItemType itemType, Room2ItemUseTarget target)
@@ -78,6 +86,16 @@ public sealed class Room2GameController
         }
 
         return Rules.TryGetPhotoMapping(photo, out mapping);
+    }
+
+    // Presentation-only selection: the Rules remain the source of reveal truth.
+    public bool PresentRevealedPhoto(Room2Photo photo)
+    {
+        if (!Rules.IsPhotoRevealed(photo))
+            return false;
+
+        ActiveEnlargerPhoto = photo;
+        return true;
     }
 
     public Room2ActionResult CollectRightOldPhotoPiece()
