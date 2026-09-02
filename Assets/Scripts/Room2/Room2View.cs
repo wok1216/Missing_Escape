@@ -77,6 +77,7 @@ public sealed class Room2View : MonoBehaviour
     private Text revealedMappingLabel;
     private Room2FieldChoice pendingChoice;
     private bool roomPointerGestureBlocked;
+    private bool ownsPhonePresentationOverride;
 
     public Room2ViewSurface CurrentSurface { get; private set; }
     public Room2FieldChoice PendingChoice => pendingChoice;
@@ -104,6 +105,7 @@ public sealed class Room2View : MonoBehaviour
         library = imageLibrary;
         CreateUi();
         RegisterHotspots();
+        InstallRoom2InventoryPresentationPolicy();
         if (inventory != null)
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
         Navigate(Room2ViewSurface.Overview, false);
@@ -119,8 +121,15 @@ public sealed class Room2View : MonoBehaviour
         if (Pointer.current.press.wasPressedThisFrame && blockedNow)
             roomPointerGestureBlocked = true;
 
-        if (roomPointerGestureBlocked || blockedNow)
+        if (inventory.IsDraggingItem)
+        {
+            roomPointerGestureBlocked = true;
+            RefreshDragTargetAffordances(inventory.DraggedItemType);
+        }
+        else if (roomPointerGestureBlocked || blockedNow)
+        {
             ClearHotspotHighlights();
+        }
 
         // Keep the gesture blocked through the release frame, when Button.onClick fires.
         if (roomPointerGestureBlocked && !Pointer.current.press.isPressed &&
@@ -168,6 +177,19 @@ public sealed class Room2View : MonoBehaviour
     public void NavigateBack()
     {
         GoBack();
+    }
+
+    public bool IsDragTargetAffordanceVisible(string id)
+    {
+        foreach (Hotspot hotspot in hotspots)
+            if (hotspot.id == id)
+                return hotspot.highlight.color.a >= .4f;
+        return false;
+    }
+
+    public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
+    {
+        RefreshDragTargetAffordances(itemType);
     }
 
     public bool ActivateHotspot(string id)
@@ -611,6 +633,54 @@ public sealed class Room2View : MonoBehaviour
     {
         if (inventory != null)
             inventory.ItemDragReleased -= HandleInventoryItemDragReleased;
+        ClearRoom2InventoryPresentationPolicy();
+    }
+
+    private void InstallRoom2InventoryPresentationPolicy()
+    {
+        if (inventory == null)
+            return;
+
+        InventoryItemPresentation basePhone = InventoryItemPresentationCatalog.Get(InventoryItemType.Phone);
+        inventory.SetPresentationOverride(this, InventoryItemType.Phone,
+            new InventoryItemPresentation(
+                basePhone.DisplayName,
+                basePhone.ShortDescription,
+                basePhone.DetailDescription,
+                InventoryCardAction.Inspect));
+        ownsPhonePresentationOverride = true;
+    }
+
+    private void ClearRoom2InventoryPresentationPolicy()
+    {
+        if (!ownsPhonePresentationOverride)
+            return;
+
+        if (inventory != null)
+            inventory.ClearPresentationOverride(this, InventoryItemType.Phone);
+        ownsPhonePresentationOverride = false;
+    }
+
+    private void RefreshDragTargetAffordances(InventoryItemType itemType)
+    {
+        foreach (Hotspot hotspot in hotspots)
+            hotspot.highlight.color = IsCompatibleActiveDragTarget(itemType, hotspot)
+                ? new Color(.98f, .82f, .18f, .58f)
+                : Color.clear;
+    }
+
+    private bool IsCompatibleActiveDragTarget(InventoryItemType itemType, Hotspot hotspot)
+    {
+        if (!IsItemUseTargetActive(hotspot))
+            return false;
+
+        if (hotspot.id == "ComputerUsbTarget")
+            return itemType == InventoryItemType.USB;
+        if (hotspot.id == "SinkDrainTarget")
+            return itemType == InventoryItemType.OldMetalHook && !controller.Rules.IsSinkDrained;
+        if (hotspot.id == "EnlargerPhotoTarget")
+            return TryGetPhotoFromItem(itemType, out _);
+        return false;
     }
 
     private bool TryGetActiveItemUseTarget(Vector2 screenPosition, out Room2ItemUseTarget target)

@@ -31,6 +31,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         public Sprite sprite;
     }
 
+    private struct PresentationOverride
+    {
+        public object owner;
+        public InventoryItemPresentation presentation;
+    }
+
     public static InventoryManager Instance { get; private set; }
 
     public event Action<InventoryItemType> ItemAdded;
@@ -51,6 +57,8 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     private readonly List<Image> slotBackgrounds = new List<Image>();
     private readonly List<Image> slotIcons = new List<Image>();
     private readonly List<Text> slotLabels = new List<Text>();
+    private readonly Dictionary<InventoryItemType, PresentationOverride> presentationOverrides =
+        new Dictionary<InventoryItemType, PresentationOverride>();
 
     private int selectedIndex = -1;
     private Sprite wholeNewspaperSprite;
@@ -117,10 +125,47 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     public InventoryItemType CurrentCardType => HasValidCardIndex
         ? items[cardIndex].type
         : default(InventoryItemType);
-    public InventoryItemPresentation CurrentCardPresentation =>
-        InventoryItemPresentationCatalog.Get(CurrentCardType);
+    public InventoryItemPresentation CurrentCardPresentation => GetItemPresentation(CurrentCardType);
 
     private bool HasValidCardIndex => cardIndex >= 0 && cardIndex < items.Count;
+
+    public InventoryItemPresentation GetItemPresentation(InventoryItemType type)
+    {
+        if (!presentationOverrides.TryGetValue(type, out PresentationOverride overrideValue))
+            return InventoryItemPresentationCatalog.Get(type);
+
+        if (overrideValue.owner is UnityEngine.Object unityOwner && unityOwner == null)
+        {
+            presentationOverrides.Remove(type);
+            return InventoryItemPresentationCatalog.Get(type);
+        }
+
+        return overrideValue.presentation;
+    }
+
+    public void SetPresentationOverride(
+        object owner,
+        InventoryItemType type,
+        InventoryItemPresentation presentation)
+    {
+        if (owner == null)
+            throw new ArgumentNullException(nameof(owner));
+
+        presentationOverrides[type] = new PresentationOverride { owner = owner, presentation = presentation };
+        RefreshPresentationAfterPolicyChange();
+    }
+
+    public bool ClearPresentationOverride(object owner, InventoryItemType type)
+    {
+        if (owner == null ||
+            !presentationOverrides.TryGetValue(type, out PresentationOverride overrideValue) ||
+            !ReferenceEquals(overrideValue.owner, owner))
+            return false;
+
+        presentationOverrides.Remove(type);
+        RefreshPresentationAfterPolicyChange();
+        return true;
+    }
 
     public static InventoryManager GetOrCreate()
     {
@@ -149,6 +194,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         FindAndHideWholeNewspaper();
         CreateInventoryUI();
         RefreshUI();
+    }
+
+    private void OnDestroy()
+    {
+        if (ReferenceEquals(Instance, this))
+            Instance = null;
     }
 
     private void Update()
@@ -293,7 +344,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         InventoryEntry entry = items[slotIndex];
         dragGhostIcon.sprite = entry.sprite;
         dragGhostIcon.enabled = entry.sprite != null;
-        dragGhostLabel.text = InventoryItemPresentationCatalog.Get(entry.type).DisplayName;
+        dragGhostLabel.text = GetItemPresentation(entry.type).DisplayName;
         dragGhost.SetActive(true);
         UpdateDragGhost(screenPosition);
         RefreshUI();
@@ -439,7 +490,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
 
     public InventoryItemPresentation ShowHover(InventoryItemType type)
     {
-        InventoryItemPresentation presentation = InventoryItemPresentationCatalog.Get(type);
+        InventoryItemPresentation presentation = GetItemPresentation(type);
         hoverVisible = HasItem(type);
         if (hoverText != null)
         {
@@ -463,7 +514,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
 
     public string GetSlotDisplayName(InventoryItemType type)
     {
-        return InventoryItemPresentationCatalog.Get(type).DisplayName;
+        return GetItemPresentation(type).DisplayName;
     }
 
     public bool IsPointerOverInventory(Vector2 screenPosition)
@@ -771,10 +822,17 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
             slotIcons[i].enabled = sprite != null;
             slotIcons[i].sprite = sprite;
             slotLabels[i].text = hasItem
-                ? InventoryItemPresentationCatalog.Get(items[i].type).DisplayName
+                ? GetItemPresentation(items[i].type).DisplayName
                 : string.Empty;
             slotBackgrounds[i].color = i == selectedIndex ? SelectedSlotColor() : NormalSlotColor();
         }
+    }
+
+    private void RefreshPresentationAfterPolicyChange()
+    {
+        if (slotLabels.Count == SlotCount)
+            RefreshUI();
+        RefreshCardPresentation();
     }
 
     private void RefreshCardPresentation()
