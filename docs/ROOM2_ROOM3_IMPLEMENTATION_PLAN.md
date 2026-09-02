@@ -1,6 +1,6 @@
-# ROOM2–ROOM3 Placeholder Implementation Plan
+# ROOM2–ROOM3 Implementation Plan
 
-**Status:** Ready for staged execution on `room2-minju`; re-check shared files before the eventual main merge.
+**Status:** ROOM2 interaction-refinement plan confirmed; ROOM3 remains queued after ROOM2 implementation and consolidated QA.
 
 **Understood as:** implement only the confirmed ROOM2/ROOM3 puzzle flow and state transitions on top of the repository's existing ROOM1 inventory/input style; leave unresolved interaction, transition, timer, persistence, and final-asset decisions behind explicit seams/placeholders rather than guessing them.
 
@@ -15,9 +15,9 @@ Implementation must follow:
 
 If a plan step conflicts with the final ROOM1 code, preserve the Specs' observable behavior and revise this Plan before coding. Do not silently fork the shared system.
 
-## 2. First implementation target
+## 2. Implementation target sequence
 
-Deliver a playable placeholder flow for ROOM2 and ROOM3 with:
+Finish the confirmed ROOM2 interaction refinement and consolidated QA before starting ROOM3. Then deliver the ROOM3 placeholder flow against the stable ROOM2 continuity boundary. Across the two stages, provide:
 
 - confirmed item acquisition and use conditions;
 - confirmed puzzle answers and refusal behavior;
@@ -26,9 +26,10 @@ Deliver a playable placeholder flow for ROOM2 and ROOM3 with:
 - ROOM1→ROOM2→ROOM3 item continuity;
 - ROOM2 and ROOM3 completion states;
 - automated rule tests and Unity smoke coverage;
-- replaceable placeholder UI and content slots.
+- replaceable placeholder UI and content slots;
+- ROOM2 object-local drag targets, immediate state refresh, numbered photo presentation, and the reusable image-based enlarger workspace confirmed in `ROOM2_SPEC.md`.
 
-The first pass does **not** need final backgrounds, object art, animations, sound, effects, polished hotspots, rewarded-ad integration, save/load, or ROOM4 implementation. ROOM2's playable item-on-target UX does require drag/drop after the shared interaction extraction checkpoint; selected-item callbacks remain acceptable only for rule/controller tests and temporary developer verification.
+The first pass does **not** need final backgrounds, animations, sound, effects, rewarded-ad integration, save/load, or ROOM4 implementation. ROOM2 does require a recognizable independent hook object or explicit asset placeholder, discoverable object-local drag targets, and replaceable Sprite slots for the enlarger base and four result images. Selected-item callbacks remain test-only and are not a player fallback.
 
 ## 3. Current repository baseline
 
@@ -113,13 +114,13 @@ Implement confirmed behavior; reserve a named integration point for unresolved b
 
 | Unresolved area | First-pass treatment |
 |---|---|
-| Drag/drop and selected-item use | ROOM2 playable UX uses inventory-item drag/drop onto room targets. Keep target callbacks independent of pointer mechanics so rule/controller tests can invoke the same item-target request directly. Selected-item-then-click may remain a developer fallback but is not the intended ROOM2 player path. |
-| Item consumption after use | Preserve the item's identity and mark room progress separately unless the final shared contract explicitly requires consumption. Do not silently remove items. |
+| Drag/drop and selected-item use | ROOM2 uses fixed-inventory item drag/drop only. Computer, sink, enlarger object, and enlarger workspace floor expose contextual targets; selected-item-then-click is test-only, not a normal player path. |
+| Item consumption after use | USB, hook, and all numbered sink photos remain owned. Mark room progress separately and do not remove or transform these inventory entries. |
 | Transition gate vs prior-room backtracking | Implement a transition-eligibility check and missing-item result. Do not build backtracking or commit to irreversible transition until the owner chooses the policy. Never fabricate missing items. |
 | Timer | Display/use the shared timer only if ROOM1 provides a stable contract. Do not create a second timer. |
 | Save/load and persistence lifetime | Keep Rules state in plain C# values without Unity object references, but do not implement save/load or choose a serialization format without the shared contract. |
 | Rewarded-ad hints | No ad SDK or reward flow. Reserve location-only hint text data; never grant an item or complete progress. |
-| Final images and hotspots | Use labeled placeholder panels/buttons and replaceable image references. Do not tune final coordinates. |
+| Final images and hotspots | Use replaceable hook/base/result references and tune only enough for consolidated QA. Missing hook cutout or four enlarger result images remain explicit asset dependencies, not text-dashboard substitutes. |
 | ROOM3 mirror requirement for the later ending | Record `mirror evidence seen` independently. Keep ROOM3 exit behavior aligned with the current ROOM3 Spec; expose a future transition gate without silently making the mirror mandatory now. |
 
 A placeholder must not report false gameplay success. Developer-only controls may drive Rules or controller smoke tests, but they do not count as the playable user path and must be hidden from normal play. If the final shared item-selection contract is still unavailable, finish Rules/controller verification and stop that UI integration step rather than pretending an item was used.
@@ -173,17 +174,21 @@ Bind final names to the shared item registration convention after ROOM1 inspecti
 
 ### Carried into ROOM2
 
+- phone — retained, with its ROOM1-only `사용` action hidden in ROOM2
 - USB
+- newspaper
 - old-photo left piece
 
 ### Acquired in ROOM2
 
 - old metal hook
-- sink photo X
-- sink photo Y
-- sink photo Z
-- sink photo W
+- sink photo 1
+- sink photo 2
+- sink photo 3
+- sink photo 4
 - old-photo right piece
+
+Do not expose X/Y/Z/W in the four inventory names. Model visible photo identity (`1`–`4`) separately from the hidden enlarger result (`X`–`W`), even if migration compatibility temporarily maps existing enum values internally.
 
 ### Acquired in ROOM3
 
@@ -204,8 +209,9 @@ Represent at least:
 - USB successfully used / computer memo available;
 - hook acquired;
 - sink drained;
-- four sink photos made available, then acquired together through one sink collection interaction as four distinct item identities;
-- reveal/inspection status for X, Y, Z, W;
+- four numbered sink photos made available, then acquired together through one sink collection interaction as four distinct item identities;
+- reveal/inspection status and result-image binding for photo 1→X, photo 2→Y, photo 3→Z, and photo 4→W;
+- current enlarger workspace presentation: base floor or the selected photo result;
 - right old-photo piece acquired;
 - exit keypad unlocked;
 - onward-transition eligibility result.
@@ -216,35 +222,37 @@ Represent at least:
 2. USB used → memo becomes available and remains reopenable.
 3. Hook collected once → duplicate collection refused.
 4. Sink by hand → refusal; sink unchanged.
-5. Hook used on sink → sink drains once.
+5. Hook dropped on sink → sink drains once; the same view refreshes immediately, the drain target disables, and the photo hotspot enables.
 6. Photos before drain → unavailable.
-7. After drain, one sink collection interaction adds the four distinct X/Y/Z/W photo items exactly once.
-8. Each X/Y/Z/W photo is applicable to the enlarger; unrelated items are refused without consumption. Inspecting an applicable photo makes its corresponding mapping reinspectable:
-   - X=1
-   - Y=2
-   - Z=3
-   - W=4
-9. The right old-photo piece is available from an ordinary ROOM2 drawer with no additional puzzle prerequisite; it is collected once and remains separate and blurry.
-10. Wrong keypad code → locked, retry allowed.
-11. `3412` → keypad unlocks permanently.
-12. Onward progression request checks recoverable access to both old-photo pieces and returns eligible or a specific missing-item result without fabricating anything. Whether that result blocks transition or enables backtracking remains unresolved.
+7. After drain, one sink collection interaction adds the four distinct `사진 1`–`사진 4` items exactly once.
+8. Clicking the enlarger opens `확인한다 / 사용한다 / 취소`; inspect shows prose only, while use opens the empty-floor workspace with Back and a live drop area.
+9. Dropping any numbered photo directly on the enlarger opens the same workspace on that photo's result. Dropping in the workspace replaces the Sprite and keeps the target active for another photo.
+10. Unrelated items are refused without consumption. Each numbered photo remains owned and reinspectable, revealing:
+   - 사진 1→X, therefore X=1
+   - 사진 2→Y, therefore Y=2
+   - 사진 3→Z, therefore Z=3
+   - 사진 4→W, therefore W=4
+11. The right old-photo piece is available from an ordinary ROOM2 drawer with no additional puzzle prerequisite; it is collected once and remains separate and blurry.
+12. Wrong keypad code → locked, retry allowed.
+13. `3412` → keypad unlocks permanently.
+14. Onward progression request checks recoverable access to both old-photo pieces and returns eligible or a specific missing-item result without fabricating anything. Whether that result blocks transition or enables backtracking remains unresolved.
 
 ### ROOM2 placeholder View
 
 Build it from stateful room objects rather than full-screen images that encode puzzle state. Reuse the shared field-item presentation, inventory metadata, and item-target drag contracts extracted after ROOM1 integration; do not duplicate ROOM1 modal code.
 
-Provide labeled surfaces for:
+Provide contextual image-navigation surfaces for:
 
-- computer and reopenable memo;
-- hook pickup;
-- sink and drain state;
-- four photo pickups;
-- enlarger with individual X/Y/Z/W inspection choices;
+- computer and a visibly discoverable USB drop target with reopenable memo;
+- independent hook pickup;
+- sink drain target before success and photo hotspot immediately after success, never both as active completion actions;
+- four pickups presented as `사진 1`–`사진 4`;
+- enlarger object choice (`확인한다 / 사용한다 / 취소`), direct photo-drop shortcut, empty-floor workspace, continuous workspace drop target, Back, and per-photo result-image replacement;
 - right-photo drawer and blurry-photo inspection;
 - exit keypad;
 - message/refusal area.
 
-Developer tests may invoke Rules/controller item-target requests directly, but the normal ROOM2 placeholder player path must expose inventory drag/drop. Both paths call the same controller request.
+Developer tests may invoke the same target request directly, but consolidated QA must use actual inventory slots and screen-space drop targets. Remove permanent debug route/action strips and ambiguous placeholder prose from normal play.
 
 ## 10. ROOM3 Rules slice
 
@@ -353,13 +361,15 @@ For each method, write one failing behavior test, implement only enough to pass,
 5. Keep ROOM1 and ROOM2 puzzle-specific state/results in their own controllers and Rules.
 6. Verify ROOM1 behavior before and after extraction.
 
-### Step 5 — implement ROOM2 placeholder flow
+### Step 5 — finish and refine ROOM2 flow
 
-1. Create controller and placeholder View from stateful room objects and the extracted interaction primitives.
-2. Bind inventory acquisition/use through the shared seam.
-3. Implement memo, sink, photos, enlarger, old-photo drawer, keypad, and transition-eligibility behavior.
-4. Add ROOM2 batch smoke coverage.
-5. Verify ROOM1 still passes.
+1. **Bind presentation semantics.** Keep the four carried ROOM1 items, hide the phone's ROOM1-only `사용` action in ROOM2, present the four sink photos as `사진 1`–`사진 4`, and remove copy that exposes internal state or future results.
+2. **Repair target affordances.** While an item is dragged, highlight the current contextual computer, sink, enlarger-object, or workspace-floor target. An inactive surface or empty space remains a clear refusal without state change.
+3. **Repair sink transition.** Use the independent hook object, refresh the same sink view immediately after a successful hook drop, disable the completed drain target, and enable the photo hotspot without requiring navigation away and back.
+4. **Refactor enlarger state.** Separate object choice, Controller-owned workspace state (`BaseFloor` or a specific numbered-photo result), and Sprite presentation. Click opens `확인한다 / 사용한다 / 취소`; use opens the empty-floor workspace; direct photo drop opens the corresponding result; workspace drops replace the current result image while retaining Back and the live drop area.
+5. **Bind replaceable art.** Add references for the independent hook, hook-removed presentation, enlarged-floor base, and four photo-result Sprites. Keep Controller state independent of whichever Sprite is assigned.
+6. **Strengthen automated coverage.** Assert phone action policy by room, target discoverability, same-frame sink refresh, post-drain target disablement, numbered names, both enlarger entry paths, continuous/repeated result drops, wrong-item refusal, item retention, keypad, and onward eligibility. Explicitly prove that the optional old-photo story interaction does not gate keypad acceptance. Keep ROOM1 smoke green.
+7. **Run one consolidated ROOM2 QA.** Do not request another partial user test between these substeps. QA the complete player flow and collect remaining copy, coordinate, and art defects as one batch.
 
 ### Step 6 — implement ROOM3 placeholder flow
 
@@ -433,13 +443,19 @@ Do not mix final asset work into these commits.
 
 ### Manual Unity
 
-- every placeholder target is discoverable and clickable.
-- refusal messages explain the missing prerequisite.
-- modal close/reopen works.
-- keypad and direction input can be corrected after errors.
-- clue text is legible at the target reference resolution.
-- selected item does not accidentally activate an unrelated target.
-- ROOM3 mirror evidence state is captured for later ending integration.
+- the independent hook is visually identifiable and disappears or receives a localized removal presentation after acquisition;
+- phone has no ROOM2 `사용` action, while ROOM1 phone behavior remains unchanged;
+- USB drag visibly exposes and successfully uses the computer target;
+- successful hook drop refreshes the current sink view immediately, disables the old drain target, and enables the photo hotspot;
+- inventory names are `사진 1`–`사진 4` and do not expose X/Y/Z/W;
+- enlarger click offers `확인한다 / 사용한다 / 취소`;
+- `사용한다` opens the empty-floor workspace with Back;
+- direct photo drop on the enlarger opens that photo's result image;
+- result view still accepts another photo and replaces the Sprite without requiring re-entry;
+- wrong items, inactive targets, and empty-space drops preserve state and ownership;
+- keypad input can be corrected after errors, `3412` unlocks, and onward eligibility reports missing pieces precisely;
+- clue text and target highlighting are legible at the target reference resolution;
+- ROOM3 mirror evidence state is captured later during ROOM3 implementation.
 
 ## 14. Definition of done for the first pass
 
@@ -451,5 +467,5 @@ The ROOM2/ROOM3 placeholder implementation is done when:
 - clues can be reinspected;
 - ambiguous mechanics remain unimplemented behind explicit integration points;
 - ROOM1 behavior remains passing;
-- no final asset, drag/drop, ad, ROOM4, ROOM5, or ending work was accidentally pulled into scope;
+- required ROOM2 drag/drop and replaceable hook/enlarger image bindings are complete without pulling final polish, ad, ROOM4, ROOM5, or ending work into scope;
 - the user can manually play the complete ROOM2 and ROOM3 flows and report UX/content changes independently of rule correctness.

@@ -1,6 +1,6 @@
 # ROOM2 Gameplay/Product Specification
 
-**Status:** Draft — pending user approval. This document is a product/gameplay contract, not an approved Design or implementation plan.
+**Status:** Confirmed ROOM2 gameplay/UX contract. Transition, timer, persistence lifetime, and final-art decisions remain open where explicitly identified.
 
 ## 1. Source and context binding
 
@@ -9,7 +9,7 @@ This draft is bound to:
 - the confirmed ROOM2 context and requirements supplied for branch `room2-minju`;
 - the repository state inspected while drafting, especially the current ROOM1 inventory and acquisition behavior in [`Assets/Scripts/InventoryManager.cs`](../Assets/Scripts/InventoryManager.cs), [`Assets/Scripts/InventoryCollectible.cs`](../Assets/Scripts/InventoryCollectible.cs), and [`Assets/Scripts/Room1GameController.cs`](../Assets/Scripts/Room1GameController.cs), plus the ROOM1 smoke coverage in [`Assets/Editor/Room1BatchSmokeTest.cs`](../Assets/Editor/Room1BatchSmokeTest.cs).
 
-The inspected shared systems are current context, not a stable integration contract. They presently expose ROOM1-specific inventory behavior and do not establish the final API, cross-scene continuity, drag/drop behavior, or ROOM2 item model. Another developer owns ROOM1 and is expected to provide the shared inventory, timer, item acquisition/use, and possibly item drag/drop or selection behavior that ROOM2 will consume later.
+The shared inventory now establishes ownership, one-time acquisition, fixed-panel presentation, and generic item-drag release behavior. ROOM2 owns target resolution and puzzle meaning. Cross-scene transition, timer, persistence lifetime, and final item/result art remain separate integration concerns.
 
 Throughout this specification:
 
@@ -54,17 +54,18 @@ This specification does not:
 ### Integration assumptions and TBDs
 
 - **Integration assumption:** once acquired, required carried items remain distinct and available across the mechanically connected rooms unless an owner-approved recovery route remains available.
-- **Integration assumption:** ROOM2 can use the shared inventory's eventual item acquisition, availability, inspection, and use semantics.
+- **Confirmed inventory continuity:** ROOM2 begins with the ROOM1 phone, USB, newspaper, and left old-photo piece still owned. Only the USB and left piece are required by ROOM2/ROOM3 progression; the phone has completed its standalone role and exposes no `사용` action in ROOM2.
+- **Confirmed interaction:** target-required ROOM2 items use drag/drop from the fixed compact inventory. Selected-item-then-click is not a second normal player path.
+- **Confirmed retention:** USB, hook, and all four sink photos remain owned after successful use. Room progress is recorded separately from inventory ownership.
 - **Integration assumption:** if a shared timer is active across rooms, entering or playing ROOM2 does not accidentally reset, duplicate, or stop it. No ROOM2-specific timer behavior is confirmed.
-- **TBD:** the exact shared inventory API and cross-scene/state handoff contract.
-- **TBD:** whether the shared interaction contract supports drag/drop. Preferred final UX is dragging a photo item onto the enlarger; if that is unavailable, selected-item-then-click-enlarger is the acceptable fallback. This is one unresolved integration choice, not a requirement to ship both modes.
+- **TBD:** the exact cross-scene/state handoff and persistence lifetime contract.
 
 ## 4. Observable room flow
 
 The following dependencies are required, but independent branches need not be forced into a single order:
 
 1. **Computer clue branch:** use the carried USB on the computer, then read the computer memo. Once revealed, the memo remains re-openable.
-2. **Sink-photo branch:** acquire the old metal hook from the floor; use it to pull the sink drain plug; after the water drains, acquire the four sink photos; use each photo with the enlarger and inspect its revealed mapping.
+2. **Sink-photo branch:** acquire the independently presented old metal hook from the floor; drag it onto the sink drain target; immediately replace the drain interaction with the drained-sink/photo interaction; acquire inventory items named `사진 1`, `사진 2`, `사진 3`, and `사진 4`; use the enlarger by clicking it or by directly dropping a photo onto it; inspect and reinspect each image-based result.
 3. **Deduction and keypad:** combine the memo's death order with the four photo mappings to derive `3412`; enter it at the exit keypad to unlock it.
 4. **Separate story branch:** open a ROOM2 drawer, acquire and reinspect the blurry right old-photo piece, and preserve both separate old-photo pieces for placement and completion in ROOM3. ROOM2 may present the confirmed foreshadowing monologue.
 5. **Onward continuity:** before the player can become committed to ROOM3's mechanically connected album progression, the right piece must either have been acquired or remain recoverable through the owner-approved gate/backtracking policy.
@@ -75,13 +76,15 @@ The computer and sink-photo branches may be explored in either order. The story 
 
 | Object/item | Origin/status | Acquisition or use | Required persistence / inspection behavior | Consumption status |
 |---|---|---|---|---|
-| USB | Carried from ROOM1 | Used on ROOM2 computer | Enables memo access; repeat computer interaction must still allow memo reopening | **TBD:** whether use removes, marks used, or retains the USB in inventory |
+| Phone | Carried from ROOM1 | No standalone use in ROOM2 | Remains owned, but its ROOM1-only `사용` action is hidden in ROOM2 | Retained |
+| USB | Carried from ROOM1 | Dragged onto a visible/discoverable ROOM2 computer target | Enables memo access; repeat computer interaction must still allow memo reopening | Retained after use |
+| Newspaper | Carried from ROOM1 | No new ROOM2 puzzle role | Remains owned without creating a ROOM2 action | Retained |
 | Old-photo left piece | Carried from ROOM1 | Preserved as a separate carried item for ROOM3 | Must remain available through ROOM2 and its transition to ROOM3 | Retained; ROOM3 owns later placement/completion behavior |
 | Computer memo | Revealed ROOM2 clue; not necessarily an inventory item | Available after USB use | Must be re-openable and show the exact four statements | Retained as accessible clue |
-| Old metal hook | Acquired from darkroom floor | Used to pull sink plug | Cannot be duplicated by repeat floor interaction | **TBD:** whether it remains in inventory after use |
-| Sink drain plug | Room object | Hook removes/pulls it; hand interaction cannot | Removed/drained result remains progressed on repeat interaction | Not an inventory requirement |
-| Four sink photos | Acquired from sink after draining | Each is used with enlarger | Four distinct inventory contents; each must be individually inspectable and re-inspectable, revealing one mapping: `X=1`, `Y=2`, `Z=3`, `W=4` | **TBD:** whether inventory entries remain, become processed variants, or expose retained inspection records after enlarger use; reinspection is mandatory |
-| Enlarger | Room object | Accepts one available sink photo at a time through the chosen shared interaction | Reveals the corresponding mapping without preventing later inspection of that photo or other photos | Not applicable |
+| Old metal hook | Acquired from an independent darkroom-floor object | Dragged onto the sink plug target | Cannot duplicate; successful use refreshes the same sink view immediately and disables the completed drain target | Retained after use |
+| Sink drain plug | Room object | Hook removes/pulls it; hand interaction cannot | Removed/drained result remains progressed; after success, only the newly available photo interaction remains active | Not an inventory requirement |
+| Four sink photos | Acquired from sink after draining and presented as `사진 1`–`사진 4` | Each is dragged onto the enlarger object or its workspace floor | Inventory naming does not reveal X/Y/Z/W. Result-image replacement reveals `사진 1→X`, `사진 2→Y`, `사진 3→Z`, `사진 4→W`, making `X=1`, `Y=2`, `Z=3`, `W=4` inferable and reinspectable | Retained after use |
+| Enlarger | Room object and reusable work surface | Click opens `확인한다 / 사용한다 / 취소`; direct photo drop skips to that photo's result | `사용한다` opens a base floor image with Back and an active drop area; each photo replaces it with that photo's result image while preserving continuous drag/drop | Not applicable |
 | Old-photo right piece | Acquired from a ROOM2 drawer; blurry | Preserved as a separate carried item for ROOM3 | Must not duplicate on repeat drawer interaction; remains reinspectable in its blurry state | Retained; ROOM3 owns later placement/completion behavior |
 | Exit keypad/door | Room object | Accepts code entry | Wrong codes remain locked; `3412` unlocks; onward transition obeys the owner-approved continuity gate or backtracking policy; progress does not revert on repeat interaction | Not applicable |
 
@@ -94,8 +97,10 @@ The computer and sink-photo branches may be explored in either order. The story 
 **Confirmed contract**
 
 - Without an available USB, the computer must not reveal the memo as though the USB had been used.
-- Using the carried USB on the ROOM2 computer makes the memo available.
+- Dragging the carried USB onto a clearly discoverable computer drop target makes the memo available. The valid target is visibly emphasized while an inventory item is being dragged.
+- A draggable USB released without an active target does not count as use.
 - Once available, the memo remains re-openable on later computer interactions.
+- The USB remains in inventory after successful use.
 - The memo must display this exact wording, numbering, and punctuation; visual typography and line wrapping may vary:
 
   ① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다.  
@@ -103,16 +108,17 @@ The computer and sink-photo branches may be explored in either order. The story 
   ③ Y와 Z는 연달아 죽지 않았다.  
   ④ W가 죽었을 때 X와 Y는 모두 살아 있었다.
 
-**TBD:** USB inventory consumption/retention after successful use.
+The ROOM2 inventory card for the carried phone does not expose its ROOM1-only `사용` action. This room-context presentation rule must not remove the phone or regress its ROOM1 behavior.
 
 ### 6.2 Hook, sink, and drain
 
 **Confirmed contract**
 
-- The old metal hook is collectible from the darkroom floor.
+- The old metal hook is collectible from an independent room-object image/layer rather than being treated as background state.
 - The sink initially contains water and has a drain plug.
 - Trying to remove the plug by hand does not remove it or drain the sink.
-- Using the hook pulls the plug and drains the water.
+- Dragging the hook onto the sink target pulls the plug and drains the water; the hook remains owned.
+- The same sink view refreshes immediately after success. The completed drain target becomes inactive, and the four-photo hotspot becomes active without requiring a Back/re-entry round trip.
 - The four sink photos become acquirable only after draining.
 - Once drained, repeat sink interaction does not restore the water, plug, or a duplicate photo set.
 
@@ -121,16 +127,18 @@ The computer and sink-photo branches may be explored in either order. The story 
 **Confirmed contract**
 
 - The enlarger operates on the four sink-photo contents, not on either old-photo piece.
-- Each of the four photos can be used with the enlarger individually.
-- Each photo remains individually inspectable/re-inspectable after its reveal.
-- Across the four photos, the revealed mappings are exactly:
-  - `X=1`
-  - `Y=2`
-  - `Z=3`
-  - `W=4`
-- Attempting to use the enlarger without an applicable available sink photo does not fabricate a mapping or mark a photo as processed.
-
-**Unresolved integration choice:** use the preferred photo drag/drop interaction if the shared inventory supports it; otherwise use selected-item-then-click-enlarger. Do not interpret this as requiring both modes.
+- Inventory presents the contents as `사진 1`, `사진 2`, `사진 3`, and `사진 4`; X/Y/Z/W are hidden reveal results, not item names.
+- Clicking the enlarger opens exactly three actions: `확인한다 / 사용한다 / 취소`.
+  - `확인한다` keeps the current room surface and shows only a short sentence communicating that a photo could be enlarged. The exact prose remains a Design choice.
+  - `사용한다` enters the enlarger workspace on its base image: the enlarged empty floor, an active photo-drop area, and Back.
+  - `취소` closes the choice without changing ownership or puzzle state.
+- A carried sink photo may also be dragged directly onto the enlarger object. This skips the choice and opens the same workspace with that photo's result already displayed.
+- In the workspace, dragging a photo onto the floor replaces the current Sprite with that photo's result image. It does not add a text-only mapping placeholder.
+- Result state does not disable the workspace drop area. Another photo can be dropped immediately, replacing the image without a Back/re-entry round trip.
+- Back returns to the sink/enlarger room surface. Re-entering or re-dropping any revealed photo reproduces the same result image.
+- The four result-image contracts are `사진 1→X`, `사진 2→Y`, `사진 3→Z`, and `사진 4→W`; together with visible item numbers, these establish `X=1`, `Y=2`, `Z=3`, `W=4`.
+- All four photos remain owned after use.
+- An unrelated item or inactive-area drop does not fabricate a mapping, change the result image, or mark a photo as processed.
 
 ### 6.4 Deduction contract and verification
 
@@ -184,7 +192,8 @@ The ROOM2 experience must be able to preserve these facts for as long as the rel
 - whether the floor hook has been acquired;
 - whether the sink plug has been pulled and the sink has drained;
 - whether the four sink photos have become available and which have been acquired;
-- for each sink photo, whether its enlarger reveal is available and remains re-inspectable;
+- for each numbered sink photo, whether its image-based enlarger result is available and remains re-inspectable;
+- whether the enlarger workspace is showing its base floor or a particular photo result; this presentation must remain reconstructible from Controller state rather than inferred from the active Sprite;
 - whether the ROOM2 right old-photo piece has been acquired and remains available for reinspection;
 - whether the exact optional foreshadowing monologue has been presented;
 - the separate availability of both old-photo pieces for the ROOM2-to-ROOM3 handoff;
@@ -205,12 +214,15 @@ Feedback wording and presentation are Design concerns unless exact text is speci
 | Sink plug attempted by hand | Plug remains in place, water does not drain, and feedback communicates that hand removal does not work |
 | Hook use attempted while hook is unavailable | Sink remains unchanged; no success state or photos are awarded |
 | Photos sought before sink drains | Four-photo set is not acquirable through the water/plug state |
-| Enlarger used without an applicable available sink photo | No mapping is fabricated, no unrelated item is consumed, and no photo reveal is falsely recorded |
+| Enlarger inspected without choosing use | Only explanatory prose appears; no workspace/result or progress is fabricated |
+| Unrelated item dropped on the enlarger or workspace floor | No result image or mapping is fabricated, no unrelated item is consumed, and no photo reveal is falsely recorded |
+| Revealed-result workspace receives another numbered photo | The current result Sprite is immediately replaced by the new photo's result; the drop area and Back remain usable |
 | Wrong keypad code | Door remains locked; existing progress remains intact; another attempt remains possible |
 | Previously collected one-time item is targeted again | No duplicate inventory content is granted |
 | Computer revisited after USB success | Memo reopens |
 | Processed/revealed sink photo revisited | That photo's mapping can be inspected again |
-| Drained sink revisited | Sink remains drained and does not grant duplicate photos |
+| Sink drains successfully | The same view immediately disables the drain target and enables the photo interaction without requiring re-entry |
+| Drained sink revisited | Sink remains drained; the old drain target stays inactive and no duplicate photos are granted |
 | Opened drawer revisited | Drawer remains open/available as appropriate and does not grant another right piece |
 | Acquired right old-photo piece revisited | The same blurry piece remains inspectable; no duplicate piece or clear/completed photo is produced |
 | Player reaches ROOM2 without USB or left old-photo piece | The player is not stranded: the chosen policy either prevented the transition or preserves a route to revisit ROOM1 and recover the actual missing item; no substitute is fabricated or directly granted |
@@ -225,7 +237,7 @@ The oracle must be the observed room state, visible content, inventory/state ins
 ### A. Happy path to ROOM2 exit
 
 **Given** ROOM2 starts with the USB and left old-photo piece carried from ROOM1  
-**When** the player uses the USB on the computer, acquires the hook, drains the sink with it, acquires and uses all four sink photos with the enlarger, acquires the right old-photo piece, deduces the code, and submits `3412`  
+**When** the player drags the USB onto the computer, acquires the independent hook, drains the sink with it, acquires `사진 1`–`사진 4`, reveals their four result images through direct enlarger drop and/or the continuous workspace, acquires the right old-photo piece, deduces the code, and submits `3412`
 **Then** the memo shows all four exact statements, the photos reveal exactly `X=1`, `Y=2`, `Z=3`, `W=4`, the exit unlocks, and the player can proceed to ROOM3 with both old-photo pieces still distinct.
 
 **Evidence/oracle:** direct capture/assertion of the exact memo and mappings; inventory/progress evidence for acquisitions; door collision/navigation or room-transition evidence showing the player can leave after `3412`.
@@ -240,9 +252,9 @@ The oracle must be the observed room state, visible content, inventory/state ins
 
 ### C. Memo and photo reinspection
 
-**Given** the USB has revealed the memo and one or more sink photos have been revealed at the enlarger  
-**When** the player closes and reopens those clues, including after interacting with other room objects  
-**Then** the memo and each previously revealed photo can be inspected again with unchanged exact content.
+**Given** the USB has revealed the memo and one or more numbered sink photos have produced enlarger result images
+**When** the player closes and reopens the memo, re-drops a revealed photo directly on the enlarger, or uses it again in the workspace after other interactions
+**Then** the memo and each photo's corresponding result image can be inspected again with unchanged content, and the workspace still accepts the next photo without requiring re-entry.
 
 **Evidence/oracle:** repeated UI/content observations matched to the specified text/mapping; retained progress observed after intervening interactions.
 
@@ -295,16 +307,14 @@ The oracle must be the observed room state, visible content, inventory/state ins
 
 ## 10. Open integration questions
 
-Only the following unresolved choices are currently necessary to carry into Design/integration:
+Only the following unresolved choices remain necessary for later integration:
 
-1. What is the final shared inventory and cross-room handoff contract for identifying, carrying, inspecting, selecting, using, and preventing duplication of these items, including preserving both old-photo pieces separately into ROOM3?
-2. Does the shared inventory support photo drag/drop onto the enlarger? If yes, use that preferred UX; if no, use selected-item-then-click-enlarger. Only one mode is required.
-3. After successful use, what are the confirmed inventory retention/transformation rules for the USB, hook, and each sink photo, while retaining both old-photo pieces separately through ROOM2?
-4. What is the owner-approved timer behavior across the ROOM1-to-ROOM2 transition, if the timer is present?
-5. What is the owner-approved room-transition persistence lifetime (scene transition only, checkpoint/load, or another boundary) for the domain progress facts in this specification?
-6. Which single owner-approved continuity policy applies at each mechanically connected boundary: **(A)** block ROOM1→ROOM2 and/or ROOM2→ROOM3 commitment until its required prior-room items are acquired, or **(B)** preserve revisit/backtracking so the actual missing items remain recoverable? Either policy may be chosen per boundary; both are not required. Advertisement/rewarded-ad hints, if present, remain optional location-only assistance and are not a third recovery policy.
+1. What is the final cross-scene handoff and persistence lifetime for room progress and carried items beyond the current session?
+2. What is the owner-approved timer behavior across the ROOM1-to-ROOM2 transition, if a shared timer is present?
+3. Which single continuity policy applies at each mechanically connected boundary: **(A)** block commitment until required prior-room items are acquired or **(B)** preserve revisit/backtracking to recover the actual items? Advertisement/rewarded-ad hints, if present, remain optional location-only assistance and are not a third recovery policy.
+4. Which final hook cutout/removal patch, enlarged-floor base, and four result-image assets will replace the current placeholders?
 
-The particular ROOM2 drawer/location is intentionally unspecified and does not need resolution at the Spec stage.
+The ROOM2 interaction mode, item retention, numbered photo presentation, and enlarger workspace behavior are confirmed and must not be reopened as implementation guesses.
 
 ## 11. Design fence
 
@@ -315,8 +325,8 @@ Later Design owns:
 - UI construction and presentation beyond the exact required clue/monologue content;
 - the concrete shared inventory and timer APIs;
 - serialization, save/load, scene persistence, and data ownership strategy;
-- concrete drag/drop or selection mechanics and input handling;
+- concrete component layout for the confirmed fixed-inventory drag/drop, target highlighting, and pointer handling;
 - animations, audio, camera behavior, collision details, and feedback wording not fixed here;
 - test harness structure and automation details.
 
-Design and implementation must preserve the observable contracts, dependency boundaries, item-set separation, and TBDs above without treating this draft as user approval.
+Design and implementation must preserve the observable contracts, dependency boundaries, item-set separation, and explicitly open questions above.
