@@ -732,6 +732,16 @@ public static class Room1BatchSmokeTest
             return AddSucceeds;
         }
 
+        public bool TryRemoveItem(InventoryItemType type)
+        {
+            if (!HasItem(type))
+                return false;
+
+            ownsItem = false;
+            MutationCount++;
+            return true;
+        }
+
         public bool TrySelectItem(InventoryItemType type)
         {
             return false;

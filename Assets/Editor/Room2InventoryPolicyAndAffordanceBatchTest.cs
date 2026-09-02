@@ -129,13 +129,21 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
             Require(inventory.ReleaseItemDrag(computerDrop) && controller.Rules.IsMemoAvailable,
                 "Releasing on the highlighted USB target did not use the existing drag adapter/controller route.");
             SetRoomPointerGestureBlocked(view, false);
-            Require(inventory.HasItem(InventoryItemType.USB), "USB was consumed by ROOM2 computer use.");
+            Require(!inventory.HasItem(InventoryItemType.USB), "USB was not consumed by ROOM2 computer use.");
+            Require(!IsControlActive(viewRoot.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget") &&
+                    !view.IsDragTargetAffordanceVisible("ComputerUsbTarget"),
+                "Successful computer use did not immediately remove the USB target/control/affordance.");
+            Require(IsControlActive(viewRoot.transform, "Hotspot_ComputerCloseup_ComputerMemo") &&
+                    view.ActivateHotspot("ComputerMemo") && view.MessageText.Contains("X가 죽었을 때"),
+                "Computer memo did not remain reopenable after USB consumption.");
+            Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) == ItemUseResult.AlreadyComplete,
+                "Completed computer controller request did not report already complete without another USB.");
 
             view.NavigateBack();
             view.NavigateBack();
             Require(view.ActivateHotspot("SinkArea") && view.ActivateHotspot("SinkCloseup"),
                 "Setup could not reach sink closeup.");
-            Require(inventory.BeginItemDragFromSlot(2, new Vector2(100f, 100f)), "Real hook drag did not start.");
+            Require(inventory.BeginItemDragFromSlot(1, new Vector2(100f, 100f)), "Real hook drag did not start.");
             view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
             Require(view.IsDragTargetAffordanceVisible("SinkDrainTarget") && !view.IsDragTargetAffordanceVisible("ComputerUsbTarget"),
                 "Hook drag did not advertise only the active sink drain target.");
@@ -143,14 +151,14 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
 
             Vector2 sinkDrop = CenterOf(viewRoot.transform, "Hotspot_SinkCloseup_SinkDrainTarget");
             SetRoomPointerGestureBlocked(view, true);
-            Require(inventory.BeginItemDragFromSlot(1, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
-                    !controller.Rules.IsSinkDrained,
-                "Invalid USB release on sink changed state instead of refusing.");
+            Require(inventory.BeginItemDragFromSlot(0, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
+                    !controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.Phone),
+                "Invalid phone release on sink changed state or consumed the wrong item instead of refusing.");
             SetRoomPointerGestureBlocked(view, false);
 
             Require(controller.CollectHook() == Room2ActionResult.Success, "Setup could not mark the carried hook acquired.");
             SetRoomPointerGestureBlocked(view, true);
-            Require(inventory.BeginItemDragFromSlot(2, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
+            Require(inventory.BeginItemDragFromSlot(1, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
                     controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.OldMetalHook),
                 "Real carried hook drag did not drain the current sink surface while retaining the hook.");
             SetRoomPointerGestureBlocked(view, false);
@@ -158,7 +166,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
                     IsControlActive(viewRoot.transform, "Hotspot_SinkCloseup_SinkPhotos") &&
                     !IsControlActive(viewRoot.transform, "Hotspot_SinkCloseup_SinkDrainTarget"),
                 "Successful hook drop did not immediately disable the drain control and enable the photo control.");
-            Require(inventory.BeginItemDragFromSlot(2, new Vector2(120f, 120f)), "Repeated hook drag did not start.");
+            Require(inventory.BeginItemDragFromSlot(1, new Vector2(120f, 120f)), "Repeated hook drag did not start.");
             view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
             Require(!view.IsDragTargetAffordanceVisible("SinkDrainTarget"),
                 "Completed sink drain target remained advertised to hook drag.");
@@ -168,7 +176,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
             Require(view.ActivateHotspot("EnlargerCloseup"), "Setup could not reach enlarger closeup.");
             Require(controller.CollectSinkPhotos() == Room2ActionResult.Success,
                 "Setup could not bind carried numbered photos to ROOM2 photo availability.");
-            Require(inventory.BeginItemDragFromSlot(3, new Vector2(100f, 100f)), "Real numbered-photo drag did not start.");
+            Require(inventory.BeginItemDragFromSlot(2, new Vector2(100f, 100f)), "Real numbered-photo drag did not start.");
             view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
             Require(view.IsDragTargetAffordanceVisible("EnlargerPhotoTarget") && !view.IsDragTargetAffordanceVisible("SinkDrainTarget"),
                 "Numbered photo drag did not advertise only the active enlarger object target.");
@@ -180,7 +188,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
             SetRoomPointerGestureBlocked(view, false);
             Require(inventory.HasItem(InventoryItemType.SinkPhoto1), "Direct enlarger drop consumed Photo1.");
 
-            Require(inventory.BeginItemDragFromSlot(4, new Vector2(100f, 100f)), "Real Photo2 workspace drag did not start.");
+            Require(inventory.BeginItemDragFromSlot(3, new Vector2(100f, 100f)), "Real Photo2 workspace drag did not start.");
             view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
             Require(view.IsDragTargetAffordanceVisible("EnlargerWorkspacePhotoTarget") && view.HasBackControl,
                 "Workspace did not advertise a live photo target while retaining Back.");
@@ -191,7 +199,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
                     view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2 && HistoryDepth(view) == historyDepth,
                 "Real Photo2 workspace drop did not replace the result without pushing history.");
             SetRoomPointerGestureBlocked(view, false);
-            Require(inventory.BeginItemDragFromSlot(5, new Vector2(100f, 100f)), "Real Photo3 workspace drag did not start.");
+            Require(inventory.BeginItemDragFromSlot(4, new Vector2(100f, 100f)), "Real Photo3 workspace drag did not start.");
             SetRoomPointerGestureBlocked(view, true);
             bool photo3Released = inventory.ReleaseItemDrag(workspaceDrop);
             SetRoomPointerGestureBlocked(view, false);

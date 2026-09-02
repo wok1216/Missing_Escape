@@ -12,6 +12,7 @@ public static class InventoryDragBatchTest
         try
         {
             TestGenericDragLifecycle();
+            TestGenericRemovalSeam();
             TestRoom2AdapterIsOnlyReleaseRoute();
             Debug.Log("[InventoryDragBatchTest] PASS - generic inventory item drag lifecycle and ROOM2 adapter route verified.");
         }
@@ -73,6 +74,42 @@ public static class InventoryDragBatchTest
         UnityEngine.Object.DestroyImmediate(root);
     }
 
+    private static void TestGenericRemovalSeam()
+    {
+        InventoryManager existing = UnityEngine.Object.FindFirstObjectByType<InventoryManager>();
+        if (existing != null)
+            UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+        GameObject root = new GameObject("InventoryDragBatchTest_RemoveManager");
+        InventoryManager inventory = root.AddComponent<InventoryManager>();
+        inventory.Open();
+        Require(inventory.AddItemOnce(InventoryItemType.Phone, null), "Setup could not add phone.");
+        Require(inventory.AddItemOnce(InventoryItemType.USB, null), "Setup could not add USB.");
+        Require(inventory.AddItemOnce(InventoryItemType.Newspaper, null), "Setup could not add newspaper.");
+
+        Require(inventory.OpenCardForOwnedItem(InventoryItemType.USB) &&
+                inventory.TryGetSelectedItem(out InventoryItemType selected) && selected == InventoryItemType.USB,
+            "Setup could not select/open the USB card before removal.");
+        Require(inventory.TryRemoveItem(InventoryItemType.USB), "Present item removal was refused.");
+        Require(!inventory.HasItem(InventoryItemType.USB) && inventory.ItemCount == 2,
+            "Present item removal did not remove exactly one entry.");
+        Require(!inventory.TryGetSelectedItem(out _) && !inventory.IsCardOpen && !inventory.IsDetailOpen,
+            "Removing a selected/open card left invalid selection or card state.");
+        Require(inventory.TrySelectItem(InventoryItemType.Newspaper),
+            "Selection did not repair to surviving shifted entries after removal.");
+        Require(!inventory.TryRemoveItem(InventoryItemType.USB), "Absent item removal reported success.");
+        Require(inventory.ItemCount == 2 && inventory.HasItem(InventoryItemType.Phone) && inventory.HasItem(InventoryItemType.Newspaper),
+            "Absent item removal changed inventory contents.");
+
+        Require(inventory.AddItem(InventoryItemType.USB, null) && inventory.AddItem(InventoryItemType.USB, null),
+            "Setup could not create duplicate USB entries for refusal coverage.");
+        Require(!inventory.TryRemoveItem(InventoryItemType.USB), "Duplicate item removal was not refused.");
+        Require(inventory.ItemCount == 4 && inventory.HasItem(InventoryItemType.USB),
+            "Duplicate refusal mutated inventory contents.");
+
+        UnityEngine.Object.DestroyImmediate(root);
+    }
+
     private static void TestRoom2AdapterIsOnlyReleaseRoute()
     {
         InventoryManager existing = UnityEngine.Object.FindFirstObjectByType<InventoryManager>();
@@ -101,14 +138,14 @@ public static class InventoryDragBatchTest
         Require(inventory.BeginItemDragFromSlot(0, new Vector2(120f, 120f)) &&
                 inventory.ReleaseItemDrag(computerDrop) && controller.Rules.IsMemoAvailable,
             "Inventory release event did not reach the contextual ROOM2 controller request while room clicks were blocked.");
-        Require(inventory.HasItem(InventoryItemType.USB) && inventory.DragReleaseCount == 2,
-            "ROOM2 drag consumed the USB or emitted the wrong release count.");
+        Require(!inventory.HasItem(InventoryItemType.USB) && inventory.DragReleaseCount == 2,
+            "ROOM2 drag did not consume the USB exactly once or emitted the wrong release count.");
+        Require(!IsControlActive(viewRoot.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget"),
+            "Completed computer USB target remained active after successful consumption.");
 
-        SetRoomPointerGestureBlocked(view, true);
-        Require(inventory.BeginItemDragFromSlot(0, new Vector2(140f, 140f)) &&
-                inventory.ReleaseItemDrag(computerDrop) && controller.Rules.IsMemoAvailable &&
-                inventory.DragReleaseCount == 3,
-            "Repeated real drag release was not idempotent.");
+        Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) == ItemUseResult.AlreadyComplete &&
+                !inventory.HasItem(InventoryItemType.USB),
+            "Repeated completed controller request required or consumed another USB.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
         UnityEngine.Object.DestroyImmediate(inventoryRoot);
@@ -118,6 +155,12 @@ public static class InventoryDragBatchTest
     {
         typeof(Room2View).GetField("roomPointerGestureBlocked",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(view, value);
+    }
+
+    private static bool IsControlActive(Transform root, string objectName)
+    {
+        Transform control = FindByName(root, objectName);
+        return control != null && control.gameObject.activeSelf;
     }
 
     private static Vector2 CenterOf(Transform root, string objectName)

@@ -559,6 +559,30 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         return AddItem(type, sprite);
     }
 
+    public bool TryRemoveItem(InventoryItemType type)
+    {
+        int foundIndex = -1;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i].type != type)
+                continue;
+
+            if (foundIndex >= 0)
+                return false;
+
+            foundIndex = i;
+        }
+
+        if (foundIndex < 0)
+            return false;
+
+        items.RemoveAt(foundIndex);
+        RepairPresentationIndicesAfterRemoval(foundIndex);
+        DismissTransientPresentation();
+        RefreshUI();
+        return true;
+    }
+
     public bool TrySelectItem(InventoryItemType type)
     {
         int index = items.FindIndex(entry => entry.type == type);
@@ -586,6 +610,37 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     {
         selectedIndex = -1;
         RefreshUI();
+    }
+
+    private void RepairPresentationIndicesAfterRemoval(int removedIndex)
+    {
+        if (selectedIndex == removedIndex)
+            selectedIndex = -1;
+        else if (selectedIndex > removedIndex)
+            selectedIndex--;
+
+        if (cardIndex == removedIndex)
+        {
+            cardIndex = -1;
+            cardOpen = false;
+            detailOpen = false;
+        }
+        else if (cardIndex > removedIndex)
+        {
+            cardIndex--;
+        }
+
+        if (dragSlotIndex == removedIndex)
+        {
+            itemDragActive = false;
+            dragSlotIndex = -1;
+            if (dragGhost != null)
+                dragGhost.SetActive(false);
+        }
+        else if (dragSlotIndex > removedIndex)
+        {
+            dragSlotIndex--;
+        }
     }
 
     private void SelectSlot(int index)

@@ -240,9 +240,14 @@ public sealed class Room2GameController
         if (itemType != InventoryItemType.USB)
             return ItemUseResult.WrongItem;
 
-        if (!HasItem(itemType))
+        if (Rules.IsMemoAvailable)
+            return ItemUseResult.AlreadyComplete;
+
+        if (!HasItem(itemType) || !inventory.TryRemoveItem(itemType))
             return ItemUseResult.MissingPrerequisite;
 
+        // With memo unavailable and the carried USB removed successfully, this
+        // Rules transition is deterministic and cannot leave partial progress.
         return ToItemUseResult(Rules.UseUsb(true));
     }
 

@@ -56,6 +56,7 @@ public static class Room2ViewBootstrapBatchTest
         private readonly HashSet<InventoryItemType> items = new HashSet<InventoryItemType>();
         public bool HasItem(InventoryItemType type) => items.Contains(type);
         public bool AddItemOnce(InventoryItemType type, Sprite sprite) => items.Add(type);
+        public bool TryRemoveItem(InventoryItemType type) => items.Remove(type);
         public bool TrySelectItem(InventoryItemType type) => HasItem(type);
         public bool TryGetSelectedItem(out InventoryItemType type)
         {

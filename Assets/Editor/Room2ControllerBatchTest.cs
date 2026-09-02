@@ -15,6 +15,7 @@ public static class Room2ControllerBatchTest
         {
             TestRejectsMissingInventory();
             TestSinkPhotoInventoryPresentation();
+            TestComputerConsumesUsbAndReopensMemo();
             TestItemTargetsAndRetainedItems();
             TestOneTimeCollectionsAndMappings();
             TestEnlargerWorkspaceState();
@@ -54,7 +55,7 @@ public static class Room2ControllerBatchTest
         AssertSinkPhotoPresentation(InventoryItemType.SinkPhoto4, "사진 4");
     }
 
-    private static void TestItemTargetsAndRetainedItems()
+    private static void TestComputerConsumesUsbAndReopensMemo()
     {
         FakeInventoryAccess inventory = new FakeInventoryAccess();
         Room2GameController controller = new Room2GameController(inventory);
@@ -63,16 +64,32 @@ public static class Room2ControllerBatchTest
                     ItemUseResult.WrongItem,
             "Computer accepted an unrelated item.");
         Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
-                    ItemUseResult.MissingPrerequisite,
+                    ItemUseResult.MissingPrerequisite && !controller.Rules.IsMemoAvailable,
             "Computer accepted a USB that was not actually carried.");
         inventory.AddItemOnce(InventoryItemType.USB, null);
+        inventory.AddItemOnce(InventoryItemType.Phone, null);
+        inventory.AllowRemoval = false;
+        Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
+                    ItemUseResult.MissingPrerequisite && !controller.Rules.IsMemoAvailable &&
+                    inventory.HasItem(InventoryItemType.USB),
+            "Failed inventory removal left partial memo progress or lost the USB.");
+        inventory.AllowRemoval = true;
         Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
                     ItemUseResult.Success && controller.Rules.IsMemoAvailable,
             "Carried USB did not reveal the computer memo.");
-        Require(inventory.HasItem(InventoryItemType.USB), "USB was consumed by computer use.");
+        Require(!inventory.HasItem(InventoryItemType.USB) && inventory.RemoveCount == 1,
+            "Successful computer use did not consume exactly one USB inventory entry.");
+        Require(inventory.HasItem(InventoryItemType.Phone),
+            "Computer USB consumption removed an unrelated inventory item.");
         Require(controller.UseItemOnTarget(InventoryItemType.USB, Room2ItemUseTarget.Computer) ==
-                    ItemUseResult.AlreadyComplete,
-            "Repeated USB use did not preserve the reopenable memo state.");
+                    ItemUseResult.AlreadyComplete && inventory.RemoveCount == 1 && inventory.HasItem(InventoryItemType.Phone),
+            "Repeated completed computer request consumed another item or stopped reopening the memo.");
+    }
+
+    private static void TestItemTargetsAndRetainedItems()
+    {
+        FakeInventoryAccess inventory = new FakeInventoryAccess();
+        Room2GameController controller = new Room2GameController(inventory);
 
         Require(controller.TryDrainSinkByHand() == Room2ActionResult.IncorrectInput,
             "Hand use drained the sink.");
@@ -82,7 +99,7 @@ public static class Room2ControllerBatchTest
         Require(controller.CollectHook() == Room2ActionResult.Success &&
                     inventory.HasItem(InventoryItemType.OldMetalHook),
             "Hook collection did not add the hook once.");
-        Require(controller.CollectHook() == Room2ActionResult.AlreadyComplete && inventory.AddCount == 2,
+        Require(controller.CollectHook() == Room2ActionResult.AlreadyComplete && inventory.AddCount == 1,
             "Repeated hook collection duplicated the hook.");
         Require(controller.UseItemOnTarget(InventoryItemType.OldMetalHook, Room2ItemUseTarget.Sink) ==
                     ItemUseResult.Success && controller.Rules.IsSinkDrained,
@@ -215,6 +232,8 @@ public static class Room2ControllerBatchTest
         private readonly HashSet<InventoryItemType> items = new HashSet<InventoryItemType>();
 
         public int AddCount { get; private set; }
+        public int RemoveCount { get; private set; }
+        public bool AllowRemoval { get; set; } = true;
 
         public bool HasItem(InventoryItemType type) => items.Contains(type);
 
@@ -224,6 +243,15 @@ public static class Room2ControllerBatchTest
                 return false;
 
             AddCount++;
+            return true;
+        }
+
+        public bool TryRemoveItem(InventoryItemType type)
+        {
+            if (!AllowRemoval || !items.Remove(type))
+                return false;
+
+            RemoveCount++;
             return true;
         }
 

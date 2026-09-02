@@ -111,10 +111,12 @@ public static class Room2PlayerNavigationViewTest
             "Wrong item changed computer state through the drag adapter.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, computerDrop) == ItemUseResult.Success,
             "Player drag adapter could not reveal the memo with a carried USB.");
-        Require(view.CurrentBackgroundSprite == computerCloseupBase && view.IsUsbLayerVisible,
-            "USB success changed the whole computer closeup instead of a localized patch.");
-        Require(HasExactly(view.ActiveHotspotIds, "ComputerUsbTarget", "ComputerMemo"),
-            "Memo was not reopened from a contextual computer-screen hotspot after USB success.");
+        Require(view.CurrentBackgroundSprite == computerCloseupBase && view.IsComputerMemoLayerVisible,
+            "USB success did not preserve the computer closeup with a localized memo-screen patch.");
+        Require(!inventory.HasItem(InventoryItemType.USB),
+            "USB success did not consume the carried inventory entry.");
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerMemo"),
+            "Memo was not reopened from the computer-screen hotspot after the consumed USB target disappeared.");
         Require(view.ActivateHotspot("ComputerMemo") && view.MessageText.Contains("① X가 죽었을 때"),
             "Computer memo hotspot did not show the specified memo text.");
     }
@@ -284,7 +286,6 @@ public static class Room2PlayerNavigationViewTest
         Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
         Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
         Require(library.computerCloseup != null, "computer closeup base has no purpose.");
-        Require(library.computerCloseupUsbInserted != null, "USB-inserted computer variant must remain catalogued for patch reference.");
         Require(library.sinkEnlargerArea != null, "sink/enlarger route image has no purpose.");
         Require(library.sinkEnlargerAreaCloseup != null, "enlarger closeup route image has no purpose.");
         Require(library.sinkCloseupPlugged != null, "plugged sink base has no purpose.");
@@ -400,6 +401,7 @@ public static class Room2PlayerNavigationViewTest
         public int ItemCount => items.Count;
         public bool HasItem(InventoryItemType type) => items.Contains(type);
         public bool AddItemOnce(InventoryItemType type, Sprite sprite) => items.Add(type);
+        public bool TryRemoveItem(InventoryItemType type) => items.Remove(type);
         public bool TrySelectItem(InventoryItemType type) => HasItem(type);
         public bool TryGetSelectedItem(out InventoryItemType type) { type = default(InventoryItemType); return false; }
         public void ClearSelection() { }

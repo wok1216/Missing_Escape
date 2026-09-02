@@ -71,7 +71,7 @@ public sealed class Room2View : MonoBehaviour
     private Text hookPlaceholderLabel;
     private GameObject drawerOpenPatch;
     private GameObject rightPhotoPatch;
-    private GameObject usbInsertedPatch;
+    private GameObject computerMemoPatch;
     private GameObject drainedSinkPatch;
     private GameObject sinkPhotosPatch;
     private GameObject keypadUnlockedPatch;
@@ -90,7 +90,7 @@ public sealed class Room2View : MonoBehaviour
     public bool IsHookPlaceholderVisible => hookObjectLayer != null && hookObjectLayer.activeSelf && library != null && library.oldMetalHook == null;
     public Sprite HookLayerSprite => hookObjectLayer != null ? hookObjectLayer.GetComponent<Image>().sprite : null;
     public bool IsDrawerLayerVisible => drawerOpenPatch != null && drawerOpenPatch.activeSelf;
-    public bool IsUsbLayerVisible => usbInsertedPatch != null && usbInsertedPatch.activeSelf;
+    public bool IsComputerMemoLayerVisible => computerMemoPatch != null && computerMemoPatch.activeSelf;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch != null && drainedSinkPatch.activeSelf;
     public bool IsRevealedMappingLayerVisible => revealedMappingPatch != null && revealedMappingPatch.activeSelf;
     public bool IsFieldModalOpen => modalBlocker != null && modalBlocker.activeSelf;
@@ -405,7 +405,7 @@ public sealed class Room2View : MonoBehaviour
         hookObjectLayer = CreateHookObjectLayer(font);
         drawerOpenPatch = CreatePatch("DrawerOpenPatch", 730f, 525f, 340f, 230f, "열린 서랍", font);
         rightPhotoPatch = CreatePatch("RightPhotoPatch", 812f, 590f, 125f, 82f, "사진 조각", font);
-        usbInsertedPatch = CreatePatch("UsbInsertedPatch", 300f, 690f, 220f, 54f, "USB 연결됨", font);
+        computerMemoPatch = CreatePatch("ComputerMemoScreenPatch", 300f, 690f, 220f, 54f, "메모 화면", font);
         drainedSinkPatch = CreatePatch("DrainedSinkPatch", 325f, 730f, 360f, 82f, "물이 빠진 싱크대", font);
         sinkPhotosPatch = CreatePatch("SinkPhotosPatch", 350f, 700f, 270f, 70f, "젖은 사진 네 장", font);
         keypadUnlockedPatch = CreatePatch("KeypadUnlockedPatch", 760f, 382f, 190f, 52f, "해제됨", font);
@@ -528,7 +528,7 @@ public sealed class Room2View : MonoBehaviour
         AddHotspot(Room2ViewSurface.ComputerArea, "Drawer", 730f, 455f, 365f, 330f, "서랍을 열어 본다", () => { controller.ToggleDrawer(); Refresh(); });
         AddHotspot(Room2ViewSurface.ComputerArea, "DrawerRightPhoto", 805f, 570f, 150f, 120f, "열린 서랍 안의 사진 조각", () => BeginCollection(Room2FieldChoice.RightOldPhotoPiece), () => controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
 
-        AddHotspot(Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 215f, 600f, 365f, 170f, "USB를 이곳에 끌어 놓으면 컴퓨터에 연결할 수 있다", () => ShowMessage(controller.Rules.IsMemoAvailable ? "USB가 연결되어 있다. 화면의 메모를 다시 읽을 수 있다." : "인벤토리의 USB를 이곳으로 끌어 놓자."));
+        AddHotspot(Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 215f, 600f, 365f, 170f, "USB를 이곳에 끌어 놓으면 컴퓨터의 메모를 열 수 있다", () => ShowMessage("인벤토리의 USB를 이곳으로 끌어 놓자."), () => !controller.Rules.IsMemoAvailable);
         AddHotspot(Room2ViewSurface.ComputerCloseup, "ComputerMemo", 220f, 110f, 760f, 430f, "화면의 메모를 읽는다", ShowComputerMemo, () => controller.Rules.IsMemoAvailable);
 
         AddHotspot(Room2ViewSurface.SinkArea, "SinkCloseup", 155f, 545f, 500f, 300f, "물이 찬 싱크대를 자세히 본다", () => Navigate(Room2ViewSurface.SinkCloseup));
@@ -646,7 +646,7 @@ public sealed class Room2View : MonoBehaviour
         RefreshHookObjectLayer();
         drawerOpenPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen);
         rightPhotoPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
-        usbInsertedPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
+        computerMemoPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
         drainedSinkPatch.SetActive(CurrentSurface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained);
         sinkPhotosPatch.SetActive(CurrentSurface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
         keypadUnlockedPatch.SetActive(CurrentSurface == Room2ViewSurface.DoorCloseup && controller.Rules.IsExitUnlocked);
@@ -792,7 +792,7 @@ public sealed class Room2View : MonoBehaviour
         switch (target)
         {
             case Room2ItemUseTarget.Computer:
-                ShowMessage(result == ItemUseResult.AlreadyComplete ? "USB가 이미 연결되어 있다. 메모를 다시 열 수 있다." : "USB를 연결했다. 화면에 메모가 열렸다.");
+                ShowMessage(result == ItemUseResult.AlreadyComplete ? "화면의 메모를 다시 열 수 있다." : "컴퓨터 화면에 메모가 열렸다.");
                 break;
             case Room2ItemUseTarget.Sink:
                 ShowMessage(result == ItemUseResult.AlreadyComplete ? "싱크대 물은 이미 빠져 있다." : "갈고리로 마개를 당기자 물이 빠졌다.");
