@@ -37,7 +37,7 @@ This specification does not:
 - make the old-photo story clue a prerequisite for accepting code `3412`; any transition constraint exists only to preserve required cross-room item continuity;
 - conflate the four sink photos with the two-piece old photo;
 - require a ROOM2-specific timer rule, time limit, penalty, advertisement/rewarded-ad hint, or reset loop;
-- choose concrete item-consumption, persistence/serialization, UI, audio, animation, or input implementation where the requirement is silent.
+- choose persistence/serialization, UI, audio, animation, or input implementation where the requirement is silent.
 
 ## 3. Preconditions and continuity assumptions
 
@@ -56,7 +56,7 @@ This specification does not:
 - **Integration assumption:** once acquired, required carried items remain distinct and available across the mechanically connected rooms unless an owner-approved recovery route remains available.
 - **Confirmed inventory continuity:** ROOM2 begins with the ROOM1 phone, USB, newspaper, and left old-photo piece still owned. Only the USB and left piece are required by ROOM2/ROOM3 progression; the phone has completed its standalone role and exposes no `사용` action in ROOM2.
 - **Confirmed interaction:** target-required ROOM2 items use drag/drop from the fixed compact inventory. Selected-item-then-click is not a second normal player path.
-- **Confirmed retention:** USB, hook, and all four sink photos remain owned after successful use. Room progress is recorded separately from inventory ownership.
+- **Confirmed consumption and retention:** successful computer use removes the USB from inventory after recording memo access. The hook and all four sink photos remain owned after successful use. Room progress is recorded separately from inventory ownership.
 - **Integration assumption:** if a shared timer is active across rooms, entering or playing ROOM2 does not accidentally reset, duplicate, or stop it. No ROOM2-specific timer behavior is confirmed.
 - **TBD:** the exact cross-scene/state handoff and persistence lifetime contract.
 
@@ -77,7 +77,7 @@ The computer and sink-photo branches may be explored in either order. The story 
 | Object/item | Origin/status | Acquisition or use | Required persistence / inspection behavior | Consumption status |
 |---|---|---|---|---|
 | Phone | Carried from ROOM1 | No standalone use in ROOM2 | Remains owned, but its ROOM1-only `사용` action is hidden in ROOM2 | Retained |
-| USB | Carried from ROOM1 | Dragged onto a visible/discoverable ROOM2 computer target | Enables memo access; repeat computer interaction must still allow memo reopening | Retained after use |
+| USB | Carried from ROOM1 | Dragged onto a discoverable ROOM2 computer target before activation | Enables the computer screen and memo access; after success the USB target is inactive, while repeat computer interaction reopens the memo | Consumed after successful use |
 | Newspaper | Carried from ROOM1 | No new ROOM2 puzzle role | Remains owned without creating a ROOM2 action | Retained |
 | Old-photo left piece | Carried from ROOM1 | Preserved as a separate carried item for ROOM3 | Must remain available through ROOM2 and its transition to ROOM3 | Retained; ROOM3 owns later placement/completion behavior |
 | Computer memo | Revealed ROOM2 clue; not necessarily an inventory item | Available after USB use | Must be re-openable and show the exact four statements | Retained as accessible clue |
@@ -99,8 +99,8 @@ The computer and sink-photo branches may be explored in either order. The story 
 - Without an available USB, the computer must not reveal the memo as though the USB had been used.
 - Dragging the carried USB onto a clearly discoverable computer drop target makes the memo available. The valid target is visibly emphasized while an inventory item is being dragged.
 - A draggable USB released without an active target does not count as use.
-- Once available, the memo remains re-openable on later computer interactions.
-- The USB remains in inventory after successful use.
+- Successful use removes the USB from inventory, enables the computer screen/memo state, and immediately disables the completed USB drop target. No plugged-versus-unplugged computer image is required.
+- Once available, the memo remains re-openable through the computer interaction without another USB.
 - The memo must display this exact wording, numbering, and punctuation; visual typography and line wrapping may vary:
 
   ① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다.  
@@ -187,7 +187,7 @@ This deduction is player reasoning; the specification does not require an additi
 
 The ROOM2 experience must be able to preserve these facts for as long as the relevant play/session continuity requires. These are domain facts, not a prescribed class, file, or serialization model:
 
-- whether the ROOM1 USB is available and whether it has successfully enabled the ROOM2 computer memo;
+- whether the ROOM1 USB is still available or has been consumed by successful use, and whether it has enabled the ROOM2 computer memo;
 - whether the memo is available for reopening;
 - whether the floor hook has been acquired;
 - whether the sink plug has been pulled and the sink has drained;
@@ -219,7 +219,7 @@ Feedback wording and presentation are Design concerns unless exact text is speci
 | Revealed-result workspace receives another numbered photo | The current result Sprite is immediately replaced by the new photo's result; the drop area and Back remain usable |
 | Wrong keypad code | Door remains locked; existing progress remains intact; another attempt remains possible |
 | Previously collected one-time item is targeted again | No duplicate inventory content is granted |
-| Computer revisited after USB success | Memo reopens |
+| Computer revisited after USB success | Memo reopens without a USB target or another USB requirement |
 | Processed/revealed sink photo revisited | That photo's mapping can be inspected again |
 | Sink drains successfully | The same view immediately disables the drain target and enables the photo interaction without requiring re-entry |
 | Drained sink revisited | Sink remains drained; the old drain target stays inactive and no duplicate photos are granted |
@@ -272,7 +272,7 @@ The oracle must be the observed room state, visible content, inventory/state ins
 
 **Given** the relevant item or prerequisite is unavailable  
 **When** the player tries the computer without USB, the sink by hand or without the hook, or the enlarger without an applicable sink photo  
-**Then** none of those interactions advances its success fact, consumes an unrelated/available item, or fabricates its output; perceptible refusal feedback is provided.
+**Then** none of those interactions advances its success fact, consumes an unrelated item, or fabricates its output; perceptible refusal feedback is provided. The USB is consumed only by successful use on the active computer target.
 
 **Evidence/oracle:** before/after comparison of inventory and the required progress facts, plus direct observation that the memo, drained sink/photos, or mapping did not appear.
 
@@ -314,7 +314,7 @@ Only the following unresolved choices remain necessary for later integration:
 3. Which single continuity policy applies at each mechanically connected boundary: **(A)** block commitment until required prior-room items are acquired or **(B)** preserve revisit/backtracking to recover the actual items? Advertisement/rewarded-ad hints, if present, remain optional location-only assistance and are not a third recovery policy.
 4. Which final hook cutout/removal patch, enlarged-floor base, and four result-image assets will replace the current placeholders?
 
-The ROOM2 interaction mode, item retention, numbered photo presentation, and enlarger workspace behavior are confirmed and must not be reopened as implementation guesses.
+The ROOM2 interaction mode, USB consumption, hook/photo retention, numbered photo presentation, and enlarger workspace behavior are confirmed and must not be reopened as implementation guesses.
 
 ## 11. Design fence
 

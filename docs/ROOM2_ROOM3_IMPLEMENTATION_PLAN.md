@@ -49,7 +49,7 @@ Known gaps to address or preserve explicitly:
 - `Room1ImageNavigationUI.InspectPhotoFragment` currently shows text but does not add `PhotoFragment` to inventory.
 - ROOM1 exit checks phone, USB, and newspaper, but not the required left old-photo piece.
 - inventory persists, but no actual ROOM1→ROOM2 or ROOM2→ROOM3 scene transition exists.
-- no shared timer, target-use, item-removal, save/load, or room-progress persistence contract exists.
+- no shared timer, target-use, save/load, or room-progress persistence contract exists; the now-confirmed ROOM2 USB consumption requires a minimal shared item-removal seam.
 - the current build settings still do not establish ROOM2/ROOM3 scenes.
 
 Run the existing ROOM1 smoke test before modifying shared code and record the result.
@@ -115,7 +115,7 @@ Implement confirmed behavior; reserve a named integration point for unresolved b
 | Unresolved area | First-pass treatment |
 |---|---|
 | Drag/drop and selected-item use | ROOM2 uses fixed-inventory item drag/drop only. Computer, sink, enlarger object, and enlarger workspace floor expose contextual targets; selected-item-then-click is test-only, not a normal player path. |
-| Item consumption after use | USB, hook, and all numbered sink photos remain owned. Mark room progress separately and do not remove or transform these inventory entries. |
+| Item consumption after use | Successful computer use removes the USB after memo access is recorded and disables the completed USB target. The hook and numbered sink photos remain owned; mark their room progress separately. |
 | Transition gate vs prior-room backtracking | Implement a transition-eligibility check and missing-item result. Do not build backtracking or commit to irreversible transition until the owner chooses the policy. Never fabricate missing items. |
 | Timer | Display/use the shared timer only if ROOM1 provides a stable contract. Do not create a second timer. |
 | Save/load and persistence lifetime | Keep Rules state in plain C# values without Unity object references, but do not implement save/load or choose a serialization format without the shared contract. |
@@ -164,7 +164,7 @@ TryGetSelectedItem(out type)
 ClearSelection()
 ```
 
-Do not add target names, room rules, USB/computer knowledge, or sink/photo knowledge to this interface. Do not add item removal until an approved consumption rule needs it.
+Do not add target names, room rules, USB/computer knowledge, or sink/photo knowledge to this interface. Add only the minimal item-removal operation now required by the approved ROOM2 USB consumption rule. Do not add generic transformation or room-specific consumption logic to the shared inventory.
 
 Do not place ROOM2/ROOM3 puzzle rules inside `InventoryManager`.
 
@@ -219,7 +219,7 @@ Represent at least:
 ### Confirmed transitions
 
 1. USB unavailable → computer memo remains unavailable.
-2. USB used → memo becomes available and remains reopenable.
+2. USB used on the active computer target → memo becomes available, the USB is removed, the completed target becomes inactive, and later computer interaction reopens the memo without another USB.
 3. Hook collected once → duplicate collection refused.
 4. Sink by hand → refusal; sink unchanged.
 5. Hook dropped on sink → sink drains once; the same view refreshes immediately, the drain target disables, and the photo hotspot enables.
@@ -243,7 +243,7 @@ Build it from stateful room objects rather than full-screen images that encode p
 
 Provide contextual image-navigation surfaces for:
 
-- computer and a visibly discoverable USB drop target with reopenable memo;
+- computer and a discoverable pre-activation USB drop target; successful use removes the USB and target, shows the computer memo screen, and keeps the memo reopenable through the computer interaction;
 - independent hook pickup;
 - sink drain target before success and photo hotspot immediately after success, never both as active completion actions;
 - four pickups presented as `사진 1`–`사진 4`;
@@ -348,7 +348,7 @@ For each method, write one failing behavior test, implement only enough to pass,
 
 1. Add the required item identities using the final ROOM1 convention.
 2. Prefer additive methods/events over changing existing ROOM1 behavior.
-3. Provide only what controllers need now: availability, selected-item query/clear, and add-once behavior. Do not add remove/transform behavior until its policy is approved.
+3. Provide only what controllers need now: availability, selected-item query/clear, add-once behavior, and minimal remove behavior for the approved USB consumption rule. Do not add item transformation behavior.
 4. Keep newspaper combination behavior passing unchanged.
 5. Run ROOM1 smoke tests immediately after this step.
 
@@ -363,7 +363,7 @@ For each method, write one failing behavior test, implement only enough to pass,
 
 ### Step 5 — finish and refine ROOM2 flow
 
-1. **Bind presentation semantics.** Keep the four carried ROOM1 items, hide the phone's ROOM1-only `사용` action in ROOM2, present the four sink photos as `사진 1`–`사진 4`, and remove copy that exposes internal state or future results.
+1. **Bind presentation semantics.** Begin with the four carried ROOM1 items, hide the phone's ROOM1-only `사용` action in ROOM2, consume the USB only after successful computer use, present the four sink photos as `사진 1`–`사진 4`, and remove copy that exposes internal state or future results.
 2. **Repair target affordances.** While an item is dragged, highlight the current contextual computer, sink, enlarger-object, or workspace-floor target. An inactive surface or empty space remains a clear refusal without state change.
 3. **Repair sink transition.** Use the independent hook object, refresh the same sink view immediately after a successful hook drop, disable the completed drain target, and enable the photo hotspot without requiring navigation away and back.
 4. **Refactor enlarger state.** Separate object choice, Controller-owned workspace state (`BaseFloor` or a specific numbered-photo result), and Sprite presentation. Click opens `확인한다 / 사용한다 / 취소`; use opens the empty-floor workspace; direct photo drop opens the corresponding result; workspace drops replace the current result image while retaining Back and the live drop area.
@@ -445,7 +445,7 @@ Do not mix final asset work into these commits.
 
 - the independent hook is visually identifiable and disappears or receives a localized removal presentation after acquisition;
 - phone has no ROOM2 `사용` action, while ROOM1 phone behavior remains unchanged;
-- USB drag visibly exposes and successfully uses the computer target;
+- before activation, USB drag visibly exposes and successfully uses the computer target; success removes the USB and target, displays the memo screen, and later computer interaction reopens the memo;
 - successful hook drop refreshes the current sink view immediately, disables the old drain target, and enables the photo hotspot;
 - inventory names are `사진 1`–`사진 4` and do not expose X/Y/Z/W;
 - enlarger click offers `확인한다 / 사용한다 / 취소`;
