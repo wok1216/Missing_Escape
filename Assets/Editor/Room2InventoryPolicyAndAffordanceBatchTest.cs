@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -144,6 +145,22 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
                 "Invalid USB release on sink changed state instead of refusing.");
             SetRoomPointerGestureBlocked(view, false);
 
+            Require(controller.CollectHook() == Room2ActionResult.Success, "Setup could not mark the carried hook acquired.");
+            SetRoomPointerGestureBlocked(view, true);
+            Require(inventory.BeginItemDragFromSlot(2, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
+                    controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.OldMetalHook),
+                "Real carried hook drag did not drain the current sink surface while retaining the hook.");
+            SetRoomPointerGestureBlocked(view, false);
+            Require(HasExactly(view.ActiveHotspotIds, "SinkPhotos") &&
+                    IsControlActive(viewRoot.transform, "Hotspot_SinkCloseup_SinkPhotos") &&
+                    !IsControlActive(viewRoot.transform, "Hotspot_SinkCloseup_SinkDrainTarget"),
+                "Successful hook drop did not immediately disable the drain control and enable the photo control.");
+            Require(inventory.BeginItemDragFromSlot(2, new Vector2(120f, 120f)), "Repeated hook drag did not start.");
+            view.RefreshDragTargetAffordancesForTesting(inventory.DraggedItemType);
+            Require(!view.IsDragTargetAffordanceVisible("SinkDrainTarget"),
+                "Completed sink drain target remained advertised to hook drag.");
+            Require(inventory.CancelItemDrag(), "Repeated hook drag cleanup failed.");
+
             view.NavigateBack();
             Require(view.ActivateHotspot("EnlargerCloseup"), "Setup could not reach enlarger closeup.");
             Require(inventory.BeginItemDragFromSlot(3, new Vector2(100f, 100f)), "Real numbered-photo drag did not start.");
@@ -178,8 +195,28 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
 
     private static void SetRoomPointerGestureBlocked(Room2View view, bool value)
     {
-        typeof(Room2View).GetField("roomPointerGestureBlocked",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(view, value);
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(Room2View).GetField("roomPointerGestureBlocked", flags).SetValue(view, value);
+        if (!value)
+            typeof(Room2View).GetMethod("RefreshHotspots", flags).Invoke(view, null);
+    }
+
+    private static bool IsControlActive(Transform root, string objectName)
+    {
+        Transform control = FindByName(root, objectName);
+        return control != null && control.gameObject.activeSelf;
+    }
+
+    private static bool HasExactly(IReadOnlyList<string> actual, params string[] expected)
+    {
+        if (actual.Count != expected.Length)
+            return false;
+        HashSet<string> set = new HashSet<string>(actual);
+        foreach (string value in expected)
+            if (!set.Contains(value))
+                return false;
+        return true;
     }
 
     private static Vector2 CenterOf(Transform root, string objectName)

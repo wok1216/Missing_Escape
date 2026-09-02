@@ -51,6 +51,12 @@ public static class Room2PlayerNavigationViewTest
     {
         Sprite overviewBase = view.CurrentBackgroundSprite;
         Require(view.CurrentSurface == Room2ViewSurface.Overview, "ROOM2 did not start at the overview image.");
+        Require(overviewBase == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").overviewHookCollected,
+            "Overview did not use the hook-removed image as the stable background.");
+        Require(view.IsHookLayerVisible && view.IsHookPlaceholderVisible && view.HookLayerSprite == null,
+            "Missing hook art did not render as a localized in-room placeholder layer.");
+        Require(SameRect(view.transform, "OldMetalHookObject", "Hotspot_Overview_FloorHook"),
+            "Independent hook layer and acquisition hotspot do not share the intended object region.");
         Require(HasExactly(view.ActiveHotspotIds, "ComputerArea", "SinkArea", "DoorArea", "FloorHook"),
             "Overview did not expose only contextual computer/sink/door/hook hotspots.");
         Require(!view.HasBackControl, "Overview should not show Back before entering a viewpoint.");
@@ -66,8 +72,12 @@ public static class Room2PlayerNavigationViewTest
             "Canceling the hook modal mutated state or swapped the stable overview base image.");
         Require(view.ActivateHotspot("FloorHook") && view.AcquireCollection() == Room2ActionResult.Success,
             "Acquiring the hook through its contextual modal failed.");
-        Require(controller.Rules.HasHook && !Contains(view.ActiveHotspotIds, "FloorHook") && view.CurrentBackgroundSprite == overviewBase,
-            "Acquired hook stayed interactable or changed the whole overview background.");
+        Require(controller.Rules.HasHook && !Contains(view.ActiveHotspotIds, "FloorHook") && !view.IsHookLayerVisible &&
+                view.CurrentBackgroundSprite == overviewBase,
+            "Acquired hook stayed visible/interactable or changed the whole overview background.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook,
+                    CenterOf(view.transform, "Hotspot_Overview_FloorHook")) == ItemUseResult.WrongItem,
+            "Repeat interaction at the acquired hook region reached a puzzle target.");
         _ = before;
     }
 
@@ -129,8 +139,11 @@ public static class Room2PlayerNavigationViewTest
             "Player drag adapter could not drain the sink with the acquired hook.");
         Require(view.CurrentBackgroundSprite == sinkBase && view.IsSinkDrainedLayerVisible,
             "Drained sink changed the whole sink background instead of a localized patch.");
-        Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget", "SinkPhotos"),
-            "Drained sink did not contextually expose collectable photos.");
+        Require(HasExactly(view.ActiveHotspotIds, "SinkPhotos"),
+            "Drained sink did not immediately disable the completed drain target and expose photos on the same surface.");
+        Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.WrongItem &&
+                controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.OldMetalHook),
+            "Repeated hook drop after draining regressed state or consumed the hook.");
         Require(view.ActivateHotspot("SinkPhotos"), "Sink photos were not clickable after drain.");
         itemCount = inventory.ItemCount;
         Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount,
@@ -222,8 +235,9 @@ public static class Room2PlayerNavigationViewTest
 
     private static void AssertAllCanonicalImagesHavePurpose(Room2ImageLibrary library)
     {
-        Require(library.overviewHookAvailable != null, "overview hook-available base has no purpose.");
-        Require(library.overviewHookCollected != null, "overview hook-collected variant must remain catalogued for patch reference.");
+        Require(library.overviewHookAvailable != null, "legacy overview hook-available source has no purpose.");
+        Require(library.overviewHookCollected != null, "hook-removed overview must be the stable playable background.");
+        Require(library.oldMetalHook == null, "Test fixture unexpectedly has final hook art; null should exercise the localized placeholder contract.");
         Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
         Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
         Require(library.computerCloseup != null, "computer closeup base has no purpose.");
@@ -256,6 +270,20 @@ public static class Room2PlayerNavigationViewTest
         rect.GetWorldCorners(corners);
         Vector3 center = (corners[0] + corners[2]) * .5f;
         return RectTransformUtility.WorldToScreenPoint(null, center);
+    }
+
+    private static bool SameRect(Transform root, string firstName, string secondName)
+    {
+        RectTransform first = FindByName(root, firstName)?.GetComponent<RectTransform>();
+        RectTransform second = FindByName(root, secondName)?.GetComponent<RectTransform>();
+        Require(first != null && second != null, "Could not compare object regions for " + firstName + " and " + secondName + ".");
+        return Approximately(first.anchorMin, second.anchorMin) && Approximately(first.anchorMax, second.anchorMax) &&
+            Approximately(first.offsetMin, second.offsetMin) && Approximately(first.offsetMax, second.offsetMax);
+    }
+
+    private static bool Approximately(Vector2 a, Vector2 b)
+    {
+        return Mathf.Abs(a.x - b.x) < .0001f && Mathf.Abs(a.y - b.y) < .0001f;
     }
 
     private static Transform FindByName(Transform root, string objectName)

@@ -3,10 +3,13 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "Room2ImageLibrary", menuName = "Room 2/Image Library")]
 public sealed class Room2ImageLibrary : ScriptableObject
 {
+    // Legacy whole-frame hook-present reference kept only for source comparison/future patch extraction.
+    // Room2View must not choose it as a playable whole background.
     public Sprite overviewHookAvailable;
-    // Collected/open/inserted full-frame variants are catalogued as canonical source views
-    // for future clipped patches only. Room2View must not choose them as whole backgrounds.
+    // Hook-removed overview is the stable playable overview background.
     public Sprite overviewHookCollected;
+    // Replaceable independent room-object art. Null means Room2View renders an object-local placeholder.
+    public Sprite oldMetalHook;
     public Sprite computerAreaDrawerClosed;
     public Sprite computerAreaDrawerOpen;
     public Sprite computerCloseup;

@@ -18,6 +18,7 @@ public static class Room2ImageLibraryBuilder
 
         library.overviewHookAvailable = Load("Assets/Art/Room2/Views/Overview/room2_overview_hook_available.png");
         library.overviewHookCollected = Load("Assets/Art/Room2/Views/Overview/room2_overview_hook_collected.png");
+        library.oldMetalHook = Load("Assets/Art/Room2/Layers/room2_old_metal_hook.png");
         library.computerAreaDrawerClosed = Load("Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_closed.png");
         library.computerAreaDrawerOpen = Load("Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_open.png");
         library.computerCloseup = Load("Assets/Art/Room2/Views/Computer/room2_computer_closeup.png");

@@ -66,7 +66,8 @@ public sealed class Room2View : MonoBehaviour
     private GameObject keypadPanel;
     private InputField keypadInput;
     private Text keypadStatus;
-    private GameObject hookCollectedPatch;
+    private GameObject hookObjectLayer;
+    private Text hookPlaceholderLabel;
     private GameObject drawerOpenPatch;
     private GameObject rightPhotoPatch;
     private GameObject usbInsertedPatch;
@@ -84,7 +85,9 @@ public sealed class Room2View : MonoBehaviour
     public bool IsDrawerVisualOpen => controller != null && controller.IsDrawerOpen;
     public bool IsSinkDrainedVisual => controller != null && controller.Rules.IsSinkDrained;
     public bool IsKeypadUnlockedVisual => controller != null && controller.Rules.IsExitUnlocked;
-    public bool IsHookLayerVisible => controller != null && !controller.Rules.HasHook;
+    public bool IsHookLayerVisible => hookObjectLayer != null && hookObjectLayer.activeSelf;
+    public bool IsHookPlaceholderVisible => hookObjectLayer != null && hookObjectLayer.activeSelf && library != null && library.oldMetalHook == null;
+    public Sprite HookLayerSprite => hookObjectLayer != null ? hookObjectLayer.GetComponent<Image>().sprite : null;
     public bool IsDrawerLayerVisible => drawerOpenPatch != null && drawerOpenPatch.activeSelf;
     public bool IsUsbLayerVisible => usbInsertedPatch != null && usbInsertedPatch.activeSelf;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch != null && drainedSinkPatch.activeSelf;
@@ -134,7 +137,12 @@ public sealed class Room2View : MonoBehaviour
         // Keep the gesture blocked through the release frame, when Button.onClick fires.
         if (roomPointerGestureBlocked && !Pointer.current.press.isPressed &&
             !Pointer.current.press.wasReleasedThisFrame)
+        {
             roomPointerGestureBlocked = false;
+            // Refresh() ran during the drag-release callback while room clicks were still
+            // intentionally blocked. Rebind the newly valid controls once that gesture ends.
+            RefreshHotspots();
+        }
     }
 
     public bool IsPointerBlockedByInventory(Vector2 screenPosition)
@@ -376,7 +384,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void CreateStatePatches(Font font)
     {
-        hookCollectedPatch = CreatePatch("HookCollectedPatch", 810f, 952f, 255f, 58f, "고리를 챙겼다", font);
+        hookObjectLayer = CreateHookObjectLayer(font);
         drawerOpenPatch = CreatePatch("DrawerOpenPatch", 730f, 525f, 340f, 230f, "열린 서랍", font);
         rightPhotoPatch = CreatePatch("RightPhotoPatch", 812f, 590f, 125f, 82f, "사진 조각", font);
         usbInsertedPatch = CreatePatch("UsbInsertedPatch", 300f, 690f, 220f, 54f, "USB 연결됨", font);
@@ -385,6 +393,16 @@ public sealed class Room2View : MonoBehaviour
         keypadUnlockedPatch = CreatePatch("KeypadUnlockedPatch", 760f, 382f, 190f, 52f, "해제됨", font);
         revealedMappingPatch = CreatePatch("RevealedMappingPatch", 515f, 470f, 370f, 120f, string.Empty, font);
         revealedMappingLabel = revealedMappingPatch.GetComponentInChildren<Text>();
+    }
+
+    private GameObject CreateHookObjectLayer(Font font)
+    {
+        Image layer = CreateImage(imageFrame, "OldMetalHookObject", new Color(.09f, .075f, .055f, .88f), false);
+        SetPixelRect(layer.rectTransform, 760f, 925f, 320f, 115f);
+        hookPlaceholderLabel = CreateText(layer.rectTransform, "Label", "낡은 금속 고리", 22, TextAnchor.MiddleCenter, new Color(.95f, .78f, .42f, 1f), font);
+        Stretch(hookPlaceholderLabel.rectTransform, 4f);
+        layer.gameObject.SetActive(false);
+        return layer.gameObject;
     }
 
     private GameObject CreatePatch(string name, float x, float y, float width, float height, string label, Font font)
@@ -498,7 +516,7 @@ public sealed class Room2View : MonoBehaviour
         AddHotspot(Room2ViewSurface.SinkArea, "SinkCloseup", 155f, 545f, 500f, 300f, "물이 찬 싱크대를 자세히 본다", () => Navigate(Room2ViewSurface.SinkCloseup));
         AddHotspot(Room2ViewSurface.SinkArea, "EnlargerCloseup", 875f, 210f, 410f, 610f, "확대기를 자세히 본다", () => Navigate(Room2ViewSurface.EnlargerCloseup));
 
-        AddHotspot(Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => ShowMessage(controller.Rules.IsSinkDrained ? "물은 이미 빠졌다." : "손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."));
+        AddHotspot(Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => ShowMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
         AddHotspot(Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => BeginCollection(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
         AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 635f, 380f, 250f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => ShowMessage("인벤토리의 싱크대 사진을 이곳으로 끌어 놓자."));
@@ -603,7 +621,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void RefreshPatches()
     {
-        hookCollectedPatch.SetActive(CurrentSurface == Room2ViewSurface.Overview && controller.Rules.HasHook);
+        RefreshHookObjectLayer();
         drawerOpenPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen);
         rightPhotoPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
         usbInsertedPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
@@ -611,6 +629,21 @@ public sealed class Room2View : MonoBehaviour
         sinkPhotosPatch.SetActive(CurrentSurface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
         keypadUnlockedPatch.SetActive(CurrentSurface == Room2ViewSurface.DoorCloseup && controller.Rules.IsExitUnlocked);
         revealedMappingPatch.SetActive(CurrentSurface == Room2ViewSurface.EnlargerReveal && !string.IsNullOrEmpty(ActiveMappingLabel));
+    }
+
+    private void RefreshHookObjectLayer()
+    {
+        if (hookObjectLayer == null)
+            return;
+
+        bool visible = CurrentSurface == Room2ViewSurface.Overview && !controller.Rules.HasHook;
+        hookObjectLayer.SetActive(visible);
+        Image layer = hookObjectLayer.GetComponent<Image>();
+        Sprite hookSprite = library != null ? library.oldMetalHook : null;
+        layer.sprite = hookSprite;
+        layer.color = hookSprite != null ? Color.white : new Color(.09f, .075f, .055f, .88f);
+        if (hookPlaceholderLabel != null)
+            hookPlaceholderLabel.gameObject.SetActive(hookSprite == null);
     }
 
     private void RefreshActiveMapping()
@@ -848,7 +881,7 @@ public sealed class Room2View : MonoBehaviour
         switch (surface)
         {
             case Room2ViewSurface.Overview:
-                return library.overviewHookAvailable;
+                return library.overviewHookCollected;
             case Room2ViewSurface.ComputerArea:
                 return library.computerAreaDrawerClosed;
             case Room2ViewSurface.ComputerCloseup:
