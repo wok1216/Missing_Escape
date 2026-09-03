@@ -21,7 +21,7 @@ public enum Room3ViewSurface
     Mirror
 }
 
-public sealed class Room3View : MonoBehaviour
+public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
@@ -29,6 +29,7 @@ public sealed class Room3View : MonoBehaviour
     private Room3NavigationSurface navigationSurface;
     private Room3InventoryDropFlow inventoryDropFlow;
     private Room3LetterFlow letterFlow;
+    private Room3SceneObjectLayers sceneObjectLayers;
     private Room3GameController controller;
     private InventoryManager inventory;
     private Room3ImageLibrary library;
@@ -58,12 +59,6 @@ public sealed class Room3View : MonoBehaviour
     private Text letterUPlaceholderLabel;
     private Image letterMLayer;
     private Text letterMPlaceholderLabel;
-    private Image tissueFieldLayer;
-    private Text tissueFieldPlaceholderLabel;
-    private Image noticeFieldLayer;
-    private Text noticeFieldPlaceholderLabel;
-    private Image mirrorStateLayer;
-    private Text mirrorStatePlaceholderLabel;
     private Room3CyclingLockPanel<char> cabinetLockPanel;
     private Room3CyclingLockPanel<Room3Direction> directionLockPanel;
     private Text activityAlbumEarnedText;
@@ -80,6 +75,8 @@ public sealed class Room3View : MonoBehaviour
     private bool controllerDisposed;
 
     public Room3ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room3ViewSurface.Overview;
+    Room3Rules IRoom3SceneObjectLayerState.Rules => controller != null ? controller.Rules : null;
+    Room3ImageLibrary IRoom3SceneObjectLayerState.Library => library;
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
@@ -253,10 +250,10 @@ public sealed class Room3View : MonoBehaviour
     public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeHotspot");
     public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2019-05-20");
     public string InterviewNoticeText => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf ? interviewNoticeText.text : string.Empty;
-    public bool IsTissueFieldLayerVisible => IsLayerOrPlaceholderVisible(tissueFieldLayer, tissueFieldPlaceholderLabel);
-    public bool IsTissueUsingUnsuitableRawSprite => tissueFieldLayer != null && library != null && library.tissueRawWhiteBackgroundReference != null && ReferenceEquals(tissueFieldLayer.sprite, library.tissueRawWhiteBackgroundReference);
-    public bool IsMirrorDirtyPlaceholderVisible => CurrentSurface == Room3ViewSurface.Mirror && mirrorStatePlaceholderLabel != null && mirrorStatePlaceholderLabel.transform.parent.gameObject.activeSelf && controller != null && !controller.Rules.IsMirrorCleaned;
-    public bool IsMirrorCleanedPlaceholderVisible => CurrentSurface == Room3ViewSurface.Mirror && mirrorStatePlaceholderLabel != null && mirrorStatePlaceholderLabel.transform.parent.gameObject.activeSelf && controller != null && controller.Rules.IsMirrorCleaned;
+    public bool IsTissueFieldLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsTissueFieldVisible;
+    public bool IsTissueUsingUnsuitableRawSprite => sceneObjectLayers != null && sceneObjectLayers.IsTissueUsingUnsuitableRawSprite;
+    public bool IsMirrorDirtyPlaceholderVisible => sceneObjectLayers != null && sceneObjectLayers.IsMirrorDirtyPlaceholderVisible;
+    public bool IsMirrorCleanedPlaceholderVisible => sceneObjectLayers != null && sceneObjectLayers.IsMirrorCleanedPlaceholderVisible;
     public bool IsMirrorTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("MirrorCleaningDropTarget");
     public bool IsMirrorTargetHighlighted => IsDragTargetAffordanceVisible("MirrorCleaningDropTarget");
     public bool IsMirrorEvidenceHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("MirrorEvidenceHotspot");
@@ -400,7 +397,8 @@ public sealed class Room3View : MonoBehaviour
         Text backText = CreateText(backButton, "Label", "← 뒤로", 24, TextAnchor.MiddleCenter, Color.white, font);
         Stretch(backText.rectTransform, 8f);
 
-        CreateStateAndLetterLayers(font);
+        CreateLetterLayers(font);
+        sceneObjectLayers = new Room3SceneObjectLayers(imageFrame, font, this);
         CreateCabinetLockControls(font);
         CreateDirectionLockControls(font);
         CreateActivityAlbumOverlays(font);
@@ -409,7 +407,7 @@ public sealed class Room3View : MonoBehaviour
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
     }
 
-    private void CreateStateAndLetterLayers(Font font)
+    private void CreateLetterLayers(Font font)
     {
         pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 210f, 170f, 270f, 235f, "액자", font, out pictureFramePlaceholderLabel);
         sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 785f, 610f, 350f, 190f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
@@ -419,12 +417,6 @@ public sealed class Room3View : MonoBehaviour
         letterBLayer = CreateObjectLayer("LetterBLayer", 785f, 650f, 120f, 105f, "글자 B", font, out letterBPlaceholderLabel);
         letterULayer = CreateObjectLayer("LetterULayer", 925f, 640f, 125f, 115f, "글자 U", font, out letterUPlaceholderLabel);
         letterMLayer = CreateObjectLayer("LetterMLayer", 705f, 565f, 125f, 115f, "글자 M", font, out letterMPlaceholderLabel);
-        tissueFieldLayer = CreateObjectLayer("TissueFieldLayer", 900f, 470f, 160f, 105f,
-            "깨끗한 휴지", font, out tissueFieldPlaceholderLabel);
-        noticeFieldLayer = CreateObjectLayer("NoticeFieldLayer", 260f, 430f, 380f, 230f,
-            "접힌 학생 안내문", font, out noticeFieldPlaceholderLabel);
-        mirrorStateLayer = CreateObjectLayer("MirrorStateLayer", 468f, 132f, 600f, 560f,
-            "먼지가 낀 거울", font, out mirrorStatePlaceholderLabel);
     }
 
     private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
@@ -578,20 +570,7 @@ public sealed class Room3View : MonoBehaviour
     private void RefreshLayers()
     {
         letterFlow?.RefreshLayers(CurrentSurface);
-        RefreshLayer(tissueFieldLayer, tissueFieldPlaceholderLabel,
-            CurrentSurface == Room3ViewSurface.CoffeeTable && !controller.Rules.IsTissueAcquired,
-            null, new Color(.94f, .90f, .76f, .82f));
-        RefreshLayer(noticeFieldLayer, noticeFieldPlaceholderLabel,
-            CurrentSurface == Room3ViewSurface.RightWall && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired,
-            null, new Color(.18f, .15f, .10f, .82f));
-        bool mirrorCleaned = controller.Rules.IsMirrorCleaned;
-        bool hasCleanMirrorArt = mirrorCleaned && library != null && library.cleanMirror != null;
-        if (mirrorStatePlaceholderLabel != null)
-            mirrorStatePlaceholderLabel.text = mirrorCleaned ? "닦인 거울" : "먼지가 낀 거울";
-        RefreshLayer(mirrorStateLayer, mirrorStatePlaceholderLabel,
-            CurrentSurface == Room3ViewSurface.Mirror && !hasCleanMirrorArt,
-            null,
-            mirrorCleaned ? new Color(.10f, .14f, .16f, .78f) : new Color(.08f, .07f, .055f, .82f));
+        sceneObjectLayers?.Refresh();
     }
 
     private void RefreshCabinetLockControls()
@@ -666,30 +645,6 @@ public sealed class Room3View : MonoBehaviour
             faceMatchText.gameObject.SetActive(visible);
             faceMatchText.text = visible ? "거울 속 얼굴은 완성된 단체 사진의 다섯 번째 인물과 같다." : string.Empty;
         }
-    }
-
-    private static void RefreshLayer(Image image, Text placeholderLabel, bool visible, Sprite sprite, Color placeholderColor)
-    {
-        if (image == null)
-            return;
-
-        image.sprite = sprite;
-        image.color = Color.white;
-        image.gameObject.SetActive(visible && sprite != null);
-        if (placeholderLabel != null && placeholderLabel.transform.parent != null)
-        {
-            Image placeholder = placeholderLabel.transform.parent.GetComponent<Image>();
-            if (placeholder != null)
-                placeholder.color = placeholderColor;
-            placeholderLabel.transform.parent.gameObject.SetActive(visible && sprite == null);
-        }
-    }
-
-    private static bool IsLayerOrPlaceholderVisible(Image image, Text placeholderLabel)
-    {
-        return (image != null && image.gameObject.activeSelf) ||
-            (placeholderLabel != null && placeholderLabel.transform.parent != null &&
-             placeholderLabel.transform.parent.gameObject.activeSelf);
     }
 
     private void RefreshHotspots()
