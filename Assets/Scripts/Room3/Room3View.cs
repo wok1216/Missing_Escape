@@ -64,14 +64,8 @@ public sealed class Room3View : MonoBehaviour
     private Text noticeFieldPlaceholderLabel;
     private Image mirrorStateLayer;
     private Text mirrorStatePlaceholderLabel;
-    private readonly Text[] cabinetLockValueLabels = new Text[5];
-    private readonly Button[] cabinetLockPreviousButtons = new Button[5];
-    private readonly Button[] cabinetLockNextButtons = new Button[5];
-    private readonly Text[] directionLockValueLabels = new Text[5];
-    private readonly Button[] directionLockPreviousButtons = new Button[5];
-    private readonly Button[] directionLockNextButtons = new Button[5];
-    private Text cabinetReleaseFeedback;
-    private Text drawerReleaseFeedback;
+    private Room3CyclingLockPanel<char> cabinetLockPanel;
+    private Room3CyclingLockPanel<Room3Direction> directionLockPanel;
     private Text activityAlbumEarnedText;
     private Text activityAlbumCutoutText;
     private Text completedPhotoText;
@@ -79,8 +73,7 @@ public sealed class Room3View : MonoBehaviour
     private Text interviewNoticeText;
     private Text mirrorEvidenceText;
     private Text faceMatchText;
-    private bool cabinetReleaseFeedbackVisible;
-    private bool drawerReleaseFeedbackVisible;
+
     private bool ownsNoticePresentationOverride;
     private bool roomPointerGestureBlocked;
     private bool initialized;
@@ -233,7 +226,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsLetterBoardTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("LetterBoardDropTarget");
     public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
     public bool IsCabinetLockControlActive => controller != null && !controller.Rules.IsCabinetLockRetired && CurrentSurface == Room3ViewSurface.CabinetLock;
-    public bool IsCabinetReleaseFeedbackVisible => cabinetReleaseFeedbackVisible;
+    public bool IsCabinetReleaseFeedbackVisible => cabinetLockPanel != null && cabinetLockPanel.IsReleaseFeedbackVisible;
     public bool IsCenterWallUsingUnlockedCabinetArt => CurrentSurface == Room3ViewSurface.CenterWall &&
         controller != null && controller.Rules.IsCabinetUnlocked && library != null && library.cabinetOpen != null &&
         CurrentBackgroundSprite == library.cabinetOpen;
@@ -253,7 +246,7 @@ public sealed class Room3View : MonoBehaviour
     public string GazeClueText => gazeClueText != null && gazeClueText.gameObject.activeSelf ? gazeClueText.text : string.Empty;
     public IReadOnlyList<Room3Direction> CurrentDirectionLockValues => controller != null ? controller.Rules.DirectionLockValues : Array.AsReadOnly(new Room3Direction[0]);
     public bool IsDirectionLockControlActive => controller != null && !controller.Rules.IsDirectionLockRetired && CurrentSurface == Room3ViewSurface.DirectionLock;
-    public bool IsDrawerReleaseFeedbackVisible => drawerReleaseFeedbackVisible;
+    public bool IsDrawerReleaseFeedbackVisible => directionLockPanel != null && directionLockPanel.IsReleaseFeedbackVisible;
     public bool IsRightWallUsingDrawerOpenArt => CurrentSurface == Room3ViewSurface.RightWall &&
         controller != null && controller.Rules.IsDrawerUnlocked && library != null && library.drawerOpen != null &&
         CurrentBackgroundSprite == library.drawerOpen;
@@ -281,24 +274,20 @@ public sealed class Room3View : MonoBehaviour
         RefreshDragTargetAffordances(itemType);
     }
 
-    public Button GetCabinetLockPreviousButton(int positionIndex) => IsValidLockPosition(positionIndex) ? cabinetLockPreviousButtons[positionIndex] : null;
-    public Button GetCabinetLockNextButton(int positionIndex) => IsValidLockPosition(positionIndex) ? cabinetLockNextButtons[positionIndex] : null;
-    public string GetCabinetLockRenderedValue(int positionIndex) => IsValidLockPosition(positionIndex) && cabinetLockValueLabels[positionIndex] != null ? cabinetLockValueLabels[positionIndex].text : string.Empty;
-    public Button GetDirectionLockPreviousButton(int positionIndex) => IsValidLockPosition(positionIndex) ? directionLockPreviousButtons[positionIndex] : null;
-    public Button GetDirectionLockNextButton(int positionIndex) => IsValidLockPosition(positionIndex) ? directionLockNextButtons[positionIndex] : null;
-    public string GetDirectionLockRenderedValue(int positionIndex) => IsValidLockPosition(positionIndex) && directionLockValueLabels[positionIndex] != null ? directionLockValueLabels[positionIndex].text : string.Empty;
+    public Button GetCabinetLockPreviousButton(int positionIndex) => cabinetLockPanel != null ? cabinetLockPanel.GetPreviousButton(positionIndex) : null;
+    public Button GetCabinetLockNextButton(int positionIndex) => cabinetLockPanel != null ? cabinetLockPanel.GetNextButton(positionIndex) : null;
+    public string GetCabinetLockRenderedValue(int positionIndex) => cabinetLockPanel != null ? cabinetLockPanel.GetRenderedValue(positionIndex) : string.Empty;
+    public Button GetDirectionLockPreviousButton(int positionIndex) => directionLockPanel != null ? directionLockPanel.GetPreviousButton(positionIndex) : null;
+    public Button GetDirectionLockNextButton(int positionIndex) => directionLockPanel != null ? directionLockPanel.GetNextButton(positionIndex) : null;
+    public string GetDirectionLockRenderedValue(int positionIndex) => directionLockPanel != null ? directionLockPanel.GetRenderedValue(positionIndex) : string.Empty;
     public bool IsCabinetLockPositionControlActive(int positionIndex)
     {
-        Button previous = GetCabinetLockPreviousButton(positionIndex);
-        Button next = GetCabinetLockNextButton(positionIndex);
-        return IsCabinetLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
+        return cabinetLockPanel != null && cabinetLockPanel.IsPositionControlActive(positionIndex);
     }
 
     public bool IsDirectionLockPositionControlActive(int positionIndex)
     {
-        Button previous = GetDirectionLockPreviousButton(positionIndex);
-        Button next = GetDirectionLockNextButton(positionIndex);
-        return IsDirectionLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
+        return directionLockPanel != null && directionLockPanel.IsPositionControlActive(positionIndex);
     }
 
     public Sprite CurrentLetterBoardSprite => letterFlow != null ? letterFlow.GetBoardSprite() : null;
@@ -455,64 +444,26 @@ public sealed class Room3View : MonoBehaviour
 
     private void CreateCabinetLockControls(Font font)
     {
-        for (int i = 0; i < 5; i++)
-        {
-            float x = 440f + i * 135f;
-            cabinetLockPreviousButtons[i] = CreateSmallButton("CabinetLockPrev" + i, x, 290f, "▲", font);
-            int index = i;
-            cabinetLockPreviousButtons[i].onClick.AddListener(() => CycleCabinetLockFromButton(index, -1));
-
-            Text value = CreateText(imageFrame, "CabinetLockValue" + i, string.Empty, 54, TextAnchor.MiddleCenter,
-                new Color(.98f, .93f, .75f, 1f), font);
-            SetPixelRect(value.rectTransform, x, 370f, 96f, 100f);
-            value.gameObject.SetActive(false);
-            cabinetLockValueLabels[i] = value;
-
-            cabinetLockNextButtons[i] = CreateSmallButton("CabinetLockNext" + i, x, 505f, "▼", font);
-            cabinetLockNextButtons[i].onClick.AddListener(() => CycleCabinetLockFromButton(index, 1));
-        }
-
-        cabinetReleaseFeedback = CreateText(imageFrame, "CabinetReleaseFeedback", string.Empty, 27, TextAnchor.MiddleCenter,
-            new Color(.68f, 1f, .68f, 1f), font);
-        SetPixelRect(cabinetReleaseFeedback.rectTransform, 344f, 665f, 848f, 58f);
-        cabinetReleaseFeedback.gameObject.SetActive(false);
+        cabinetLockPanel = new Room3CyclingLockPanel<char>(
+            imageFrame,
+            font,
+            "CabinetLock",
+            "CabinetReleaseFeedback",
+            "장식장 자물쇠가 풀렸다.",
+            Room3CabinetLockPresentation.Format,
+            CycleCabinetLockFromButton);
     }
 
     private void CreateDirectionLockControls(Font font)
     {
-        for (int i = 0; i < 5; i++)
-        {
-            float x = 440f + i * 135f;
-            directionLockPreviousButtons[i] = CreateSmallButton("DirectionLockPrev" + i, x, 290f, "▲", font);
-            int index = i;
-            directionLockPreviousButtons[i].onClick.AddListener(() => CycleDirectionLockFromButton(index, -1));
-
-            Text value = CreateText(imageFrame, "DirectionLockValue" + i, string.Empty, 54, TextAnchor.MiddleCenter,
-                new Color(.98f, .93f, .75f, 1f), font);
-            SetPixelRect(value.rectTransform, x, 370f, 96f, 100f);
-            value.gameObject.SetActive(false);
-            directionLockValueLabels[i] = value;
-
-            directionLockNextButtons[i] = CreateSmallButton("DirectionLockNext" + i, x, 505f, "▼", font);
-            directionLockNextButtons[i].onClick.AddListener(() => CycleDirectionLockFromButton(index, 1));
-        }
-
-        drawerReleaseFeedback = CreateText(imageFrame, "DrawerReleaseFeedback", string.Empty, 27, TextAnchor.MiddleCenter,
-            new Color(.68f, 1f, .68f, 1f), font);
-        SetPixelRect(drawerReleaseFeedback.rectTransform, 344f, 665f, 848f, 58f);
-        drawerReleaseFeedback.gameObject.SetActive(false);
-    }
-
-    private Button CreateSmallButton(string name, float x, float y, string label, Font font)
-    {
-        Image image = CreateImage(imageFrame, name, new Color(.045f, .04f, .035f, .92f), true);
-        SetPixelRect(image.rectTransform, x, y, 96f, 56f);
-        Button button = image.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        Text text = CreateText(image.rectTransform, "Label", label, 26, TextAnchor.MiddleCenter, Color.white, font);
-        Stretch(text.rectTransform, 4f);
-        image.gameObject.SetActive(false);
-        return button;
+        directionLockPanel = new Room3CyclingLockPanel<Room3Direction>(
+            imageFrame,
+            font,
+            "DirectionLock",
+            "DrawerReleaseFeedback",
+            "서랍 자물쇠가 풀렸다.",
+            Room3DirectionLockPresentation.Format,
+            CycleDirectionLockFromButton);
     }
 
     private void CreateActivityAlbumOverlays(Font font)
@@ -646,61 +597,15 @@ public sealed class Room3View : MonoBehaviour
     private void RefreshCabinetLockControls()
     {
         bool onLockSurface = CurrentSurface == Room3ViewSurface.CabinetLock;
-        bool active = onLockSurface && controller != null && !controller.Rules.IsCabinetLockRetired;
-        for (int i = 0; i < 5; i++)
-        {
-            if (cabinetLockValueLabels[i] != null)
-            {
-                cabinetLockValueLabels[i].gameObject.SetActive(onLockSurface);
-                cabinetLockValueLabels[i].text = controller != null && i < controller.Rules.CabinetLockValues.Count ? controller.Rules.CabinetLockValues[i].ToString() : string.Empty;
-            }
-            if (cabinetLockPreviousButtons[i] != null)
-            {
-                cabinetLockPreviousButtons[i].gameObject.SetActive(onLockSurface);
-                cabinetLockPreviousButtons[i].interactable = active;
-            }
-            if (cabinetLockNextButtons[i] != null)
-            {
-                cabinetLockNextButtons[i].gameObject.SetActive(onLockSurface);
-                cabinetLockNextButtons[i].interactable = active;
-            }
-        }
-        if (cabinetReleaseFeedback != null)
-        {
-            bool visible = onLockSurface && cabinetReleaseFeedbackVisible;
-            cabinetReleaseFeedback.gameObject.SetActive(visible);
-            cabinetReleaseFeedback.text = visible ? "장식장 자물쇠가 풀렸다." : string.Empty;
-        }
+        bool active = controller != null && !controller.Rules.IsCabinetLockRetired;
+        cabinetLockPanel?.Refresh(onLockSurface, active, controller != null ? controller.Rules.CabinetLockValues : null);
     }
 
     private void RefreshDirectionLockControls()
     {
         bool onLockSurface = CurrentSurface == Room3ViewSurface.DirectionLock;
-        bool active = onLockSurface && controller != null && !controller.Rules.IsDirectionLockRetired;
-        for (int i = 0; i < 5; i++)
-        {
-            if (directionLockValueLabels[i] != null)
-            {
-                directionLockValueLabels[i].gameObject.SetActive(onLockSurface);
-                directionLockValueLabels[i].text = controller != null && i < controller.Rules.DirectionLockValues.Count ? FormatDirection(controller.Rules.DirectionLockValues[i]) : string.Empty;
-            }
-            if (directionLockPreviousButtons[i] != null)
-            {
-                directionLockPreviousButtons[i].gameObject.SetActive(onLockSurface);
-                directionLockPreviousButtons[i].interactable = active;
-            }
-            if (directionLockNextButtons[i] != null)
-            {
-                directionLockNextButtons[i].gameObject.SetActive(onLockSurface);
-                directionLockNextButtons[i].interactable = active;
-            }
-        }
-        if (drawerReleaseFeedback != null)
-        {
-            bool visible = onLockSurface && drawerReleaseFeedbackVisible;
-            drawerReleaseFeedback.gameObject.SetActive(visible);
-            drawerReleaseFeedback.text = visible ? "서랍 자물쇠가 풀렸다." : string.Empty;
-        }
+        bool active = controller != null && !controller.Rules.IsDirectionLockRetired;
+        directionLockPanel?.Refresh(onLockSurface, active, controller != null ? controller.Rules.DirectionLockValues : null);
     }
 
     private void RefreshActivityAlbumOverlays()
@@ -838,7 +743,7 @@ public sealed class Room3View : MonoBehaviour
         CyclingLockStepResult result = controller.CycleCabinetLock(positionIndex, delta);
         if (result.UnlockedNow)
         {
-            cabinetReleaseFeedbackVisible = true;
+            cabinetLockPanel?.ShowReleaseFeedback();
             ShowMessage("장식장 자물쇠가 풀렸다.");
         }
         else if (result.Status == CyclingLockStepStatus.Changed)
@@ -860,7 +765,7 @@ public sealed class Room3View : MonoBehaviour
         CyclingLockStepResult result = controller.CycleDirectionLock(positionIndex, delta);
         if (result.UnlockedNow)
         {
-            drawerReleaseFeedbackVisible = true;
+            directionLockPanel?.ShowReleaseFeedback();
             ShowMessage("서랍 자물쇠가 풀렸다.");
         }
         else if (result.Status == CyclingLockStepStatus.Changed)
@@ -1117,20 +1022,6 @@ public sealed class Room3View : MonoBehaviour
         rect.pivot = new Vector2(.5f, .5f);
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-    }
-
-    private static bool IsValidLockPosition(int positionIndex) => positionIndex >= 0 && positionIndex < 5;
-
-    private static string FormatDirection(Room3Direction direction)
-    {
-        switch (direction)
-        {
-            case Room3Direction.Up: return "↑";
-            case Room3Direction.Right: return "→";
-            case Room3Direction.Down: return "↓";
-            case Room3Direction.Left: return "←";
-            default: return string.Empty;
-        }
     }
 
     private static void Stretch(RectTransform rect, float margin = 0f)
