@@ -152,8 +152,9 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
             Vector2 sinkDrop = CenterOf(viewRoot.transform, "Hotspot_SinkCloseup_SinkDrainTarget");
             SetRoomPointerGestureBlocked(view, true);
             Require(inventory.BeginItemDragFromSlot(0, new Vector2(120f, 120f)) && inventory.ReleaseItemDrag(sinkDrop) &&
-                    !controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.Phone),
-                "Invalid phone release on sink changed state or consumed the wrong item instead of refusing.");
+                    !controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.Phone) &&
+                    view.MessageText == "그 물건으로는 맞지 않는다.",
+                "Invalid phone release on sink changed state, consumed the wrong item, or lost the wrong-item refusal message.");
             SetRoomPointerGestureBlocked(view, false);
 
             Require(controller.CollectHook() == Room2ActionResult.Success, "Setup could not mark the carried hook acquired.");

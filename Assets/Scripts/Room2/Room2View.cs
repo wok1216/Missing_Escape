@@ -47,6 +47,7 @@ public sealed class Room2View : MonoBehaviour
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
     private ContextualImageSurface<Room2ViewSurface, RectTransform> contextualSurface;
+    private InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget> dragTargetResolver;
 
     private Room2GameController controller;
     private InventoryManager inventory;
@@ -110,6 +111,7 @@ public sealed class Room2View : MonoBehaviour
         CreateUi();
         contextualSurface = new ContextualImageSurface<Room2ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
         contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
+        dragTargetResolver = new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget>();
         RegisterHotspots();
         InstallRoom2InventoryPresentationPolicy();
         if (inventory != null)
@@ -157,9 +159,12 @@ public sealed class Room2View : MonoBehaviour
 
     public ItemUseResult UseItemOnTargetAtScreenPosition(InventoryItemType itemType, Vector2 screenPosition)
     {
-        if (!TryGetActiveItemUseTarget(screenPosition, out Room2ItemUseTarget target))
+        if (!TryGetActiveItemUseTarget(itemType, screenPosition, out Room2ItemUseTarget target))
         {
-            ShowMessage("그곳에는 사용할 수 없다.");
+            if (IsAnyActiveItemUseTargetAt(screenPosition))
+                ShowItemUseResult(default(Room2ItemUseTarget), ItemUseResult.WrongItem);
+            else
+                ShowMessage("그곳에는 사용할 수 없다.");
             return ItemUseResult.WrongItem;
         }
 
@@ -542,6 +547,33 @@ public sealed class Room2View : MonoBehaviour
         exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = GetDefaultHint(surface); });
         trigger.triggers.Add(exit);
         hotspots.Add(hotspot);
+        RegisterInventoryDragTargetIfApplicable(hotspot);
+    }
+
+    private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
+    {
+        if (dragTargetResolver == null || hotspot == null)
+            return;
+
+        if (hotspot.id == "ComputerUsbTarget")
+        {
+            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Computer,
+                () => IsItemUseTargetActive(hotspot), item => item == InventoryItemType.USB);
+            return;
+        }
+
+        if (hotspot.id == "SinkDrainTarget")
+        {
+            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Sink,
+                () => IsItemUseTargetActive(hotspot), item => item == InventoryItemType.OldMetalHook && !controller.Rules.IsSinkDrained);
+            return;
+        }
+
+        if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
+        {
+            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Enlarger,
+                () => IsItemUseTargetActive(hotspot), item => TryGetPhotoFromItem(item, out _));
+        }
     }
 
     private void ShowDoorExitStatus()
@@ -705,55 +737,44 @@ public sealed class Room2View : MonoBehaviour
     private void RefreshDragTargetAffordances(InventoryItemType itemType)
     {
         foreach (Hotspot hotspot in hotspots)
-            hotspot.highlight.color = IsCompatibleActiveDragTarget(itemType, hotspot)
-                ? new Color(.98f, .82f, .18f, .58f)
-                : Color.clear;
-    }
+            hotspot.highlight.color = Color.clear;
 
-    private bool IsCompatibleActiveDragTarget(InventoryItemType itemType, Hotspot hotspot)
-    {
-        if (!IsItemUseTargetActive(hotspot))
-            return false;
+        if (dragTargetResolver == null)
+            return;
 
-        if (hotspot.id == "ComputerUsbTarget")
-            return itemType == InventoryItemType.USB;
-        if (hotspot.id == "SinkDrainTarget")
-            return itemType == InventoryItemType.OldMetalHook && !controller.Rules.IsSinkDrained;
-        if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
-            return TryGetPhotoFromItem(itemType, out _);
-        return false;
-    }
-
-    private bool TryGetActiveItemUseTarget(Vector2 screenPosition, out Room2ItemUseTarget target)
-    {
-        foreach (Hotspot hotspot in hotspots)
+        foreach (InventoryDragTarget<InventoryItemType, RectTransform, Room2ItemUseTarget> target in
+                 dragTargetResolver.GetCompatibleActiveTargets(itemType))
         {
-            // Inventory drags intentionally remain pointer-blocked through release so the
-            // same gesture cannot click a room hotspot. The trusted release adapter still
-            // needs to resolve the contextual drop target on that release frame.
-            if (!IsItemUseTargetActive(hotspot) ||
-                !RectTransformUtility.RectangleContainsScreenPoint(hotspot.rect, screenPosition, canvas.worldCamera))
-                continue;
+            Image highlight = target.Bounds.GetComponent<Image>();
+            if (highlight != null)
+                highlight.color = new Color(.98f, .82f, .18f, .58f);
+        }
+    }
 
-            if (hotspot.id == "ComputerUsbTarget")
-            {
-                target = Room2ItemUseTarget.Computer;
-                return true;
-            }
-            if (hotspot.id == "SinkDrainTarget")
-            {
-                target = Room2ItemUseTarget.Sink;
-                return true;
-            }
-            if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
-            {
-                target = Room2ItemUseTarget.Enlarger;
-                return true;
-            }
+    private bool TryGetActiveItemUseTarget(InventoryItemType itemType, Vector2 screenPosition, out Room2ItemUseTarget target)
+    {
+        // Inventory drags intentionally remain pointer-blocked through release so the
+        // same gesture cannot click a room hotspot. The trusted release adapter still
+        // needs to resolve the contextual drop target on that release frame.
+        if (dragTargetResolver == null)
+        {
+            target = default(Room2ItemUseTarget);
+            return false;
         }
 
-        target = default(Room2ItemUseTarget);
-        return false;
+        return dragTargetResolver.TryResolve(itemType,
+            rect => ContainsScreenPoint(rect, screenPosition), out target);
+    }
+
+    private bool IsAnyActiveItemUseTargetAt(Vector2 screenPosition)
+    {
+        return dragTargetResolver != null && dragTargetResolver.ContainsActiveTarget(
+            rect => ContainsScreenPoint(rect, screenPosition));
+    }
+
+    private bool ContainsScreenPoint(RectTransform rect, Vector2 screenPosition)
+    {
+        return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPosition, canvas.worldCamera);
     }
 
     private bool IsItemUseTargetActive(Hotspot hotspot)
