@@ -21,12 +21,13 @@ public enum Room3ViewSurface
     Mirror
 }
 
-public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoom3EvidenceHost
+public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoom3EvidenceHost, IRoom3HotspotMapHost
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
 
     private Room3NavigationSurface navigationSurface;
+    private Room3HotspotMap hotspotMap;
     private Room3InventoryDropFlow inventoryDropFlow;
     private Room3LetterFlow letterFlow;
     private Room3EvidenceFlow evidenceFlow;
@@ -65,6 +66,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     public Room3ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room3ViewSurface.Overview;
     Room3Rules IRoom3SceneObjectLayerState.Rules => controller != null ? controller.Rules : null;
+    Room3Rules IRoom3HotspotMapHost.Rules => controller != null ? controller.Rules : null;
     Room3ImageLibrary IRoom3SceneObjectLayerState.Library => library;
     object IRoom3EvidenceHost.PresentationOwner => this;
     void IRoom3EvidenceHost.Navigate(Room3ViewSurface surface) => Navigate(surface);
@@ -72,6 +74,17 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     void IRoom3EvidenceHost.CloseFieldModal() => CloseFieldModal();
     void IRoom3EvidenceHost.RefreshView() => Refresh();
     void IRoom3EvidenceHost.RefreshHotspots() => RefreshHotspots();
+    void IRoom3HotspotMapHost.ShowMessage(string value) => ShowMessage(value);
+    void IRoom3HotspotMapHost.InspectLetterSource(Room3LetterSource source) => letterFlow?.OpenSourceModal(source);
+    bool IRoom3HotspotMapHost.IsCollectibleLetterVisible(Room3LetterSource source) =>
+        letterFlow != null && letterFlow.IsCollectibleLetterVisible(source);
+    void IRoom3HotspotMapHost.InspectCollectibleLetter(Room3LetterSource source) => letterFlow?.OpenLetterModal(source);
+    void IRoom3HotspotMapHost.OpenNoticeModalOrSurface() => evidenceFlow?.OpenNoticeModalOrSurface();
+    void IRoom3HotspotMapHost.OpenInterviewNoticeFromRoom() => evidenceFlow?.OpenInterviewNoticeFromRoom();
+    void IRoom3HotspotMapHost.OpenTissueModal() => evidenceFlow?.OpenTissueModal();
+    void IRoom3HotspotMapHost.OpenActivityAlbumModal() => evidenceFlow?.OpenActivityAlbumModal();
+    void IRoom3HotspotMapHost.OpenCompletedPhotoModal() => evidenceFlow?.OpenCompletedPhotoModal();
+    void IRoom3HotspotMapHost.OpenMirrorModal() => evidenceFlow?.OpenMirrorModal();
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => surfacePresentation != null ? surfacePresentation.CurrentBackgroundSprite : null;
@@ -125,7 +138,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         navigationSurface = new Room3NavigationSurface(
             imageFrame, hintText, IsRoomInteractionBlockedForHotspots, CanProcessRoomUiAction,
             surfacePresentation.GetDefaultHint, inventoryDropFlow.RegisterTarget);
-        RegisterHotspots();
+        hotspotMap = new Room3HotspotMap(navigationSurface, this);
+        hotspotMap.RegisterAll();
         if (inventory != null)
         {
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
@@ -421,54 +435,6 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             "서랍 자물쇠가 풀렸다.",
             Room3DirectionLockPresentation.Format,
             CycleDirectionLockFromButton);
-    }
-
-    private void RegisterHotspots()
-    {
-        AddHotspot(Room3ViewSurface.Overview, "GoLeftWall", 55f, 145f, 375f, 730f, "왼쪽 벽을 본다", () => Navigate(Room3ViewSurface.LeftWall));
-        AddHotspot(Room3ViewSurface.Overview, "GoCenterWall", 485f, 95f, 560f, 720f, "가운데 벽과 장식장을 본다", () => Navigate(Room3ViewSurface.CenterWall));
-        AddHotspot(Room3ViewSurface.Overview, "GoRightWall", 1085f, 145f, 395f, 730f, "오른쪽 벽을 본다", () => Navigate(Room3ViewSurface.RightWall));
-        AddHotspot(Room3ViewSurface.Overview, "GoCoffeeTable", 505f, 650f, 520f, 300f, "커피 테이블을 본다", () => Navigate(Room3ViewSurface.CoffeeTable));
-
-        AddHotspot(Room3ViewSurface.LeftWall, "LeftToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
-        AddHotspot(Room3ViewSurface.CenterWall, "CenterToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
-        AddHotspot(Room3ViewSurface.RightWall, "RightToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
-        AddHotspot(Room3ViewSurface.CoffeeTable, "CoffeeToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
-        AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
-        AddHotspot(Room3ViewSurface.CabinetLock, "CabinetLockToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
-        AddHotspot(Room3ViewSurface.DirectionLock, "DirectionLockToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.RightWall));
-        AddHotspot(Room3ViewSurface.InterviewNotice, "InterviewNoticeToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.RightWall));
-        AddHotspot(Room3ViewSurface.Mirror, "MirrorToLeft", 600f, 830f, 330f, 130f, "왼쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.LeftWall));
-
-        AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.PictureFrame));
-        AddHotspot(Room3ViewSurface.LeftWall, "GoMirror", 520f, 115f, 470f, 460f, "먼지가 낀 거울을 자세히 본다", () => Navigate(Room3ViewSurface.Mirror));
-        AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.SofaCushion));
-        AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.TvCabinetCompartment));
-        AddHotspot(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.DirectionLock), () => controller != null && !controller.Rules.IsDirectionLockRetired);
-        AddHotspot(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", () => evidenceFlow.OpenNoticeModalOrSurface(), () => controller != null && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired);
-        AddHotspot(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", () => evidenceFlow.OpenInterviewNoticeFromRoom(), () => controller != null && controller.Rules.IsDrawerUnlocked && controller.Rules.IsNoticeAcquired);
-        AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.CoffeeTableMagazine));
-        AddHotspot(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", () => evidenceFlow.OpenTissueModal(), () => controller != null && !controller.Rules.IsTissueAcquired);
-        AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.PictureFrame), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
-        AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
-        AddHotspot(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.SofaCushion), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
-        AddHotspot(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.CoffeeTableMagazine), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
-
-        AddHotspot(Room3ViewSurface.CenterWall, "GoLetterBoard", 585f, 215f, 365f, 250f, "중앙 글자판을 자세히 본다", () => Navigate(Room3ViewSurface.LetterBoard));
-        AddHotspot(Room3ViewSurface.CenterWall, "GoCabinetLock", 890f, 420f, 340f, 315f, "장식장 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.CabinetLock), () => controller != null && !controller.Rules.IsCabinetLockRetired);
-        AddHotspot(Room3ViewSurface.CenterWall, "GoActivityAlbum", 850f, 330f, 390f, 360f, "열린 장식장 속 활동 앨범을 본다", () => Navigate(Room3ViewSurface.ActivityAlbum), () => controller != null && controller.Rules.IsCabinetUnlocked);
-        AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardDropTarget", 388f, 242f, 760f, 430f, "글자 아이템을 순서대로 끌어 놓는다", () => ShowMessage("A는 고정되어 있다. 빈칸은 순서대로 채워야 한다."));
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumInvestigation", 338f, 212f, 860f, 520f, "활동 앨범의 내용을 자세히 살핀다", () => evidenceFlow.OpenActivityAlbumModal(), () => controller != null && controller.Rules.IsCabinetUnlocked);
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumCutoutDropTarget", 430f, 505f, 676f, 112f, "완성한 오래된 사진을 빈 자리에 끼운다", () => ShowMessage("빈 사진 자리다. 맞는 사진을 끌어 놓아야 한다."), () => controller != null && controller.Rules.IsCutOutDiscovered && !controller.Rules.IsCombinedPhotoPlaced);
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "CompletedPhotoHotspot", 360f, 482f, 816f, 118f, "끼워 넣은 단체 사진을 자세히 본다", () => evidenceFlow.OpenCompletedPhotoModal(), () => controller != null && controller.Rules.IsCombinedPhotoPlaced);
-        AddHotspot(Room3ViewSurface.Mirror, "MirrorCleaningDropTarget", 468f, 132f, 600f, 560f, "깨끗한 휴지로 거울을 닦는다", () => ShowMessage("먼지와 얼룩 때문에 얼굴을 알아보기 어렵다."), () => controller != null && !controller.Rules.IsMirrorCleaned);
-        AddHotspot(Room3ViewSurface.Mirror, "MirrorEvidenceHotspot", 468f, 132f, 600f, 560f, "거울 표면을 자세히 확인한다", () => evidenceFlow.OpenMirrorModal());
-    }
-
-    private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
-    {
-        navigationSurface.Register(surface, id, x, y, width, height, hint, action, enabled);
     }
 
     private void Navigate(Room3ViewSurface surface, bool remember)
