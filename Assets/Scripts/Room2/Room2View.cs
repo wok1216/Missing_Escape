@@ -47,7 +47,7 @@ public sealed class Room2View : MonoBehaviour
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
     private ContextualImageSurface<Room2ViewSurface, RectTransform> contextualSurface;
-    private InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget> dragTargetResolver;
+    private Room2InventoryDropFlow inventoryDropFlow;
 
     private Room2GameController controller;
     private InventoryManager inventory;
@@ -111,7 +111,17 @@ public sealed class Room2View : MonoBehaviour
         CreateUi();
         contextualSurface = new ContextualImageSurface<Room2ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
         contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
-        dragTargetResolver = new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget>();
+        inventoryDropFlow = new Room2InventoryDropFlow(
+            controller,
+            () => CurrentSurface,
+            () => IsFieldModalOpen,
+            ContainsScreenPoint,
+            ClearHotspotHighlights,
+            ShowMessage,
+            RefreshActiveMapping,
+            Refresh,
+            Navigate,
+            () => ActiveMappingLabel);
         RegisterHotspots();
         InstallRoom2InventoryPresentationPolicy();
         if (inventory != null)
@@ -159,28 +169,9 @@ public sealed class Room2View : MonoBehaviour
 
     public ItemUseResult UseItemOnTargetAtScreenPosition(InventoryItemType itemType, Vector2 screenPosition)
     {
-        if (!TryGetActiveItemUseTarget(itemType, screenPosition, out Room2ItemUseTarget target))
-        {
-            if (IsAnyActiveItemUseTargetAt(screenPosition))
-                ShowItemUseResult(default(Room2ItemUseTarget), ItemUseResult.WrongItem);
-            else
-                ShowMessage("그곳에는 사용할 수 없다.");
-            return ItemUseResult.WrongItem;
-        }
-
-        ItemUseResult result = controller.UseItemOnTarget(itemType, target);
-        bool showEnlargerWorkspace = target == Room2ItemUseTarget.Enlarger &&
-            (result == ItemUseResult.Success || result == ItemUseResult.AlreadyComplete) &&
-            controller.EnlargerWorkspace.IsOpen;
-        if (result == ItemUseResult.Success || result == ItemUseResult.AlreadyComplete)
-            RefreshActiveMapping();
-
-        ShowItemUseResult(target, result);
-        if (showEnlargerWorkspace)
-            Navigate(Room2ViewSurface.EnlargerReveal, CurrentSurface != Room2ViewSurface.EnlargerReveal);
-        else
-            Refresh();
-        return result;
+        return inventoryDropFlow != null
+            ? inventoryDropFlow.HandleRelease(itemType, screenPosition)
+            : ItemUseResult.WrongItem;
     }
 
     public void Navigate(Room2ViewSurface surface)
@@ -195,10 +186,7 @@ public sealed class Room2View : MonoBehaviour
 
     public bool IsDragTargetAffordanceVisible(string id)
     {
-        foreach (Hotspot hotspot in hotspots)
-            if (hotspot.id == id)
-                return hotspot.highlight.color.a >= .4f;
-        return false;
+        return inventoryDropFlow != null && inventoryDropFlow.IsAffordanceVisible(id);
     }
 
     public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
@@ -552,28 +540,10 @@ public sealed class Room2View : MonoBehaviour
 
     private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
     {
-        if (dragTargetResolver == null || hotspot == null)
+        if (inventoryDropFlow == null || hotspot == null)
             return;
 
-        if (hotspot.id == "ComputerUsbTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Computer,
-                () => IsItemUseTargetActive(hotspot), item => item == InventoryItemType.USB);
-            return;
-        }
-
-        if (hotspot.id == "SinkDrainTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Sink,
-                () => IsItemUseTargetActive(hotspot), item => item == InventoryItemType.OldMetalHook && !controller.Rules.IsSinkDrained);
-            return;
-        }
-
-        if (hotspot.id == "EnlargerPhotoTarget" || hotspot.id == "EnlargerWorkspacePhotoTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room2ItemUseTarget.Enlarger,
-                () => IsItemUseTargetActive(hotspot), item => TryGetPhotoFromItem(item, out _));
-        }
+        inventoryDropFlow.RegisterTarget(hotspot.id, hotspot.surface, hotspot.rect, hotspot.enabled);
     }
 
     private void ShowDoorExitStatus()
@@ -736,100 +706,13 @@ public sealed class Room2View : MonoBehaviour
 
     private void RefreshDragTargetAffordances(InventoryItemType itemType)
     {
-        foreach (Hotspot hotspot in hotspots)
-            hotspot.highlight.color = Color.clear;
-
-        if (dragTargetResolver == null)
-            return;
-
-        foreach (InventoryDragTarget<InventoryItemType, RectTransform, Room2ItemUseTarget> target in
-                 dragTargetResolver.GetCompatibleActiveTargets(itemType))
-        {
-            Image highlight = target.Bounds.GetComponent<Image>();
-            if (highlight != null)
-                highlight.color = new Color(.98f, .82f, .18f, .58f);
-        }
-    }
-
-    private bool TryGetActiveItemUseTarget(InventoryItemType itemType, Vector2 screenPosition, out Room2ItemUseTarget target)
-    {
-        // Inventory drags intentionally remain pointer-blocked through release so the
-        // same gesture cannot click a room hotspot. The trusted release adapter still
-        // needs to resolve the contextual drop target on that release frame.
-        if (dragTargetResolver == null)
-        {
-            target = default(Room2ItemUseTarget);
-            return false;
-        }
-
-        return dragTargetResolver.TryResolve(itemType,
-            rect => ContainsScreenPoint(rect, screenPosition), out target);
-    }
-
-    private bool IsAnyActiveItemUseTargetAt(Vector2 screenPosition)
-    {
-        return dragTargetResolver != null && dragTargetResolver.ContainsActiveTarget(
-            rect => ContainsScreenPoint(rect, screenPosition));
+        if (inventoryDropFlow != null)
+            inventoryDropFlow.RefreshAffordances(itemType);
     }
 
     private bool ContainsScreenPoint(RectTransform rect, Vector2 screenPosition)
     {
         return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPosition, canvas.worldCamera);
-    }
-
-    private bool IsItemUseTargetActive(Hotspot hotspot)
-    {
-        return hotspot.surface == CurrentSurface && !IsFieldModalOpen &&
-            (hotspot.enabled == null || hotspot.enabled());
-    }
-
-    private void ShowItemUseResult(Room2ItemUseTarget target, ItemUseResult result)
-    {
-        if (result == ItemUseResult.WrongItem)
-        {
-            ShowMessage("그 물건으로는 맞지 않는다.");
-            return;
-        }
-        if (result == ItemUseResult.MissingPrerequisite)
-        {
-            ShowMessage("아직 그 물건을 가지고 있지 않다.");
-            return;
-        }
-
-        switch (target)
-        {
-            case Room2ItemUseTarget.Computer:
-                ShowMessage(result == ItemUseResult.AlreadyComplete ? "화면의 메모를 다시 열 수 있다." : "컴퓨터 화면에 메모가 열렸다.");
-                break;
-            case Room2ItemUseTarget.Sink:
-                ShowMessage(result == ItemUseResult.AlreadyComplete ? "싱크대 물은 이미 빠져 있다." : "갈고리로 마개를 당기자 물이 빠졌다.");
-                break;
-            case Room2ItemUseTarget.Enlarger:
-                ShowMessage(!string.IsNullOrEmpty(ActiveMappingLabel) ? ActiveMappingLabel : "사진의 숫자 대응이 드러났다.");
-                break;
-        }
-    }
-
-    private static bool TryGetPhotoFromItem(InventoryItemType itemType, out Room2SinkPhoto photo)
-    {
-        switch (itemType)
-        {
-            case InventoryItemType.SinkPhoto1:
-                photo = Room2SinkPhoto.Photo1;
-                return true;
-            case InventoryItemType.SinkPhoto2:
-                photo = Room2SinkPhoto.Photo2;
-                return true;
-            case InventoryItemType.SinkPhoto3:
-                photo = Room2SinkPhoto.Photo3;
-                return true;
-            case InventoryItemType.SinkPhoto4:
-                photo = Room2SinkPhoto.Photo4;
-                return true;
-            default:
-                photo = default(Room2SinkPhoto);
-                return false;
-        }
     }
 
     private void ShowComputerMemo()
