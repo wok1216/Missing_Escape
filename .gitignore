@@ -15,6 +15,9 @@
 mono_crash.*.json
 sysinfo.txt
 
+# Agent worker lifecycle artifacts
+/.pi-worker-runs/
+
 # IDE and generated project files
 /.vs/
 /.idea/

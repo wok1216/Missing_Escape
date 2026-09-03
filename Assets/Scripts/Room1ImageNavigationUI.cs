@@ -52,7 +52,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private const float MagnifierZoom = 2.2f;
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
-    private readonly Stack<RoomView> history = new Stack<RoomView>();
+    private ContextualImageSurface<RoomView, RectTransform> contextualSurface;
 
     private Room1GameController controller;
     private InventoryManager inventory;
@@ -175,6 +175,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CreateDoorStatus();
         CreateDeskDrawerUI();
         CreateClearOverlay();
+        contextualSurface = new ContextualImageSurface<RoomView, RectTransform>(IsRoomInteractionBlockedForHotspots);
+        contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
         RegisterHotspots();
         CreateMagnifier();
 
@@ -269,6 +271,11 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         return inventory != null &&
             (inventory.ConsumedPointerDownThisFrame ||
              inventory.IsPointerOverInventory(screenPosition));
+    }
+
+    private bool IsRoomInteractionBlockedForHotspots()
+    {
+        return FieldItemOverlayOpen;
     }
 
     public void HideCollectible(InventoryItemType type)
@@ -1103,17 +1110,15 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             return;
         }
 
-        if (rememberCurrent && hasCurrentView)
-            history.Push(currentView);
-
-        currentView = nextView;
-        hasCurrentView = true;
+        contextualSurface.Navigate(nextView, rememberCurrent && hasCurrentView);
+        currentView = contextualSurface.CurrentSurface;
+        hasCurrentView = contextualSurface.HasCurrentSurface;
         sceneImage.sprite = GetSprite(nextView);
         magnifierSceneImage.sprite = sceneImage.sprite;
         magnifierHiddenImage.sprite = GetHiddenSprite(nextView);
         magnifierHiddenImage.gameObject.SetActive(magnifierHiddenImage.sprite != null);
         screenTitle.text = GetViewTitle(nextView);
-        backButton.gameObject.SetActive(history.Count > 0);
+        backButton.gameObject.SetActive(contextualSurface.CanGoBack);
         hintText.text = GetViewHint(nextView);
 
         passwordDisplayObject.SetActive(nextView == RoomView.Phone && !controller.PhoneUnlocked);
@@ -1125,11 +1130,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void GoBack()
     {
-        if (history.Count == 0)
+        if (!contextualSurface.CanGoBack)
             return;
 
-        RoomView previousView = history.Pop();
-        SetView(previousView, false);
+        CloseFieldItemOverlay();
+        contextualSurface.GoBack();
+        SetView(contextualSurface.CurrentSurface, false);
     }
 
     private Sprite GetSprite(RoomView view)
@@ -1259,6 +1265,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void ClearHotspotHighlights()
     {
+        if (contextualSurface != null)
+        {
+            contextualSurface.ClearHighlights();
+            return;
+        }
+
         foreach (Hotspot hotspot in hotspots)
         {
             if (hotspot.highlight != null)
@@ -1266,11 +1278,29 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         }
     }
 
+    private void ClearHotspotHighlightById(string id)
+    {
+        if (contextualSurface == null)
+            return;
+        foreach (ContextualImageHotspot<RoomView, RectTransform> registered in contextualSurface.AllHotspots)
+        {
+            if (registered.Id != id)
+                continue;
+            Hotspot hotspot = registered.Metadata as Hotspot;
+            if (hotspot != null && hotspot.highlight != null)
+                hotspot.highlight.color = Color.clear;
+            return;
+        }
+    }
+
     private bool IsHotspotEnabled(Hotspot hotspot)
     {
-        return hotspot.view == currentView &&
-               hotspot.rect.gameObject.activeInHierarchy &&
-               (hotspot.isEnabled == null || hotspot.isEnabled());
+        if (contextualSurface == null || !hotspot.rect.gameObject.activeInHierarchy)
+            return false;
+        foreach (ContextualImageHotspot<RoomView, RectTransform> registered in contextualSurface.AllHotspots)
+            if (ReferenceEquals(registered.Metadata, hotspot))
+                return contextualSurface.IsHotspotActive(registered);
+        return false;
     }
 
     private void ToggleMagnifier()
@@ -1389,7 +1419,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         Func<bool> isEnabled = null,
         Image highlight = null)
     {
-        hotspots.Add(new Hotspot
+        Hotspot hotspot = new Hotspot
         {
             view = view,
             rect = rect,
@@ -1397,7 +1427,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             hoverText = hoverText,
             action = action,
             isEnabled = isEnabled
-        });
+        };
+        hotspots.Add(hotspot);
+        contextualSurface.RegisterHotspot(new ContextualImageHotspot<RoomView, RectTransform>(
+            view, $"{view}:{hotspots.Count - 1}", rect, isEnabled, action, hotspot));
     }
 
     private IEnumerator HideMessageAfterDelay()

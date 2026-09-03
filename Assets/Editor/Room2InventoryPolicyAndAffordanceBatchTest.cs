@@ -243,9 +243,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
 
     private static int HistoryDepth(Room2View view)
     {
-        return ((System.Collections.ICollection)typeof(Room2View)
-            .GetField("history", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-            .GetValue(view)).Count;
+        return view.HistoryDepth;
     }
 
     private static bool IsControlActive(Transform root, string objectName)
