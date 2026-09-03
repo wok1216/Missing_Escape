@@ -325,41 +325,25 @@ public sealed class Room2View : MonoBehaviour
 
     private void RegisterHotspots()
     {
-        AddHotspot(Room2ViewSurface.Overview, "ComputerArea", 45f, 475f, 455f, 320f, "컴퓨터 주변을 자세히 본다", () => Navigate(Room2ViewSurface.ComputerArea));
-        AddHotspot(Room2ViewSurface.Overview, "SinkArea", 900f, 500f, 450f, 330f, "싱크대와 확대기를 본다", () => Navigate(Room2ViewSurface.SinkArea));
-        AddHotspot(Room2ViewSurface.Overview, "DoorArea", 575f, 300f, 275f, 500f, "철문 쪽으로 간다", () => Navigate(Room2ViewSurface.DoorCloseup));
-        AddHotspot(Room2ViewSurface.Overview, "FloorHook", 760f, 925f, 320f, 115f, "바닥의 금속 고리를 확인한다", () => BeginCollection(Room2FieldChoice.Hook), () => !controller.Rules.HasHook);
-
-        AddHotspot(Room2ViewSurface.ComputerArea, "ComputerCloseup", 150f, 145f, 355f, 245f, "컴퓨터 화면을 가까이 본다", () => Navigate(Room2ViewSurface.ComputerCloseup));
-        AddHotspot(Room2ViewSurface.ComputerArea, "Drawer", 730f, 455f, 365f, 330f, "서랍을 열어 본다", () => { controller.ToggleDrawer(); Refresh(); });
-        AddHotspot(Room2ViewSurface.ComputerArea, "DrawerRightPhoto", 805f, 570f, 150f, 120f, "열린 서랍 안의 사진 조각", () => BeginCollection(Room2FieldChoice.RightOldPhotoPiece), () => controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
-
-        AddHotspot(Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 215f, 600f, 365f, 170f, "USB를 이곳에 끌어 놓으면 컴퓨터의 메모를 열 수 있다", () => ShowMessage("인벤토리의 USB를 이곳으로 끌어 놓자."), () => !controller.Rules.IsMemoAvailable);
-        AddHotspot(Room2ViewSurface.ComputerCloseup, "ComputerMemo", 220f, 110f, 760f, 430f, "화면의 메모를 읽는다", ShowComputerMemo, () => controller.Rules.IsMemoAvailable);
-
-        AddHotspot(Room2ViewSurface.SinkArea, "SinkCloseup", 155f, 545f, 500f, 300f, "물이 찬 싱크대를 자세히 본다", () => Navigate(Room2ViewSurface.SinkCloseup));
-        AddHotspot(Room2ViewSurface.SinkArea, "EnlargerCloseup", 875f, 210f, 410f, 610f, "확대기를 자세히 본다", () => Navigate(Room2ViewSurface.EnlargerCloseup));
-
-        AddHotspot(Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => ShowMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
-        AddHotspot(Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => BeginCollection(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
-
-        AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerObjectChoice", 905f, 355f, 380f, 245f, "확대기를 확인하거나 사용한다", () => BeginCollection(Room2FieldChoice.EnlargerObject));
-        AddHotspot(Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 635f, 380f, 250f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => BeginCollection(Room2FieldChoice.EnlargerObject));
-        AddHotspot(Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 이 바닥에 끌어 놓아 바꿔 본다", () => ShowMessage(string.IsNullOrEmpty(ActiveMappingLabel) ? "사진을 올릴 빈 바닥이다." : ActiveMappingLabel));
-
-        AddHotspot(Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => Navigate(Room2ViewSurface.Keypad));
-        AddHotspot(Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
+        Room2HotspotMap hotspotMap = new Room2HotspotMap(
+            controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel);
+        hotspotMap.RegisterAll(AddHotspot);
     }
 
-    private void AddHotspot(Room2ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
+    private void AddHotspot(Room2HotspotDefinition definition)
     {
+        Room2ViewSurface surface = definition.Surface;
+        string id = definition.Id;
+        string hint = definition.Hint;
+        Action action = definition.Action;
+        Func<bool> enabled = definition.Enabled;
         GameObject go = new GameObject("Hotspot_" + surface + "_" + id, typeof(RectTransform), typeof(Image), typeof(Button), typeof(EventTrigger));
         go.transform.SetParent(imageFrame, false);
         RectTransform rect = go.GetComponent<RectTransform>();
         Image image = go.GetComponent<Image>();
         image.color = Color.clear;
         image.raycastTarget = true;
-        SetPixelRect(rect, x, y, width, height);
+        SetPixelRect(rect, definition.X, definition.Y, definition.Width, definition.Height);
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
         Hotspot hotspot = new Hotspot { surface = surface, id = id, rect = rect, button = button, highlight = image, enabled = enabled, action = action, hint = hint };
@@ -383,23 +367,6 @@ public sealed class Room2View : MonoBehaviour
             return;
 
         inventoryDropFlow.RegisterTarget(hotspot.id, hotspot.surface, hotspot.rect, hotspot.enabled);
-    }
-
-    private void ShowDoorExitStatus()
-    {
-        if (!controller.Rules.IsExitUnlocked)
-        {
-            ShowMessage("문은 아직 잠겨 있다.");
-            return;
-        }
-
-        Room2OnwardResult eligibility = controller.CheckOnwardEligibility();
-        if (eligibility == Room2OnwardResult.MissingLeftPiece)
-            ShowMessage("문은 열렸지만 ROOM1의 왼쪽 사진 조각이 필요하다.");
-        else if (eligibility == Room2OnwardResult.MissingRightPiece)
-            ShowMessage("문은 열렸지만 서랍의 오른쪽 사진 조각을 챙겨야 한다.");
-        else
-            ShowMessage("ROOM2 완료. 두 사진 조각을 가지고 ROOM3로 진행할 준비가 되었다.");
     }
 
     private void Navigate(Room2ViewSurface surface, bool remember)
@@ -514,11 +481,6 @@ public sealed class Room2View : MonoBehaviour
     private bool ContainsScreenPoint(RectTransform rect, Vector2 screenPosition)
     {
         return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPosition, canvas.worldCamera);
-    }
-
-    private void ShowComputerMemo()
-    {
-        ShowMessage("① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다. ② X와 Z는 연달아 죽지 않았다. ③ Y와 Z는 연달아 죽지 않았다. ④ W가 죽었을 때 X와 Y는 모두 살아 있었다.");
     }
 
     private void CloseFieldModal()
