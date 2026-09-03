@@ -30,23 +30,10 @@ public enum Room2FieldChoice
 
 public sealed class Room2View : MonoBehaviour
 {
-    private sealed class Hotspot
-    {
-        public Room2ViewSurface surface;
-        public string id;
-        public RectTransform rect;
-        public Button button;
-        public Image highlight;
-        public Func<bool> enabled;
-        public Action action;
-        public string hint;
-    }
-
     private const float ImageWidth = 1402f;
     private const float ImageHeight = 1122f;
 
-    private readonly List<Hotspot> hotspots = new List<Hotspot>();
-    private ContextualImageSurface<Room2ViewSurface, RectTransform> contextualSurface;
+    private Room2NavigationSurface navigationSurface;
     private Room2FieldChoiceFlow fieldChoiceFlow;
     private Room2InventoryDropFlow inventoryDropFlow;
 
@@ -67,7 +54,7 @@ public sealed class Room2View : MonoBehaviour
     private bool roomPointerGestureBlocked;
     private bool ownsPhonePresentationOverride;
 
-    public Room2ViewSurface CurrentSurface { get; private set; }
+    public Room2ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room2ViewSurface.Overview;
     public Room2FieldChoice PendingChoice => fieldChoiceFlow != null ? fieldChoiceFlow.PendingChoice : Room2FieldChoice.None;
     public bool IsDrawerVisualOpen => controller != null && controller.IsDrawerOpen;
     public bool IsSinkDrainedVisual => controller != null && controller.Rules.IsSinkDrained;
@@ -89,9 +76,9 @@ public sealed class Room2View : MonoBehaviour
         library != null && library.EnlargerResultFor(photo) == null;
     public string MessageText => message != null ? message.text : string.Empty;
     public string KeypadInputText => keypadPanel != null ? keypadPanel.InputText : string.Empty;
-    public IReadOnlyList<string> ActiveHotspotIds => GetActiveHotspotIds();
+    public IReadOnlyList<string> ActiveHotspotIds => navigationSurface != null ? navigationSurface.ActiveHotspotIds : Array.Empty<string>();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
-    public int HistoryDepth => contextualSurface != null ? contextualSurface.HistoryDepth : 0;
+    public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
 
     public void Initialize(Room2GameController roomController, InventoryManager inventoryManager, Room2ImageLibrary imageLibrary)
     {
@@ -101,8 +88,6 @@ public sealed class Room2View : MonoBehaviour
         surfacePresentation = new Room2SurfacePresentation(controller, library);
         CreateUi();
         fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh, Navigate);
-        contextualSurface = new ContextualImageSurface<Room2ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
-        contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
         inventoryDropFlow = new Room2InventoryDropFlow(
             controller,
             () => CurrentSurface,
@@ -114,6 +99,13 @@ public sealed class Room2View : MonoBehaviour
             Refresh,
             Navigate,
             () => ActiveMappingLabel);
+        navigationSurface = new Room2NavigationSurface(
+            imageFrame,
+            hintText,
+            IsRoomInteractionBlockedForHotspots,
+            CanProcessRoomUiAction,
+            surfacePresentation.GetDefaultHint,
+            inventoryDropFlow.RegisterTarget);
         RegisterHotspots();
         InstallRoom2InventoryPresentationPolicy();
         if (inventory != null)
@@ -188,17 +180,7 @@ public sealed class Room2View : MonoBehaviour
 
     public bool ActivateHotspot(string id)
     {
-        for (int i = hotspots.Count - 1; i >= 0; i--)
-        {
-            Hotspot hotspot = hotspots[i];
-            if (hotspot.id == id && IsHotspotActive(hotspot))
-            {
-                hotspot.action();
-                return true;
-            }
-        }
-
-        return false;
+        return navigationSurface != null && navigationSurface.Activate(id);
     }
 
     public void Refresh()
@@ -327,63 +309,22 @@ public sealed class Room2View : MonoBehaviour
     {
         Room2HotspotMap hotspotMap = new Room2HotspotMap(
             controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel);
-        hotspotMap.RegisterAll(AddHotspot);
-    }
-
-    private void AddHotspot(Room2HotspotDefinition definition)
-    {
-        Room2ViewSurface surface = definition.Surface;
-        string id = definition.Id;
-        string hint = definition.Hint;
-        Action action = definition.Action;
-        Func<bool> enabled = definition.Enabled;
-        GameObject go = new GameObject("Hotspot_" + surface + "_" + id, typeof(RectTransform), typeof(Image), typeof(Button), typeof(EventTrigger));
-        go.transform.SetParent(imageFrame, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        Image image = go.GetComponent<Image>();
-        image.color = Color.clear;
-        image.raycastTarget = true;
-        SetPixelRect(rect, definition.X, definition.Y, definition.Width, definition.Height);
-        Button button = go.GetComponent<Button>();
-        button.targetGraphic = image;
-        Hotspot hotspot = new Hotspot { surface = surface, id = id, rect = rect, button = button, highlight = image, enabled = enabled, action = action, hint = hint };
-        button.onClick.AddListener(() => { if (IsHotspotActive(hotspot) && CanProcessRoomUiAction()) action(); });
-        contextualSurface.RegisterHotspot(new ContextualImageHotspot<Room2ViewSurface, RectTransform>(
-            surface, id, rect, enabled, action, hotspot));
-        EventTrigger trigger = go.GetComponent<EventTrigger>();
-        EventTrigger.Entry enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        enter.callback.AddListener(_ => { if (IsHotspotActive(hotspot)) { image.color = new Color(.95f, .72f, .25f, .16f); hintText.text = hint; } });
-        trigger.triggers.Add(enter);
-        EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-        exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = surfacePresentation.GetDefaultHint(surface); });
-        trigger.triggers.Add(exit);
-        hotspots.Add(hotspot);
-        RegisterInventoryDragTargetIfApplicable(hotspot);
-    }
-
-    private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
-    {
-        if (inventoryDropFlow == null || hotspot == null)
-            return;
-
-        inventoryDropFlow.RegisterTarget(hotspot.id, hotspot.surface, hotspot.rect, hotspot.enabled);
+        hotspotMap.RegisterAll(navigationSurface.Register);
     }
 
     private void Navigate(Room2ViewSurface surface, bool remember)
     {
         CloseFieldModal();
-        contextualSurface.Navigate(surface, remember);
-        CurrentSurface = contextualSurface.CurrentSurface;
+        navigationSurface.Navigate(surface, remember);
         Refresh();
     }
 
     private void GoBack()
     {
-        if (!contextualSurface.CanGoBack)
+        if (navigationSurface == null || !navigationSurface.CanGoBack)
             return;
         bool leavingWorkspace = CurrentSurface == Room2ViewSurface.EnlargerReveal;
-        contextualSurface.GoBack();
-        CurrentSurface = contextualSurface.CurrentSurface;
+        navigationSurface.GoBack();
         if (leavingWorkspace)
             controller.CloseEnlargerWorkspace();
         CloseFieldModal();
@@ -392,23 +333,8 @@ public sealed class Room2View : MonoBehaviour
 
     private void RefreshHotspots()
     {
-        foreach (Hotspot hotspot in hotspots)
-        {
-            bool active = IsHotspotActive(hotspot);
-            hotspot.button.gameObject.SetActive(active);
-            hotspot.highlight.color = Color.clear;
-        }
-        backButton.gameObject.SetActive(contextualSurface.CanGoBack && !IsFieldModalOpen);
-    }
-
-    private bool IsHotspotActive(Hotspot hotspot)
-    {
-        if (contextualSurface == null)
-            return false;
-        foreach (ContextualImageHotspot<Room2ViewSurface, RectTransform> registered in contextualSurface.AllHotspots)
-            if (ReferenceEquals(registered.Metadata, hotspot))
-                return contextualSurface.IsHotspotActive(registered);
-        return false;
+        navigationSurface?.Refresh();
+        backButton.gameObject.SetActive(navigationSurface != null && navigationSurface.CanGoBack && !IsFieldModalOpen);
     }
 
     private bool CanProcessRoomUiAction()
@@ -423,16 +349,6 @@ public sealed class Room2View : MonoBehaviour
     private bool IsRoomInteractionBlockedForHotspots()
     {
         return IsFieldModalOpen || roomPointerGestureBlocked;
-    }
-
-    private IReadOnlyList<string> GetActiveHotspotIds()
-    {
-        List<string> active = new List<string>();
-        if (contextualSurface == null)
-            return active;
-        foreach (ContextualImageHotspot<Room2ViewSurface, RectTransform> hotspot in contextualSurface.ActiveHotspots)
-            active.Add(hotspot.Id);
-        return active;
     }
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)
@@ -496,29 +412,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void ClearHotspotHighlights()
     {
-        if (contextualSurface != null)
-        {
-            contextualSurface.ClearHighlights();
-            return;
-        }
-
-        foreach (Hotspot hotspot in hotspots)
-            hotspot.highlight.color = Color.clear;
-    }
-
-    private void ClearHotspotHighlightById(string id)
-    {
-        if (contextualSurface == null)
-            return;
-        foreach (ContextualImageHotspot<Room2ViewSurface, RectTransform> registered in contextualSurface.AllHotspots)
-        {
-            if (registered.Id != id)
-                continue;
-            Hotspot hotspot = registered.Metadata as Hotspot;
-            if (hotspot != null)
-                hotspot.highlight.color = Color.clear;
-            return;
-        }
+        navigationSurface?.ClearHighlights();
     }
 
     private Image CreateImage(RectTransform parent, string name, Color color, bool raycastTarget)
