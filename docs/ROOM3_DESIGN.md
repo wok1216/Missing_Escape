@@ -1,15 +1,15 @@
 # ROOM3 Unity Implementation Design
 
-**Status:** Candidate Design for implementation review. This Design realizes `docs/ROOM3_SPEC.md` without changing observable outcomes.
+**Status:** Approved for implementation. This Design realizes the asset-aligned `docs/ROOM3_SPEC.md`.
 
 ## 1. Input binding and authority
 
 Controlling input was verified before drafting:
 
 - Path: `docs/ROOM3_SPEC.md`
-- Commit: `9e47945ff4a244d5f69463900640d55a1868b6b6`
-- Working-tree sha256: `526b0c782a66ab6056a1937e601ed08801c5f60cb9d694fa0b5f1abb24785e96`
-- `git show 9e47945:docs/ROOM3_SPEC.md | sha256sum`: `526b0c782a66ab6056a1937e601ed08801c5f60cb9d694fa0b5f1abb24785e96`
+- Commit: `3f61e2f1a4eea587410c0253fa4cb137140d3f9f`
+- Working-tree sha256: `fde514fa0a160eb049f5bea74deb0fda2ad39ebf5c0c73c4cb869ca749942829`
+- `git show 3f61e2f:docs/ROOM3_SPEC.md | sha256sum`: `fde514fa0a160eb049f5bea74deb0fda2ad39ebf5c0c73c4cb869ca749942829`
 - Branch inspected: `room2-minju`
 
 `ROOM3_SPEC.md` is the only product authority for this Design. Existing ROOM1/ROOM2 code and tests are implementation evidence only. `docs/ROOM2_ROOM3_IMPLEMENTATION_PLAN.md` is known stale for ROOM3 and must not override the Spec.
@@ -27,7 +27,7 @@ Controlling input was verified before drafting:
 
 - No ROOM4 gameplay design for the notice.
 - No timer/save/load/persistence redesign; only integration seams are named.
-- No final production art, ads, real scene transition implementation, or universal room-object base class.
+- No blocking final-art pass, ads, real scene transition implementation, or universal room-object base class. Supplied art is used where compatible; missing or unsuitable art receives a localized rough render and enters the later asset-request list.
 - No changes to ROOM1/ROOM2 observable outcomes or puzzle meaning. Shared-mechanism extraction may refactor their code and tests while preserving behavior; ROOM1/ROOM2 assets, settings, `.vscode/`, `Ghost_Game.slnx`, and the Spec remain unchanged.
 
 ## 3. Architecture and ownership
@@ -106,7 +106,7 @@ Use explicit typed state instead of stringly progress facts.
 | Place combined photo | Cut-out discovered; combined carried | Remove combined item; placed = true; completed photo available | Separate piece/wrong item/wrong target -> no mutation |
 | Inspect completed photo | Combined photo placed | Completed photo inspected = true; gaze clue inspectable; if mirror evidence already inspected, face-match established | Before placed -> no gaze solution |
 | Change direction lock | Drawer not unlocked and target not retired | Shared `CyclingLock` advances/reverses one position; auto-evaluates | Retired/unlocked -> ignored/refused without relock |
-| Direction lock reaches `→↓←↑` | Exact value | Drawer unlocked = true; direction target retired = true; unlock feedback event | Any other value remains adjustable |
+| Direction lock reaches `←↑↓→←` | Exact five-position value | Drawer unlocked = true; direction target retired = true; unlock feedback event | Any other value remains adjustable |
 | Collect notice | Drawer unlocked; not already acquired | Add notice once; notice acquired = true | Locked -> `MissingPrerequisite`; duplicate -> `AlreadyComplete` |
 | Collect tissue | Tissue not already acquired/consumed | Add tissue once; tissue acquired = true | Duplicate -> `AlreadyComplete` |
 | Use tissue on mirror | Owns tissue; mirror not cleaned | Remove tissue; tissue consumed = true; mirror cleaned = true | Wrong target or missing tissue -> no mutation |
@@ -175,7 +175,7 @@ For letter hiding objects, background art must not own truth. Each source object
 - source presentation: unmoved/moved or closed/open Sprite variant or localized patch chosen from Controller state while keeping the same hotspot coordinates;
 - content item layer: letter Sprite/hotspot visible only when revealed and not acquired/fixed.
 
-Clicking a source opens the shared field modal. Cushion, magazine, and frame use `확인한다 / 움직인다 / 취소`; the TV compartment uses `확인한다 / 연다 / 취소`. The successful action changes the persistent source state and reveals the letter. Acquiring a letter hides only the content item layer; the source presentation remains moved/open.
+Clicking a source opens the shared field modal. Cushion, magazine, and frame use `확인한다 / 움직인다 / 취소`; the TV compartment uses `확인한다 / 연다 / 취소`. The Controller mapping follows the supplied art exactly: frame reveals `L`, TV compartment reveals `B`, cushion reveals `U`, and magazine reveals `M`. The successful action changes the persistent source state and reveals the letter. Acquiring a letter hides only the content item layer; the source presentation remains moved/open.
 
 ### Field choice modal
 
@@ -241,8 +241,8 @@ Design-owned concrete choices:
 Design-owned concrete choices:
 
 - Candidate pool/order: use the same directional order everywhere: `Up, Right, Down, Left`.
-- Solution: `Right, Down, Left, Up` (`→ ↓ ← ↑`).
-- Initial value: `Up, Up, Up, Up` (deterministic and not solution).
+- Five-position solution: `Left, Up, Down, Right, Left` (`← ↑ ↓ → ←`), matching the supplied five-slot lock and the five-person left-to-right gaze clue.
+- Initial value: `Up, Up, Up, Up, Up` (deterministic and not solution).
 - Controls: the same vertical drag/swipe plus upper/lower click fallback as the cabinet lock.
 - Evaluation, feedback, and retired behavior match the cabinet adapter but report `DrawerUnlockedNow`.
 
@@ -294,22 +294,24 @@ Clear the override on destroy, following ROOM2's phone override pattern. Do not 
 
 `Room3ImageLibrary` should be a `ScriptableObject` with replaceable slots only. Null art must not block a playable placeholder.
 
-Suggested slots:
+Bind supplied art from `Assets/Art/Room3/` where available:
 
-- Stable whole-surface backgrounds: overview, board closeup, cabinet area, album page, drawer area, mirror area, calendar, and exit.
-- State variants or localized overlays with identical framing/hotspot geometry: cabinet locked/unlocked, album empty/completed, drawer locked/open, mirror dirty/clean, exit closed/open.
-- Source-object variants/patches: cushion moved, magazine moved, frame moved, TV compartment open. Sprite selection presents Controller state; it never determines progress.
-- Letter item sprites: L, B, U, M.
-- Inventory sprites: combined old photo, tissue, notice.
-- Lock glyph font or text style for letters/directions.
-- Arrow sprites for lock/calendar previous/next controls; null falls back to text arrows `‹`/`›` and direction glyphs `↑→↓←`.
-- Feedback optional hooks: unlock flash/sound references may be null.
+- Stable surfaces and state views: `Views/Overview`, `LeftWall`, `CenterWall`, `RightWall`, `CoffeeTable`, `LetterBoard`, `Album`, and `Locks`.
+- Source state views: frame→`L` and cushion→`U` under `LeftWall`; TV compartment→`B` under `RightWall`; magazine→`M` under `CoffeeTable`.
+- Board progression: supplied `A`, `AL`, `ALB`, `ALBU`, and `ALBUM` whole-surface variants.
+- Runtime controls use the blank five-position cabinet lock, blank five-position direction lock, and blank calendar backgrounds; glyphs remain Controller/View-owned overlays.
+- `Layers/Interactables` and `Layers/Letters` provide independently controllable source/content layers where a whole-state image is unsuitable.
+- `Items/room3_combined_old_photo.png` is usable; the tissue source remains unsuitable until its white background is removed.
+- `Reference/PrefilledControls` is visual reference only and must not be bound as live lock state.
+- Feedback hooks may remain null.
+
+Missing-final-art registry for the post-functional request: clean mirror, student interview notice, open exit, transparent tissue item, and any rough-rendered state discovered during player-path QA.
 
 Null-art behavior:
 
 - Surface background null -> render a dark panel with the surface title.
-- Patch sprite null -> render labeled translucent placeholder.
-- Inventory sprite null -> item still appears by label in inventory.
+- Patch sprite null or known-unsuitable -> render a labeled translucent placeholder localized to the object bounds.
+- Inventory sprite null or known-unsuitable -> item still appears by label in inventory with a simple generated icon.
 - Font null -> use runtime dynamic Korean-capable font selection already proven in ROOM2.
 - Arrow sprite null -> use text arrows.
 
@@ -323,7 +325,7 @@ Refusals must be observable but not revealing. Use stable message categories:
 - Locked object: `잠겨 있다.`
 - Calendar wrong date: no success feedback; optionally `아직 문은 열리지 않는다.`
 
-Do not show hidden answer strings before the player has earned them. `ALBUM`, `→ ↓ ← ↑`, and the actual interview date may appear only through their earned surfaces/items or controls set by the player.
+Do not show hidden answer strings before the player has earned them. `ALBUM`, `← ↑ ↓ → ←`, and the actual interview date may appear only through their earned surfaces/items or controls set by the player.
 
 ## 15. Test strategy
 
@@ -346,7 +348,7 @@ Add an editor smoke that starts with both actual old-photo pieces carried and ex
 4. Inspect album/cut-out.
 5. Combine old-photo pieces and place combined photo.
 6. Inspect completed photo/gaze.
-7. Solve direction lock.
+7. Solve the five-position direction lock.
 8. Acquire/reinspect notice.
 9. Set `2019/05/17` and verify closed; set `2019/05/20` and verify open/completion placeholder.
 
@@ -375,7 +377,7 @@ Manual QA should capture visible evidence, not success logs alone:
 - Cabinet lock has exactly nine candidates per position, initial `CDERC`, and no full alphabet.
 - Album title/page/cut-out identity, post-discovery photo combination, and sink-photo refusal.
 - Direction clue absent before completed photo and present after completed photo inspection.
-- Direction lock auto-unlocks and retires.
+- The five-position direction lock reaches `←↑↓→←`, auto-unlocks, and retires.
 - Notice dates are labeled distinctly and reinspectable.
 - Mirror branch works in both orders and does not gate exit.
 - Calendar creation date stays closed; actual date opens exit automatically.
@@ -409,7 +411,7 @@ These remain explicit seams and must not block standalone ROOM3 placeholder play
 - Shared timer behavior, if any.
 - Real ROOM4 transition implementation.
 - Later-room use or non-use of the interview notice.
-- Final art/audio/animation production.
+- Final art/audio/animation production and the post-functional missing-asset request.
 - Save/load serialization.
 - Advertisement/rewarded-ad hint systems.
 
@@ -426,8 +428,8 @@ Standalone placeholder behavior: when exit is open and used, show `ROOM3 완료.
 | §6.2 Cabinet lock | Shared cycling lock, nine candidates, decoys `C/D/E/R`, initial `CDERC`, auto-unlock/retire |
 | §6.3 Album discovery | Cabinet-unlocked album surface sets cut-out discovered and reinspection facts |
 | §6.4 Old photos | ROOM3-owned combination policy gated by cut-out discovery; sink photos rejected; placement consumes combined item only |
-| §6.5 Gaze clue | Completed-photo inspection exposes `→ ↓ ← ↑` and remains reinspectable |
-| §6.6 Direction lock | Second cycling-lock adapter with directions, initial `↑↑↑↑`, auto-unlock/retire |
+| §6.5 Gaze clue | Completed-photo inspection exposes the five-person left-to-right sequence `← ↑ ↓ → ←` and remains reinspectable |
+| §6.6 Direction lock | Second cycling-lock adapter with five positions, initial `↑↑↑↑↑`, auto-unlock/retire |
 | §6.7 Notice | `StudentInterviewNotice` one-time inventory item with ROOM3-scoped readable presentation |
 | §6.8 Mirror | Separate cleaned/evidence/photo/match facts support either branch order and non-gating exit |
 | §6.9 Calendar/exit | Year/month/day controls, `2019/05/17` trap closed, `2019/05/20` auto-opens |
