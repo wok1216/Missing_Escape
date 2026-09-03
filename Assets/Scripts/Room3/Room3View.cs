@@ -28,6 +28,7 @@ public sealed class Room3View : MonoBehaviour
 
     private Room3NavigationSurface navigationSurface;
     private Room3InventoryDropFlow inventoryDropFlow;
+    private Room3LetterFlow letterFlow;
     private Room3GameController controller;
     private InventoryManager inventory;
     private Room3ImageLibrary library;
@@ -119,6 +120,17 @@ public sealed class Room3View : MonoBehaviour
         inventory = inventoryManager;
         library = imageLibrary;
         CreateUi();
+        letterFlow = new Room3LetterFlow(controller, () => library, fieldChoiceModal, ShowMessage, CloseFieldModal, Refresh, RefreshHotspots);
+        letterFlow.BindSourceLayers(
+            pictureFrameLayer, pictureFramePlaceholderLabel,
+            sofaCushionLayer, sofaCushionPlaceholderLabel,
+            tvCabinetLayer, tvCabinetPlaceholderLabel,
+            magazineLayer, magazinePlaceholderLabel);
+        letterFlow.BindLetterLayers(
+            letterLLayer, letterLPlaceholderLabel,
+            letterBLayer, letterBPlaceholderLabel,
+            letterULayer, letterUPlaceholderLabel,
+            letterMLayer, letterMPlaceholderLabel);
         inventoryDropFlow = new Room3InventoryDropFlow(
             controller,
             () => CurrentSurface,
@@ -214,29 +226,9 @@ public sealed class Room3View : MonoBehaviour
             fieldChoiceModal.InvokeAction(index);
     }
 
-    public bool IsSourceLayerVisible(Room3LetterSource source)
-    {
-        switch (source)
-        {
-            case Room3LetterSource.PictureFrame: return IsLayerOrPlaceholderVisible(pictureFrameLayer, pictureFramePlaceholderLabel);
-            case Room3LetterSource.SofaCushion: return IsLayerOrPlaceholderVisible(sofaCushionLayer, sofaCushionPlaceholderLabel);
-            case Room3LetterSource.TvCabinetCompartment: return IsLayerOrPlaceholderVisible(tvCabinetLayer, tvCabinetPlaceholderLabel);
-            case Room3LetterSource.CoffeeTableMagazine: return IsLayerOrPlaceholderVisible(magazineLayer, magazinePlaceholderLabel);
-            default: return false;
-        }
-    }
+    public bool IsSourceLayerVisible(Room3LetterSource source) => letterFlow != null && letterFlow.IsSourceLayerVisible(source);
 
-    public bool IsLetterLayerVisible(Room3BoardLetter letter)
-    {
-        switch (letter)
-        {
-            case Room3BoardLetter.L: return IsLayerOrPlaceholderVisible(letterLLayer, letterLPlaceholderLabel);
-            case Room3BoardLetter.B: return IsLayerOrPlaceholderVisible(letterBLayer, letterBPlaceholderLabel);
-            case Room3BoardLetter.U: return IsLayerOrPlaceholderVisible(letterULayer, letterUPlaceholderLabel);
-            case Room3BoardLetter.M: return IsLayerOrPlaceholderVisible(letterMLayer, letterMPlaceholderLabel);
-            default: return false;
-        }
-    }
+    public bool IsLetterLayerVisible(Room3BoardLetter letter) => letterFlow != null && letterFlow.IsLetterLayerVisible(letter);
 
     public bool IsLetterBoardTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("LetterBoardDropTarget");
     public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
@@ -309,8 +301,8 @@ public sealed class Room3View : MonoBehaviour
         return IsDirectionLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
     }
 
-    public Sprite CurrentLetterBoardSprite => GetLetterBoardSprite();
-    public string BoardProgressText => GetBoardProgressText();
+    public Sprite CurrentLetterBoardSprite => letterFlow != null ? letterFlow.GetBoardSprite() : null;
+    public string BoardProgressText => letterFlow != null ? letterFlow.GetBoardProgressText() : string.Empty;
 
     public void OpenTestModal()
     {
@@ -584,19 +576,19 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.InterviewNotice, "InterviewNoticeToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.RightWall));
         AddHotspot(Room3ViewSurface.Mirror, "MirrorToLeft", 600f, 830f, 330f, 130f, "왼쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.LeftWall));
 
-        AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.PictureFrame));
+        AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.PictureFrame));
         AddHotspot(Room3ViewSurface.LeftWall, "GoMirror", 520f, 115f, 470f, 460f, "먼지가 낀 거울을 자세히 본다", () => Navigate(Room3ViewSurface.Mirror));
-        AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.SofaCushion));
-        AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.TvCabinetCompartment));
+        AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.SofaCushion));
+        AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.TvCabinetCompartment));
         AddHotspot(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.DirectionLock), () => controller != null && !controller.Rules.IsDirectionLockRetired);
         AddHotspot(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", OpenNoticeModalOrSurface, () => controller != null && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired);
         AddHotspot(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", () => OpenInterviewNoticeFromRoom(), () => controller != null && controller.Rules.IsDrawerUnlocked && controller.Rules.IsNoticeAcquired);
-        AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.CoffeeTableMagazine));
+        AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.CoffeeTableMagazine));
         AddHotspot(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", OpenTissueModal, () => controller != null && !controller.Rules.IsTissueAcquired);
-        AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.PictureFrame), () => IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
-        AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
-        AddHotspot(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.SofaCushion), () => IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
-        AddHotspot(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.CoffeeTableMagazine), () => IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
+        AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.PictureFrame), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
+        AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
+        AddHotspot(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.SofaCushion), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
+        AddHotspot(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.CoffeeTableMagazine), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
 
         AddHotspot(Room3ViewSurface.CenterWall, "GoLetterBoard", 585f, 215f, 365f, 250f, "중앙 글자판을 자세히 본다", () => Navigate(Room3ViewSurface.LetterBoard));
         AddHotspot(Room3ViewSurface.CenterWall, "GoCabinetLock", 890f, 420f, 340f, 315f, "장식장 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.CabinetLock), () => controller != null && !controller.Rules.IsCabinetLockRetired);
@@ -612,51 +604,6 @@ public sealed class Room3View : MonoBehaviour
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
     {
         navigationSurface.Register(surface, id, x, y, width, height, hint, action, enabled);
-    }
-
-    private void OpenLetterSourceModal(Room3LetterSource source)
-    {
-        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        string actionLabel = source == Room3LetterSource.TvCabinetCompartment ? "연다" : "움직인다";
-        fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
-            "확인한다", () => { ShowMessage(GetInspectSourceMessage(source)); CloseFieldModal(); },
-            actionLabel, () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void OpenLetterModal(Room3LetterSource source)
-    {
-        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        fieldChoiceModal.Bind("글자 " + letter, "작은 글자 조각이 드러나 있다.",
-            "확인한다", () => { ShowMessage("글자 " + letter + " 조각이다."); CloseFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireLetter(source); ShowAcquireResult(letter, result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void ShowSourceActionResult(Room3LetterSource source, Room3BoardLetter letter, Room3ActionResult result)
-    {
-        if (result == Room3ActionResult.Success)
-            ShowMessage(GetSourceActionMessage(source) + " 글자 " + letter + "가 드러났다.");
-        else if (result == Room3ActionResult.AlreadyComplete)
-            ShowMessage("이미 확인한 곳이다.");
-        else
-            ShowMessage("지금은 처리할 수 없다.");
-    }
-
-    private void ShowAcquireResult(Room3BoardLetter letter, Room3ControllerActionResult result)
-    {
-        if (result == Room3ControllerActionResult.Success)
-            ShowMessage("글자 " + letter + "를 획득했다.");
-        else if (result == Room3ControllerActionResult.AlreadyComplete)
-            ShowMessage("이미 챙긴 글자다.");
-        else if (result == Room3ControllerActionResult.InventoryRejected)
-            ShowMessage("지금은 인벤토리에 넣을 수 없다.");
-        else
-            ShowMessage("아직 획득할 수 없다.");
     }
 
     private void Navigate(Room3ViewSurface surface, bool remember)
@@ -679,26 +626,10 @@ public sealed class Room3View : MonoBehaviour
 
     private void RefreshLayers()
     {
-        bool frameOpened = controller.Rules.IsSourceOpened(Room3LetterSource.PictureFrame);
-        bool cushionOpened = controller.Rules.IsSourceOpened(Room3LetterSource.SofaCushion);
-        bool tvOpened = controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment);
-        bool magazineOpened = controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine);
-        pictureFramePlaceholderLabel.text = frameOpened ? "옮겨진 액자" : "액자";
-        sofaCushionPlaceholderLabel.text = cushionOpened ? "치운 소파 쿠션" : "소파 쿠션";
-        tvCabinetPlaceholderLabel.text = "열린 TV장";
-        magazinePlaceholderLabel.text = magazineOpened ? "옮겨진 잡지" : "잡지";
-
-        RefreshLayer(pictureFrameLayer, pictureFramePlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall, !frameOpened && library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
-        RefreshLayer(sofaCushionLayer, sofaCushionPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall, !cushionOpened && library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
-        RefreshLayer(tvCabinetLayer, tvCabinetPlaceholderLabel, CurrentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
-        RefreshLayer(magazineLayer, magazinePlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable, !magazineOpened && library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
+        letterFlow?.RefreshLayers(CurrentSurface);
         RefreshLayer(tissueFieldLayer, tissueFieldPlaceholderLabel,
             CurrentSurface == Room3ViewSurface.CoffeeTable && !controller.Rules.IsTissueAcquired,
             null, new Color(.94f, .90f, .76f, .82f));
-        RefreshLayer(letterLLayer, letterLPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
-        RefreshLayer(letterBLayer, letterBPlaceholderLabel, CurrentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
-        RefreshLayer(letterULayer, letterUPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
-        RefreshLayer(letterMLayer, letterMPlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable && IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine), library != null ? library.letterMLayer : null, new Color(.13f, .11f, .02f, .86f));
         RefreshLayer(noticeFieldLayer, noticeFieldPlaceholderLabel,
             CurrentSurface == Room3ViewSurface.RightWall && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired,
             null, new Color(.18f, .15f, .10f, .82f));
@@ -1108,73 +1039,8 @@ public sealed class Room3View : MonoBehaviour
             controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) && library.rightWallTvCabinetOpen != null)
             return library.rightWallTvCabinetOpen;
         if (CurrentSurface == Room3ViewSurface.LetterBoard)
-            return GetLetterBoardSprite();
+            return letterFlow != null ? letterFlow.GetBoardSprite() : null;
         return library != null ? library.BaseSurfaceFor(CurrentSurface) : null;
-    }
-
-    private Sprite GetLetterBoardSprite()
-    {
-        if (library == null || controller == null)
-            return null;
-        switch (controller.Rules.BoardNextLetterIndex)
-        {
-            case 0: return library.letterBoardA;
-            case 1: return library.letterBoardAL;
-            case 2: return library.letterBoardALB;
-            case 3: return library.letterBoardALBU;
-            default: return library.letterBoardALBUM;
-        }
-    }
-
-    private bool IsCollectibleLetterVisible(Room3LetterSource source)
-    {
-        if (controller == null)
-            return false;
-        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        return controller.Rules.IsLetterRevealed(letter) && !controller.Rules.WasLetterAcquired(letter) && !controller.Rules.IsLetterFixed(letter);
-    }
-
-    private string GetBoardProgressText()
-    {
-        if (controller == null)
-            return string.Empty;
-        if (controller.Rules.IsBoardComplete)
-            return "ALBUM";
-        string text = "A";
-        if (controller.Rules.IsLetterFixed(Room3BoardLetter.L)) text += "L";
-        if (controller.Rules.IsLetterFixed(Room3BoardLetter.B)) text += "B";
-        if (controller.Rules.IsLetterFixed(Room3BoardLetter.U)) text += "U";
-        if (controller.Rules.IsLetterFixed(Room3BoardLetter.M)) text += "M";
-        return text;
-    }
-
-    private static string GetSourceTitle(Room3LetterSource source)
-    {
-        switch (source)
-        {
-            case Room3LetterSource.PictureFrame: return "액자";
-            case Room3LetterSource.TvCabinetCompartment: return "TV장 칸";
-            case Room3LetterSource.SofaCushion: return "소파 쿠션";
-            case Room3LetterSource.CoffeeTableMagazine: return "잡지";
-            default: return string.Empty;
-        }
-    }
-
-    private static string GetInspectSourceMessage(Room3LetterSource source)
-    {
-        return GetSourceTitle(source) + "을(를) 다시 살폈다.";
-    }
-
-    private static string GetSourceActionMessage(Room3LetterSource source)
-    {
-        switch (source)
-        {
-            case Room3LetterSource.PictureFrame: return "액자를 움직였다.";
-            case Room3LetterSource.TvCabinetCompartment: return "TV장 칸을 열었다.";
-            case Room3LetterSource.SofaCushion: return "소파 쿠션을 움직였다.";
-            case Room3LetterSource.CoffeeTableMagazine: return "잡지를 움직였다.";
-            default: return string.Empty;
-        }
     }
 
     private static string GetTitle(Room3ViewSurface surface)
