@@ -30,7 +30,7 @@ public enum InventoryItemType
 
 // Inventory must claim pointer-down before room views evaluate the same frame.
 [DefaultExecutionOrder(-1000)]
-public class InventoryManager : MonoBehaviour, IInventoryAccess
+public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombinationPolicyRegistry
 {
     private sealed class InventoryEntry
     {

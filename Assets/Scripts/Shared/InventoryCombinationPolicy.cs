@@ -40,3 +40,10 @@ public interface IInventoryCombinationPolicy
         InventoryItemType first,
         InventoryItemType second);
 }
+
+public interface IInventoryCombinationPolicyRegistry
+{
+    bool RegisterCombinationPolicy(object owner, IInventoryCombinationPolicy policy);
+    bool ReplaceCombinationPolicy(object owner, IInventoryCombinationPolicy policy);
+    bool UnregisterCombinationPolicy(object owner);
+}
