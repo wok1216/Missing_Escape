@@ -62,16 +62,7 @@ public sealed class Room2View : MonoBehaviour
     private RectTransform backButton;
     private FieldChoiceModal fieldChoiceModal;
     private Room2KeypadPanel keypadPanel;
-    private GameObject hookObjectLayer;
-    private Text hookPlaceholderLabel;
-    private GameObject drawerOpenPatch;
-    private GameObject rightPhotoPatch;
-    private GameObject computerMemoPatch;
-    private GameObject drainedSinkPatch;
-    private GameObject sinkPhotosPatch;
-    private GameObject keypadUnlockedPatch;
-    private GameObject revealedMappingPatch;
-    private Text revealedMappingLabel;
+    private Room2PresentationLayers presentationLayers;
     private bool roomPointerGestureBlocked;
     private bool ownsPhonePresentationOverride;
 
@@ -80,17 +71,17 @@ public sealed class Room2View : MonoBehaviour
     public bool IsDrawerVisualOpen => controller != null && controller.IsDrawerOpen;
     public bool IsSinkDrainedVisual => controller != null && controller.Rules.IsSinkDrained;
     public bool IsKeypadUnlockedVisual => controller != null && controller.Rules.IsExitUnlocked;
-    public bool IsHookLayerVisible => hookObjectLayer != null && hookObjectLayer.activeSelf;
-    public bool IsHookPlaceholderVisible => hookObjectLayer != null && hookObjectLayer.activeSelf && library != null && library.oldMetalHook == null;
-    public Sprite HookLayerSprite => hookObjectLayer != null ? hookObjectLayer.GetComponent<Image>().sprite : null;
-    public bool IsDrawerLayerVisible => drawerOpenPatch != null && drawerOpenPatch.activeSelf;
-    public bool IsComputerMemoLayerVisible => computerMemoPatch != null && computerMemoPatch.activeSelf;
-    public bool IsSinkDrainedLayerVisible => drainedSinkPatch != null && drainedSinkPatch.activeSelf;
-    public bool IsRevealedMappingLayerVisible => revealedMappingPatch != null && revealedMappingPatch.activeSelf;
+    public bool IsHookLayerVisible => presentationLayers != null && presentationLayers.IsHookLayerVisible;
+    public bool IsHookPlaceholderVisible => presentationLayers != null && presentationLayers.IsHookPlaceholderVisible;
+    public Sprite HookLayerSprite => presentationLayers != null ? presentationLayers.HookLayerSprite : null;
+    public bool IsDrawerLayerVisible => presentationLayers != null && presentationLayers.IsDrawerLayerVisible;
+    public bool IsComputerMemoLayerVisible => presentationLayers != null && presentationLayers.IsComputerMemoLayerVisible;
+    public bool IsSinkDrainedLayerVisible => presentationLayers != null && presentationLayers.IsSinkDrainedLayerVisible;
+    public bool IsRevealedMappingLayerVisible => presentationLayers != null && presentationLayers.IsRevealedMappingLayerVisible;
     public bool IsFieldModalOpen => fieldChoiceFlow != null && fieldChoiceFlow.IsOpen;
     public bool FieldModalBlocksRaycasts => fieldChoiceFlow != null && fieldChoiceFlow.BlocksRaycasts;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
-    public string ActiveMappingLabel { get; private set; }
+    public string ActiveMappingLabel => presentationLayers != null ? presentationLayers.ActiveMappingLabel : string.Empty;
     public Room2EnlargerWorkspaceKind ActiveEnlargerWorkspaceKind => controller != null ? controller.EnlargerWorkspace.Kind : Room2EnlargerWorkspaceKind.Closed;
     public bool IsEnlargerWorkspaceOpen => controller != null && controller.EnlargerWorkspace.IsOpen;
     public bool IsEnlargerResultUsingFallback => controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
@@ -117,7 +108,7 @@ public sealed class Room2View : MonoBehaviour
             ContainsScreenPoint,
             ClearHotspotHighlights,
             ShowMessage,
-            RefreshActiveMapping,
+            presentationLayers.RefreshActiveMapping,
             Refresh,
             Navigate,
             () => ActiveMappingLabel);
@@ -216,8 +207,7 @@ public sealed class Room2View : MonoBehaviour
         background.sprite = GetBackground(CurrentSurface);
         title.text = GetTitle(CurrentSurface);
         hintText.text = GetDefaultHint(CurrentSurface);
-        RefreshActiveMapping();
-        RefreshPatches();
+        presentationLayers?.Refresh(CurrentSurface);
         RefreshHotspots();
         keypadPanel?.Refresh(CurrentSurface == Room2ViewSurface.Keypad, controller.Rules.IsExitUnlocked);
     }
@@ -320,43 +310,10 @@ public sealed class Room2View : MonoBehaviour
         Text backText = CreateText(backButton, "Label", "← 뒤로", 24, TextAnchor.MiddleCenter, Color.white, font);
         Stretch(backText.rectTransform, 8f);
 
-        CreateStatePatches(font);
+        presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
             CanProcessRoomUiAction, ShowMessage, Refresh);
         CreateFieldModal(font);
-    }
-
-    private void CreateStatePatches(Font font)
-    {
-        hookObjectLayer = CreateHookObjectLayer(font);
-        drawerOpenPatch = CreatePatch("DrawerOpenPatch", 730f, 525f, 340f, 230f, "열린 서랍", font);
-        rightPhotoPatch = CreatePatch("RightPhotoPatch", 812f, 590f, 125f, 82f, "사진 조각", font);
-        computerMemoPatch = CreatePatch("ComputerMemoScreenPatch", 300f, 690f, 220f, 54f, "메모 화면", font);
-        drainedSinkPatch = CreatePatch("DrainedSinkPatch", 325f, 730f, 360f, 82f, "물이 빠진 싱크대", font);
-        sinkPhotosPatch = CreatePatch("SinkPhotosPatch", 350f, 700f, 270f, 70f, "젖은 사진 네 장", font);
-        keypadUnlockedPatch = CreatePatch("KeypadUnlockedPatch", 760f, 382f, 190f, 52f, "해제됨", font);
-        revealedMappingPatch = CreatePatch("RevealedMappingPatch", 515f, 470f, 370f, 120f, string.Empty, font);
-        revealedMappingLabel = revealedMappingPatch.GetComponentInChildren<Text>();
-    }
-
-    private GameObject CreateHookObjectLayer(Font font)
-    {
-        Image layer = CreateImage(imageFrame, "OldMetalHookObject", new Color(.09f, .075f, .055f, .88f), false);
-        SetPixelRect(layer.rectTransform, 760f, 925f, 320f, 115f);
-        hookPlaceholderLabel = CreateText(layer.rectTransform, "Label", "낡은 금속 고리", 22, TextAnchor.MiddleCenter, new Color(.95f, .78f, .42f, 1f), font);
-        Stretch(hookPlaceholderLabel.rectTransform, 4f);
-        layer.gameObject.SetActive(false);
-        return layer.gameObject;
-    }
-
-    private GameObject CreatePatch(string name, float x, float y, float width, float height, string label, Font font)
-    {
-        Image patch = CreateImage(imageFrame, name, new Color(.03f, .02f, .018f, .72f), false);
-        SetPixelRect(patch.rectTransform, x, y, width, height);
-        Text text = CreateText(patch.rectTransform, "Label", label, 22, TextAnchor.MiddleCenter, new Color(.95f, .78f, .42f, 1f), font);
-        Stretch(text.rectTransform, 4f);
-        patch.gameObject.SetActive(false);
-        return patch.gameObject;
     }
 
     private void CreateFieldModal(Font font)
@@ -507,44 +464,6 @@ public sealed class Room2View : MonoBehaviour
         foreach (ContextualImageHotspot<Room2ViewSurface, RectTransform> hotspot in contextualSurface.ActiveHotspots)
             active.Add(hotspot.Id);
         return active;
-    }
-
-    private void RefreshPatches()
-    {
-        RefreshHookObjectLayer();
-        drawerOpenPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen);
-        rightPhotoPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
-        computerMemoPatch.SetActive(CurrentSurface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
-        drainedSinkPatch.SetActive(CurrentSurface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained);
-        sinkPhotosPatch.SetActive(CurrentSurface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
-        keypadUnlockedPatch.SetActive(CurrentSurface == Room2ViewSurface.DoorCloseup && controller.Rules.IsExitUnlocked);
-        revealedMappingPatch.SetActive(CurrentSurface == Room2ViewSurface.EnlargerReveal && !string.IsNullOrEmpty(ActiveMappingLabel));
-    }
-
-    private void RefreshHookObjectLayer()
-    {
-        if (hookObjectLayer == null)
-            return;
-
-        bool visible = CurrentSurface == Room2ViewSurface.Overview && !controller.Rules.HasHook;
-        hookObjectLayer.SetActive(visible);
-        Image layer = hookObjectLayer.GetComponent<Image>();
-        Sprite hookSprite = library != null ? library.oldMetalHook : null;
-        layer.sprite = hookSprite;
-        layer.color = hookSprite != null ? Color.white : new Color(.09f, .075f, .055f, .88f);
-        if (hookPlaceholderLabel != null)
-            hookPlaceholderLabel.gameObject.SetActive(hookSprite == null);
-    }
-
-    private void RefreshActiveMapping()
-    {
-        if (controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
-            controller.Rules.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal))
-            ActiveMappingLabel = reveal.HiddenMark + "=" + reveal.VisibleNumber;
-        else
-            ActiveMappingLabel = string.Empty;
-        if (revealedMappingLabel != null)
-            revealedMappingLabel.text = ActiveMappingLabel;
     }
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)
