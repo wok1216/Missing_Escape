@@ -63,6 +63,7 @@ public sealed class Room2View : MonoBehaviour
     private FieldChoiceModal fieldChoiceModal;
     private Room2KeypadPanel keypadPanel;
     private Room2PresentationLayers presentationLayers;
+    private Room2SurfacePresentation surfacePresentation;
     private bool roomPointerGestureBlocked;
     private bool ownsPhonePresentationOverride;
 
@@ -97,6 +98,7 @@ public sealed class Room2View : MonoBehaviour
         controller = roomController ?? throw new ArgumentNullException(nameof(roomController));
         inventory = inventoryManager;
         library = imageLibrary;
+        surfacePresentation = new Room2SurfacePresentation(controller, library);
         CreateUi();
         fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh, Navigate);
         contextualSurface = new ContextualImageSurface<Room2ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
@@ -204,9 +206,9 @@ public sealed class Room2View : MonoBehaviour
         if (background == null)
             return;
 
-        background.sprite = GetBackground(CurrentSurface);
-        title.text = GetTitle(CurrentSurface);
-        hintText.text = GetDefaultHint(CurrentSurface);
+        background.sprite = surfacePresentation.GetBackground(CurrentSurface);
+        title.text = surfacePresentation.GetTitle(CurrentSurface);
+        hintText.text = surfacePresentation.GetDefaultHint(CurrentSurface);
         presentationLayers?.Refresh(CurrentSurface);
         RefreshHotspots();
         keypadPanel?.Refresh(CurrentSurface == Room2ViewSurface.Keypad, controller.Rules.IsExitUnlocked);
@@ -369,7 +371,7 @@ public sealed class Room2View : MonoBehaviour
         enter.callback.AddListener(_ => { if (IsHotspotActive(hotspot)) { image.color = new Color(.95f, .72f, .25f, .16f); hintText.text = hint; } });
         trigger.triggers.Add(enter);
         EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-        exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = GetDefaultHint(surface); });
+        exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = surfacePresentation.GetDefaultHint(surface); });
         trigger.triggers.Add(exit);
         hotspots.Add(hotspot);
         RegisterInventoryDragTargetIfApplicable(hotspot);
@@ -554,71 +556,6 @@ public sealed class Room2View : MonoBehaviour
             if (hotspot != null)
                 hotspot.highlight.color = Color.clear;
             return;
-        }
-    }
-
-    private Sprite GetBackground(Room2ViewSurface surface)
-    {
-        if (library == null)
-            return null;
-        switch (surface)
-        {
-            case Room2ViewSurface.Overview:
-                return library.overviewHookCollected;
-            case Room2ViewSurface.ComputerArea:
-                return library.computerAreaDrawerClosed;
-            case Room2ViewSurface.ComputerCloseup:
-                return library.computerCloseup;
-            case Room2ViewSurface.SinkArea:
-                return library.sinkEnlargerArea;
-            case Room2ViewSurface.SinkCloseup:
-                return library.sinkCloseupPlugged;
-            case Room2ViewSurface.EnlargerCloseup:
-                return library.sinkEnlargerAreaCloseup;
-            case Room2ViewSurface.EnlargerReveal:
-                if (controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo))
-                    return library.EnlargerResultFor(photo) != null ? library.EnlargerResultFor(photo) : library.EnlargedEmptyFloorBase;
-                return library.EnlargedEmptyFloorBase;
-            case Room2ViewSurface.DoorCloseup:
-                return library.doorCloseup;
-            case Room2ViewSurface.Keypad:
-                return library.keypadCloseup;
-            default:
-                return null;
-        }
-    }
-
-    private static string GetTitle(Room2ViewSurface surface)
-    {
-        switch (surface)
-        {
-            case Room2ViewSurface.Overview: return "2번 방 · 암실";
-            case Room2ViewSurface.ComputerArea: return "컴퓨터 책상";
-            case Room2ViewSurface.ComputerCloseup: return "컴퓨터";
-            case Room2ViewSurface.SinkArea: return "싱크대와 확대기";
-            case Room2ViewSurface.SinkCloseup: return "싱크대";
-            case Room2ViewSurface.EnlargerCloseup: return "확대기";
-            case Room2ViewSurface.EnlargerReveal: return "확대된 사진";
-            case Room2ViewSurface.DoorCloseup: return "철문";
-            case Room2ViewSurface.Keypad: return "키패드";
-            default: return string.Empty;
-        }
-    }
-
-    private static string GetDefaultHint(Room2ViewSurface surface)
-    {
-        switch (surface)
-        {
-            case Room2ViewSurface.Overview: return "방 안 물체를 눌러 가까이 살펴보자.";
-            case Room2ViewSurface.ComputerArea: return "컴퓨터 화면과 서랍을 살펴보자.";
-            case Room2ViewSurface.ComputerCloseup: return "컴퓨터에 연결할 물건이나 화면을 확인하자.";
-            case Room2ViewSurface.SinkArea: return "싱크대와 확대기 중 살펴볼 곳을 누르자.";
-            case Room2ViewSurface.SinkCloseup: return "마개와 물 아래를 확인하자.";
-            case Room2ViewSurface.EnlargerCloseup: return "사진을 올릴 자리를 확인하자.";
-            case Room2ViewSurface.EnlargerReveal: return "확대된 결과를 확인하자.";
-            case Room2ViewSurface.DoorCloseup: return "문과 키패드를 살펴보자.";
-            case Room2ViewSurface.Keypad: return "네 자리 숫자를 누르고 입력한다.";
-            default: return string.Empty;
         }
     }
 
