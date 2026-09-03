@@ -742,6 +742,15 @@ public static class Room1BatchSmokeTest
             return true;
         }
 
+        public bool TryReplacePair(
+            InventoryItemType first,
+            InventoryItemType second,
+            InventoryItemType replacement,
+            Sprite replacementSprite)
+        {
+            return false;
+        }
+
         public bool TrySelectItem(InventoryItemType type)
         {
             return false;

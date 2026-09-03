@@ -400,6 +400,11 @@ public static class Room2PlayerNavigationViewTest
         public bool HasItem(InventoryItemType type) => items.Contains(type);
         public bool AddItemOnce(InventoryItemType type, Sprite sprite) => items.Add(type);
         public bool TryRemoveItem(InventoryItemType type) => items.Remove(type);
+        public bool TryReplacePair(
+            InventoryItemType first,
+            InventoryItemType second,
+            InventoryItemType replacement,
+            Sprite replacementSprite) => false;
         public bool TrySelectItem(InventoryItemType type) => HasItem(type);
         public bool TryGetSelectedItem(out InventoryItemType type) { type = default(InventoryItemType); return false; }
         public void ClearSelection() { }

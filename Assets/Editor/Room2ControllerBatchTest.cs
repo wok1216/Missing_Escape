@@ -255,6 +255,11 @@ public static class Room2ControllerBatchTest
             return true;
         }
 
+        public bool TryReplacePair(
+            InventoryItemType first,
+            InventoryItemType second,
+            InventoryItemType replacement,
+            Sprite replacementSprite) => false;
         public bool TrySelectItem(InventoryItemType type) => HasItem(type);
         public bool TryGetSelectedItem(out InventoryItemType type)
         {

@@ -18,7 +18,14 @@ public enum InventoryItemType
     SinkPhoto2 = 9,
     SinkPhoto3 = 10,
     SinkPhoto4 = 11,
-    RightOldPhotoFragment = 12
+    RightOldPhotoFragment = 12,
+    Room3LetterL,
+    Room3LetterB,
+    Room3LetterU,
+    Room3LetterM,
+    CombinedOldPhoto,
+    CleanTissue,
+    StudentInterviewNotice
 }
 
 // Inventory must claim pointer-down before room views evaluate the same frame.
@@ -35,6 +42,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     {
         public object owner;
         public InventoryItemPresentation presentation;
+    }
+
+    private struct CombinationPolicyRegistration
+    {
+        public object owner;
+        public IInventoryCombinationPolicy policy;
     }
 
     public static InventoryManager Instance { get; private set; }
@@ -59,6 +72,8 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
     private readonly List<Text> slotLabels = new List<Text>();
     private readonly Dictionary<InventoryItemType, PresentationOverride> presentationOverrides =
         new Dictionary<InventoryItemType, PresentationOverride>();
+    private readonly List<CombinationPolicyRegistration> combinationPolicies =
+        new List<CombinationPolicyRegistration>();
 
     private int selectedIndex = -1;
     private Sprite wholeNewspaperSprite;
@@ -167,6 +182,60 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         return true;
     }
 
+    public bool RegisterCombinationPolicy(object owner, IInventoryCombinationPolicy policy)
+    {
+        if (owner == null)
+            throw new ArgumentNullException(nameof(owner));
+        if (policy == null)
+            throw new ArgumentNullException(nameof(policy));
+
+        PruneDestroyedCombinationPolicyOwners();
+        if (FindCombinationPolicyIndex(owner) >= 0)
+            return false;
+
+        combinationPolicies.Add(new CombinationPolicyRegistration { owner = owner, policy = policy });
+        return true;
+    }
+
+    public bool ReplaceCombinationPolicy(object owner, IInventoryCombinationPolicy policy)
+    {
+        if (owner == null)
+            throw new ArgumentNullException(nameof(owner));
+        if (policy == null)
+            throw new ArgumentNullException(nameof(policy));
+
+        PruneDestroyedCombinationPolicyOwners();
+        int index = FindCombinationPolicyIndex(owner);
+        if (index < 0)
+            return false;
+
+        combinationPolicies[index] = new CombinationPolicyRegistration { owner = owner, policy = policy };
+        return true;
+    }
+
+    public bool UnregisterCombinationPolicy(object owner)
+    {
+        if (owner == null)
+            throw new ArgumentNullException(nameof(owner));
+
+        PruneDestroyedCombinationPolicyOwners();
+        int index = FindCombinationPolicyIndex(owner);
+        if (index < 0)
+            return false;
+
+        combinationPolicies.RemoveAt(index);
+        return true;
+    }
+
+    public int CombinationPolicyCount
+    {
+        get
+        {
+            PruneDestroyedCombinationPolicyOwners();
+            return combinationPolicies.Count;
+        }
+    }
+
     public static InventoryManager GetOrCreate()
     {
         if (Instance != null)
@@ -192,6 +261,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         DontDestroyOnLoad(gameObject);
         uiFont = CreateRuntimeFont();
         FindAndHideWholeNewspaper();
+        EnsureDefaultCombinationPolicies();
         CreateInventoryUI();
         RefreshUI();
     }
@@ -583,6 +653,52 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         return true;
     }
 
+    public bool TryReplacePair(
+        InventoryItemType first,
+        InventoryItemType second,
+        InventoryItemType replacement,
+        Sprite replacementSprite)
+    {
+        if (first == second || replacement == first || replacement == second || items.Count > SlotCount)
+            return false;
+
+        int firstIndex = -1;
+        int secondIndex = -1;
+        int firstCount = 0;
+        int secondCount = 0;
+        for (int i = 0; i < items.Count; i++)
+        {
+            InventoryItemType current = items[i].type;
+            if (current == replacement)
+                return false;
+            if (current == first)
+            {
+                firstCount++;
+                firstIndex = i;
+            }
+            else if (current == second)
+            {
+                secondCount++;
+                secondIndex = i;
+            }
+        }
+
+        if (firstCount != 1 || secondCount != 1 || firstIndex < 0 || secondIndex < 0)
+            return false;
+
+        int higherIndex = Mathf.Max(firstIndex, secondIndex);
+        int lowerIndex = Mathf.Min(firstIndex, secondIndex);
+        items.RemoveAt(higherIndex);
+        items.RemoveAt(lowerIndex);
+        items.Add(new InventoryEntry { type = replacement, sprite = replacementSprite });
+
+        selectedIndex = -1;
+        RepairPresentationIndicesAfterPairReplacement(lowerIndex, higherIndex);
+        ClearTransientPresentationWithoutRefresh();
+        RefreshUI();
+        return true;
+    }
+
     public bool TrySelectItem(InventoryItemType type)
     {
         int index = items.FindIndex(entry => entry.type == type);
@@ -643,16 +759,44 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         }
     }
 
+    private void RepairPresentationIndicesAfterPairReplacement(int lowerRemovedIndex, int higherRemovedIndex)
+    {
+        cardIndex = -1;
+        cardOpen = false;
+        detailOpen = false;
+        if (dragSlotIndex == lowerRemovedIndex || dragSlotIndex == higherRemovedIndex)
+        {
+            itemDragActive = false;
+            dragSlotIndex = -1;
+            if (dragGhost != null)
+                dragGhost.SetActive(false);
+        }
+        else if (dragSlotIndex > higherRemovedIndex)
+        {
+            dragSlotIndex -= 2;
+        }
+        else if (dragSlotIndex > lowerRemovedIndex)
+        {
+            dragSlotIndex--;
+        }
+    }
+
     private void SelectSlot(int index)
     {
         if (index < 0 || index >= items.Count)
             return;
 
-        if (selectedIndex >= 0 && selectedIndex != index &&
-            CanCombineNewspaper(items[selectedIndex].type, items[index].type))
+        if (selectedIndex >= 0 && selectedIndex != index)
         {
-            CombineNewspaper(selectedIndex, index);
-            return;
+            InventoryCombinationResult combination = TryApplyCombinationPolicies(
+                items[selectedIndex].type,
+                items[index].type);
+            if (combination.IsSuccess)
+            {
+                Debug.Log($"인벤토리에서 아이템을 조합했습니다: {combination.ReplacementType}", this);
+                ItemCombined?.Invoke(combination.ReplacementType);
+                return;
+            }
         }
 
         selectedIndex = index;
@@ -663,38 +807,38 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
         RefreshCardPresentation();
     }
 
-    private static bool CanCombineNewspaper(InventoryItemType first, InventoryItemType second)
+    private InventoryCombinationResult TryApplyCombinationPolicies(
+        InventoryItemType first,
+        InventoryItemType second)
     {
-        return (first == InventoryItemType.TornNewspaper && second == InventoryItemType.TornPiece) ||
-               (first == InventoryItemType.TornPiece && second == InventoryItemType.TornNewspaper);
+        EnsureDefaultCombinationPolicies();
+        PruneDestroyedCombinationPolicyOwners();
+        for (int i = 0; i < combinationPolicies.Count; i++)
+        {
+            InventoryCombinationResult result = combinationPolicies[i].policy.TryCombine(this, first, second);
+            if (result.Status != InventoryCombinationStatus.NotHandled)
+                return result;
+        }
+
+        return InventoryCombinationResult.NotHandled();
     }
 
-    private void CombineNewspaper(int firstIndex, int secondIndex)
+    public Sprite ResolveWholeNewspaperSprite()
     {
         if (wholeNewspaperSprite == null)
             FindAndHideWholeNewspaper();
+        return wholeNewspaperSprite;
+    }
 
-        if (wholeNewspaperSprite == null)
-        {
-            Debug.LogError("Whole_newspaper의 Sprite를 찾을 수 없습니다!", this);
-            return;
-        }
-
-        int higherIndex = Mathf.Max(firstIndex, secondIndex);
-        int lowerIndex = Mathf.Min(firstIndex, secondIndex);
-        items.RemoveAt(higherIndex);
-        items.RemoveAt(lowerIndex);
-        items.Add(new InventoryEntry
-        {
-            type = InventoryItemType.WholeNewspaper,
-            sprite = wholeNewspaperSprite
-        });
-
-        selectedIndex = -1;
-        DismissTransientPresentation();
-        RefreshUI();
-        Debug.Log("인벤토리에서 신문을 완성했습니다!", this);
-        ItemCombined?.Invoke(InventoryItemType.WholeNewspaper);
+    private void EnsureDefaultCombinationPolicies()
+    {
+        PruneDestroyedCombinationPolicyOwners();
+        if (FindCombinationPolicyIndex(this) < 0)
+            combinationPolicies.Insert(0, new CombinationPolicyRegistration
+            {
+                owner = this,
+                policy = new Room1NewspaperCombinationPolicy(ResolveWholeNewspaperSprite)
+            });
     }
 
     private void FindAndHideWholeNewspaper()
@@ -914,11 +1058,36 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess
 
     private void DismissTransientPresentation()
     {
+        ClearTransientPresentationWithoutRefresh();
+        RefreshCardPresentation();
+    }
+
+    private void ClearTransientPresentationWithoutRefresh()
+    {
         cardOpen = false;
         detailOpen = false;
         cardIndex = -1;
         ClearHover();
-        RefreshCardPresentation();
+    }
+
+    private int FindCombinationPolicyIndex(object owner)
+    {
+        for (int i = 0; i < combinationPolicies.Count; i++)
+        {
+            if (ReferenceEquals(combinationPolicies[i].owner, owner))
+                return i;
+        }
+
+        return -1;
+    }
+
+    private void PruneDestroyedCombinationPolicyOwners()
+    {
+        for (int i = combinationPolicies.Count - 1; i >= 0; i--)
+        {
+            if (combinationPolicies[i].owner is UnityEngine.Object unityOwner && unityOwner == null)
+                combinationPolicies.RemoveAt(i);
+        }
     }
 
     private static bool Contains(RectTransform rect, Vector2 position)

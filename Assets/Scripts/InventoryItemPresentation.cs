@@ -91,8 +91,34 @@ public static class InventoryItemPresentationCatalog
                 return new InventoryItemPresentation(
                     "사진 조각 (오른쪽)",
                     "흐릿한 오래된 사진의 오른쪽 조각이다.",
-                    "한 사람이 찍힌 흐릿한 오래된 사진 조각이다. 왼쪽 조각과는 별도로 보관해야 한다.",
+                    "한 사람이 찍힌 흐릿한 오래된 사진의 오른쪽 조각이다. 왼쪽 조각과는 별도로 보관해야 한다.",
                     InventoryCardAction.Inspect);
+            case InventoryItemType.Room3LetterL:
+                return CreateRoom3Letter("L");
+            case InventoryItemType.Room3LetterB:
+                return CreateRoom3Letter("B");
+            case InventoryItemType.Room3LetterU:
+                return CreateRoom3Letter("U");
+            case InventoryItemType.Room3LetterM:
+                return CreateRoom3Letter("M");
+            case InventoryItemType.CombinedOldPhoto:
+                return new InventoryItemPresentation(
+                    "완성된 오래된 사진",
+                    "두 조각을 맞춘 오래된 단체사진이다.",
+                    "찢어진 왼쪽과 오른쪽 조각이 맞물려 하나의 오래된 사진이 되었다.",
+                    InventoryCardAction.Inspect);
+            case InventoryItemType.CleanTissue:
+                return new InventoryItemPresentation(
+                    "깨끗한 휴지",
+                    "아직 쓰지 않은 깨끗한 휴지다.",
+                    "먼지나 얼룩을 닦아낼 수 있을 것 같은 깨끗한 휴지다.",
+                    InventoryCardAction.Inspect);
+            case InventoryItemType.StudentInterviewNotice:
+                return new InventoryItemPresentation(
+                    "학생 면담 통지서",
+                    "작성일과 실제 면담일이 적힌 학생 면담 안내문이다.",
+                    "작성일은 2019-05-17이고, 실제 면담일은 2019-05-20로 적혀 있다.",
+                    InventoryCardAction.Read);
             default:
                 string fallbackName = type.ToString();
                 return new InventoryItemPresentation(
@@ -109,6 +135,15 @@ public static class InventoryItemPresentationCatalog
             "사진 " + number,
             "암실 확대기로 확인할 수 있는 젖은 사진이다.",
             "싱크대에서 건진 " + number + "번 사진이다. 확대기로 비춰 보면 단서를 확인할 수 있을 것 같다.",
+            InventoryCardAction.Inspect);
+    }
+
+    private static InventoryItemPresentation CreateRoom3Letter(string letter)
+    {
+        return new InventoryItemPresentation(
+            "알파벳 조각 " + letter,
+            "벽의 글자판에 끼울 수 있는 글자 조각이다.",
+            "글자 '" + letter + "'가 적힌 작은 조각이다. 정해진 순서에 맞춰 글자판에 놓아야 한다.",
             InventoryCardAction.Inspect);
     }
 }
