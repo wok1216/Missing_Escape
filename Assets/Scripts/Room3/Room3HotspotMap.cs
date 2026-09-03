@@ -14,6 +14,7 @@ internal interface IRoom3HotspotMapHost
     void OpenActivityAlbumModal();
     void OpenCompletedPhotoModal();
     void OpenMirrorModal();
+    void OpenExitDoorUse();
 }
 
 internal sealed class Room3HotspotMap
@@ -52,6 +53,7 @@ internal sealed class Room3HotspotMap
         Register(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => host.Navigate(Room3ViewSurface.DirectionLock), () => Rules != null && !Rules.IsDirectionLockRetired);
         Register(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", host.OpenNoticeModalOrSurface, () => Rules != null && Rules.IsDrawerUnlocked && !Rules.IsNoticeAcquired);
         Register(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", host.OpenInterviewNoticeFromRoom, () => Rules != null && Rules.IsDrawerUnlocked && Rules.IsNoticeAcquired);
+        Register(Room3ViewSurface.RightWall, "GoCalendar", 1030f, 120f, 280f, 250f, "벽의 달력을 자세히 본다", () => host.Navigate(Room3ViewSurface.Calendar));
         Register(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => host.InspectLetterSource(Room3LetterSource.CoffeeTableMagazine));
         Register(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", host.OpenTissueModal, () => Rules != null && !Rules.IsTissueAcquired);
         Register(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.PictureFrame), () => host.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
@@ -68,6 +70,10 @@ internal sealed class Room3HotspotMap
         Register(Room3ViewSurface.ActivityAlbum, "CompletedPhotoHotspot", 360f, 482f, 816f, 118f, "끼워 넣은 단체 사진을 자세히 본다", host.OpenCompletedPhotoModal, () => Rules != null && Rules.IsCombinedPhotoPlaced);
         Register(Room3ViewSurface.Mirror, "MirrorCleaningDropTarget", 468f, 132f, 600f, 560f, "깨끗한 휴지로 거울을 닦는다", () => host.ShowMessage("먼지와 얼룩 때문에 얼굴을 알아보기 어렵다."), () => Rules != null && !Rules.IsMirrorCleaned);
         Register(Room3ViewSurface.Mirror, "MirrorEvidenceHotspot", 468f, 132f, 600f, 560f, "거울 표면을 자세히 확인한다", host.OpenMirrorModal);
+        Register(Room3ViewSurface.Calendar, "CalendarToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => host.Navigate(Room3ViewSurface.RightWall));
+        Register(Room3ViewSurface.Overview, "GoExitDoor", 1210f, 220f, 260f, 560f, "출구 문을 살핀다", () => host.Navigate(Room3ViewSurface.ExitDoor));
+        Register(Room3ViewSurface.ExitDoor, "ExitDoorToOverview", 600f, 830f, 330f, 130f, "방 전체로 돌아간다", () => host.Navigate(Room3ViewSurface.Overview));
+        Register(Room3ViewSurface.ExitDoor, "UseExitDoor", 520f, 170f, 496f, 600f, "출구 문을 사용한다", host.OpenExitDoorUse);
     }
 
     private Room3Rules Rules => host.Rules;

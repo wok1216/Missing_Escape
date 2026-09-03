@@ -18,10 +18,12 @@ public enum Room3ViewSurface
     ActivityAlbum,
     DirectionLock,
     InterviewNotice,
-    Mirror
+    Mirror,
+    Calendar,
+    ExitDoor
 }
 
-public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoom3EvidenceHost, IRoom3HotspotMapHost
+public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoom3EvidenceHost, IRoom3HotspotMapHost, IRoom3CalendarExitHost
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
@@ -31,6 +33,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     private Room3InventoryDropFlow inventoryDropFlow;
     private Room3LetterFlow letterFlow;
     private Room3EvidenceFlow evidenceFlow;
+    private Room3CalendarExitFlow calendarExitFlow;
     private Room3SceneObjectLayers sceneObjectLayers;
     private Room3GameController controller;
     private InventoryManager inventory;
@@ -67,6 +70,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public Room3ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room3ViewSurface.Overview;
     Room3Rules IRoom3SceneObjectLayerState.Rules => controller != null ? controller.Rules : null;
     Room3Rules IRoom3HotspotMapHost.Rules => controller != null ? controller.Rules : null;
+    Room3GameController IRoom3CalendarExitHost.Controller => controller;
+    Room3ImageLibrary IRoom3CalendarExitHost.Library => library;
+    Room3ViewSurface IRoom3CalendarExitHost.CurrentSurface => CurrentSurface;
     Room3ImageLibrary IRoom3SceneObjectLayerState.Library => library;
     object IRoom3EvidenceHost.PresentationOwner => this;
     void IRoom3EvidenceHost.Navigate(Room3ViewSurface surface) => Navigate(surface);
@@ -85,6 +91,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     void IRoom3HotspotMapHost.OpenActivityAlbumModal() => evidenceFlow?.OpenActivityAlbumModal();
     void IRoom3HotspotMapHost.OpenCompletedPhotoModal() => evidenceFlow?.OpenCompletedPhotoModal();
     void IRoom3HotspotMapHost.OpenMirrorModal() => evidenceFlow?.OpenMirrorModal();
+    void IRoom3HotspotMapHost.OpenExitDoorUse() => calendarExitFlow?.UseExitDoor();
+    void IRoom3CalendarExitHost.ShowMessage(string value) => ShowMessage(value);
+    void IRoom3CalendarExitHost.RefreshView() => Refresh();
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => surfacePresentation != null ? surfacePresentation.CurrentBackgroundSprite : null;
@@ -272,6 +281,17 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         return inventoryDropFlow != null && inventoryDropFlow.IsAffordanceVisible(id);
     }
 
+    public Room3CalendarValue CurrentCalendarValue => calendarExitFlow != null ? calendarExitFlow.CurrentCalendarValue : Room3Rules.InitialCalendarValue;
+    public string RenderedCalendarValue => calendarExitFlow != null ? calendarExitFlow.RenderedCalendarValue : string.Empty;
+    public bool IsCalendarDevicePlaceholderVisible => calendarExitFlow != null && calendarExitFlow.IsCalendarDevicePlaceholderVisible;
+    public Button GetCalendarPreviousButton(int fieldIndex) => calendarExitFlow != null ? calendarExitFlow.GetCalendarPreviousButton(fieldIndex) : null;
+    public Button GetCalendarNextButton(int fieldIndex) => calendarExitFlow != null ? calendarExitFlow.GetCalendarNextButton(fieldIndex) : null;
+    public Button GetExitUseButton() => calendarExitFlow != null ? calendarExitFlow.GetExitUseButton() : null;
+    public string ExitFormulaText => calendarExitFlow != null ? calendarExitFlow.ExitFormulaText : string.Empty;
+    public bool IsExitPlaceholderVisible => calendarExitFlow != null && calendarExitFlow.IsExitPlaceholderVisible;
+    public Sprite ExitPresentationSprite => calendarExitFlow != null ? calendarExitFlow.ExitPresentationSprite : null;
+    public bool WasExitCompletionObserved => calendarExitFlow != null && calendarExitFlow.WasCompletionObserved;
+
     public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
     {
         RefreshDragTargetAffordances(itemType);
@@ -330,6 +350,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         RefreshLayers();
         RefreshCabinetLockControls();
         RefreshDirectionLockControls();
+        calendarExitFlow?.Refresh();
         evidenceFlow?.Refresh(CurrentSurface);
         RefreshHotspots();
     }
@@ -381,6 +402,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         sceneObjectLayers = new Room3SceneObjectLayers(imageFrame, font, this);
         CreateCabinetLockControls(font);
         CreateDirectionLockControls(font);
+        calendarExitFlow = new Room3CalendarExitFlow(imageFrame, font, this);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
         evidenceFlow = new Room3EvidenceFlow(controller, inventory, fieldChoiceModal, this);
         evidenceFlow.CreateOverlays(imageFrame, font);

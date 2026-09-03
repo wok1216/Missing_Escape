@@ -93,6 +93,8 @@ internal sealed class Room3SurfacePresentation
                 return controller != null && controller.Rules.IsMirrorCleaned
                     ? "닦인 거울 표면을 자세히 확인할 수 있다."
                     : "거울은 먼지와 얼룩에 가려져 있다.";
+            case Room3ViewSurface.Calendar: return "연/월/일을 각각 조정할 수 있다.";
+            case Room3ViewSurface.ExitDoor: return "문에는 날짜를 이용한 공식만 적혀 있다.";
             default: return string.Empty;
         }
     }
@@ -150,6 +152,8 @@ internal sealed class Room3SurfacePresentation
             return library.rightWallTvCabinetOpen;
         if (surface == Room3ViewSurface.LetterBoard)
             return boardSpriteProvider != null ? boardSpriteProvider.GetBoardSprite() : null;
+        if (surface == Room3ViewSurface.Calendar && library != null)
+            return library.calendarBlank;
         return library != null ? library.BaseSurfaceFor(surface) : null;
     }
 
@@ -170,6 +174,8 @@ internal sealed class Room3SurfacePresentation
             case Room3ViewSurface.DirectionLock: return "서랍 방향 자물쇠";
             case Room3ViewSurface.InterviewNotice: return "학생 면담 통지서";
             case Room3ViewSurface.Mirror: return "거울";
+            case Room3ViewSurface.Calendar: return "달력";
+            case Room3ViewSurface.ExitDoor: return "출구 문";
             default: return string.Empty;
         }
     }
