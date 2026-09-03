@@ -47,6 +47,7 @@ public sealed class Room2View : MonoBehaviour
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
     private ContextualImageSurface<Room2ViewSurface, RectTransform> contextualSurface;
+    private Room2FieldChoiceFlow fieldChoiceFlow;
     private Room2InventoryDropFlow inventoryDropFlow;
 
     private Room2GameController controller;
@@ -73,12 +74,11 @@ public sealed class Room2View : MonoBehaviour
     private GameObject keypadUnlockedPatch;
     private GameObject revealedMappingPatch;
     private Text revealedMappingLabel;
-    private Room2FieldChoice pendingChoice;
     private bool roomPointerGestureBlocked;
     private bool ownsPhonePresentationOverride;
 
     public Room2ViewSurface CurrentSurface { get; private set; }
-    public Room2FieldChoice PendingChoice => pendingChoice;
+    public Room2FieldChoice PendingChoice => fieldChoiceFlow != null ? fieldChoiceFlow.PendingChoice : Room2FieldChoice.None;
     public bool IsDrawerVisualOpen => controller != null && controller.IsDrawerOpen;
     public bool IsSinkDrainedVisual => controller != null && controller.Rules.IsSinkDrained;
     public bool IsKeypadUnlockedVisual => controller != null && controller.Rules.IsExitUnlocked;
@@ -89,8 +89,8 @@ public sealed class Room2View : MonoBehaviour
     public bool IsComputerMemoLayerVisible => computerMemoPatch != null && computerMemoPatch.activeSelf;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch != null && drainedSinkPatch.activeSelf;
     public bool IsRevealedMappingLayerVisible => revealedMappingPatch != null && revealedMappingPatch.activeSelf;
-    public bool IsFieldModalOpen => fieldChoiceModal != null && fieldChoiceModal.IsOpen;
-    public bool FieldModalBlocksRaycasts => fieldChoiceModal != null && fieldChoiceModal.BlocksRaycasts;
+    public bool IsFieldModalOpen => fieldChoiceFlow != null && fieldChoiceFlow.IsOpen;
+    public bool FieldModalBlocksRaycasts => fieldChoiceFlow != null && fieldChoiceFlow.BlocksRaycasts;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
     public string ActiveMappingLabel { get; private set; }
     public Room2EnlargerWorkspaceKind ActiveEnlargerWorkspaceKind => controller != null ? controller.EnlargerWorkspace.Kind : Room2EnlargerWorkspaceKind.Closed;
@@ -109,6 +109,7 @@ public sealed class Room2View : MonoBehaviour
         inventory = inventoryManager;
         library = imageLibrary;
         CreateUi();
+        fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh, Navigate);
         contextualSurface = new ContextualImageSurface<Room2ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
         contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
         inventoryDropFlow = new Room2InventoryDropFlow(
@@ -228,82 +229,27 @@ public sealed class Room2View : MonoBehaviour
 
     public void BeginCollection(Room2FieldChoice choice)
     {
-        pendingChoice = choice;
-        ConfigureChoice(choice);
-        bool open = choice != Room2FieldChoice.None;
-        if (open)
-            fieldChoiceModal.Open();
-        else
-            fieldChoiceModal.Close();
+        fieldChoiceFlow?.Begin(choice);
     }
 
     public Room2ActionResult InspectCollection()
     {
-        switch (pendingChoice)
-        {
-            case Room2FieldChoice.Hook:
-                ShowMessage(controller.Rules.HasHook ? "고리가 있던 자리만 남았다." : "낡은 금속 고리다. 마개를 당길 수 있을 것 같다.");
-                return Room2ActionResult.Success;
-            case Room2FieldChoice.RightOldPhotoPiece:
-                ShowMessage(controller.Rules.HasRightOldPhotoPiece ? "흐릿한 오른쪽 사진 조각을 다시 확인했다." : "흐릿한 사진 조각이다. 누군가 한 명만 보인다.");
-                return Room2ActionResult.Success;
-            case Room2FieldChoice.SinkPhotos:
-                ShowMessage(controller.Rules.IsSinkDrained ? "물이 빠진 싱크대 바닥에 젖은 사진 네 장이 남아 있다." : "물이 차 있어 사진을 집을 수 없다.");
-                return controller.Rules.IsSinkDrained ? Room2ActionResult.Success : Room2ActionResult.MissingPrerequisite;
-            case Room2FieldChoice.EnlargerObject:
-                ShowMessage("사진을 올리면 바닥에 비친 상을 크게 확인할 수 있을 것 같다.");
-                return Room2ActionResult.Success;
-            default:
-                return Room2ActionResult.IncorrectInput;
-        }
+        return fieldChoiceFlow != null ? fieldChoiceFlow.Inspect() : Room2ActionResult.IncorrectInput;
     }
 
     public Room2ActionResult ConfirmCollection()
     {
-        if (pendingChoice == Room2FieldChoice.EnlargerObject)
-            return UseEnlargerFromChoice();
-        return AcquireCollection();
+        return fieldChoiceFlow != null ? fieldChoiceFlow.Confirm() : Room2ActionResult.IncorrectInput;
     }
 
     public Room2ActionResult AcquireCollection()
     {
-        Room2ActionResult result;
-        switch (pendingChoice)
-        {
-            case Room2FieldChoice.Hook:
-                result = controller.CollectHook();
-                break;
-            case Room2FieldChoice.RightOldPhotoPiece:
-                result = controller.CollectRightOldPhotoPiece();
-                break;
-            case Room2FieldChoice.SinkPhotos:
-                result = controller.CollectSinkPhotos();
-                break;
-            case Room2FieldChoice.EnlargerObject:
-                return UseEnlargerFromChoice();
-            default:
-                result = Room2ActionResult.IncorrectInput;
-                break;
-        }
-
-        CloseFieldModal();
-        ShowResult(result);
-        Refresh();
-        return result;
+        return fieldChoiceFlow != null ? fieldChoiceFlow.Acquire() : Room2ActionResult.IncorrectInput;
     }
 
     public void CancelCollection()
     {
-        CloseFieldModal();
-        Refresh();
-    }
-
-    private Room2ActionResult UseEnlargerFromChoice()
-    {
-        controller.OpenEnlargerBaseWorkspace();
-        CloseFieldModal();
-        Navigate(Room2ViewSurface.EnlargerReveal);
-        return Room2ActionResult.Success;
+        fieldChoiceFlow?.Cancel();
     }
 
     public bool InspectRevealedPhoto(Room2SinkPhoto photo)
@@ -720,48 +666,9 @@ public sealed class Room2View : MonoBehaviour
         ShowMessage("① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다. ② X와 Z는 연달아 죽지 않았다. ③ Y와 Z는 연달아 죽지 않았다. ④ W가 죽었을 때 X와 Y는 모두 살아 있었다.");
     }
 
-    private void ConfigureChoice(Room2FieldChoice choice)
-    {
-        switch (choice)
-        {
-            case Room2FieldChoice.Hook:
-                fieldChoiceModal.Bind("낡은 금속 고리", "바닥에 떨어져 있다.",
-                    "확인한다", () => InspectCollection(),
-                    "획득한다", () => AcquireCollection(),
-                    "취소", CancelCollection);
-                break;
-            case Room2FieldChoice.RightOldPhotoPiece:
-                fieldChoiceModal.Bind("흐릿한 사진 조각", "열린 서랍 안에 있다.",
-                    "확인한다", () => InspectCollection(),
-                    "획득한다", () => AcquireCollection(),
-                    "취소", CancelCollection);
-                break;
-            case Room2FieldChoice.SinkPhotos:
-                fieldChoiceModal.Bind("젖은 사진 네 장", "물이 빠진 싱크대 안에 남았다.",
-                    "확인한다", () => InspectCollection(),
-                    "획득한다", () => AcquireCollection(),
-                    "취소", CancelCollection);
-                break;
-            case Room2FieldChoice.EnlargerObject:
-                fieldChoiceModal.Bind("사진 확대기", "확대기 아래 바닥을 비춰 볼 수 있다.",
-                    "확인한다", () => InspectCollection(),
-                    "사용한다", () => AcquireCollection(),
-                    "취소", CancelCollection);
-                break;
-            default:
-                fieldChoiceModal.Bind(string.Empty, string.Empty,
-                    "확인한다", () => InspectCollection(),
-                    "획득한다", () => AcquireCollection(),
-                    "취소", CancelCollection);
-                break;
-        }
-    }
-
     private void CloseFieldModal()
     {
-        pendingChoice = Room2FieldChoice.None;
-        if (fieldChoiceModal != null)
-            fieldChoiceModal.Close();
+        fieldChoiceFlow?.Close();
     }
 
     private void ShowResult(Room2ActionResult result)
