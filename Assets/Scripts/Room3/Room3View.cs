@@ -12,7 +12,8 @@ public enum Room3ViewSurface
     LeftWall,
     CenterWall,
     RightWall,
-    CoffeeTable
+    CoffeeTable,
+    LetterBoard
 }
 
 public sealed class Room3View : MonoBehaviour
@@ -34,6 +35,7 @@ public sealed class Room3View : MonoBehaviour
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
     private ContextualImageSurface<Room3ViewSurface, RectTransform> contextualSurface;
+    private InventoryDragTargetResolver<InventoryItemType, RectTransform, Room3ItemUseTarget> dragTargetResolver;
     private Room3GameController controller;
     private InventoryManager inventory;
     private Room3ImageLibrary library;
@@ -41,11 +43,28 @@ public sealed class Room3View : MonoBehaviour
     private RectTransform imageFrame;
     private Image background;
     private Image placeholderPanel;
+    private Text placeholderPanelLabel;
     private Text title;
     private Text hintText;
     private Text message;
     private RectTransform backButton;
     private FieldChoiceModal fieldChoiceModal;
+    private Image pictureFrameLayer;
+    private Text pictureFramePlaceholderLabel;
+    private Image sofaCushionLayer;
+    private Text sofaCushionPlaceholderLabel;
+    private Image tvCabinetLayer;
+    private Text tvCabinetPlaceholderLabel;
+    private Image magazineLayer;
+    private Text magazinePlaceholderLabel;
+    private Image letterLLayer;
+    private Text letterLPlaceholderLabel;
+    private Image letterBLayer;
+    private Text letterBPlaceholderLabel;
+    private Image letterULayer;
+    private Text letterUPlaceholderLabel;
+    private Image letterMLayer;
+    private Text letterMPlaceholderLabel;
     private bool roomPointerGestureBlocked;
     private bool initialized;
     private bool controllerDisposed;
@@ -62,6 +81,7 @@ public sealed class Room3View : MonoBehaviour
     public string MessageText => message != null ? message.text : string.Empty;
     public string StatusText => MessageText;
     public ItemUseResult LastDragReleaseResult { get; private set; }
+    public Room3ItemUseTarget? LastResolvedDragTarget { get; private set; }
     public bool HasAnyHighlightVisible => HasVisibleHighlight();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
     public IReadOnlyList<string> ActiveHotspotIds => GetActiveHotspotIds();
@@ -88,6 +108,7 @@ public sealed class Room3View : MonoBehaviour
         contextualSurface = new ContextualImageSurface<Room3ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
         contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
         contextualSurface.SetRefreshAction(Refresh);
+        dragTargetResolver = new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room3ItemUseTarget>();
         RegisterHotspots();
         if (inventory != null)
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
@@ -108,7 +129,7 @@ public sealed class Room3View : MonoBehaviour
         if (inventory.IsDraggingItem)
         {
             roomPointerGestureBlocked = true;
-            ClearHotspotHighlights();
+            RefreshDragTargetAffordances(inventory.DraggedItemType);
         }
         else if (roomPointerGestureBlocked || blockedNow)
         {
@@ -174,6 +195,56 @@ public sealed class Room3View : MonoBehaviour
         return hotspot != null ? hotspot.rect : null;
     }
 
+    public string GetFieldModalActionLabel(int index)
+    {
+        return fieldChoiceModal != null ? fieldChoiceModal.GetActionLabel(index) : string.Empty;
+    }
+
+    public void InvokeFieldModalAction(int index)
+    {
+        if (fieldChoiceModal != null)
+            fieldChoiceModal.InvokeAction(index);
+    }
+
+    public bool IsSourceLayerVisible(Room3LetterSource source)
+    {
+        switch (source)
+        {
+            case Room3LetterSource.PictureFrame: return IsLayerOrPlaceholderVisible(pictureFrameLayer, pictureFramePlaceholderLabel);
+            case Room3LetterSource.SofaCushion: return IsLayerOrPlaceholderVisible(sofaCushionLayer, sofaCushionPlaceholderLabel);
+            case Room3LetterSource.TvCabinetCompartment: return IsLayerOrPlaceholderVisible(tvCabinetLayer, tvCabinetPlaceholderLabel);
+            case Room3LetterSource.CoffeeTableMagazine: return IsLayerOrPlaceholderVisible(magazineLayer, magazinePlaceholderLabel);
+            default: return false;
+        }
+    }
+
+    public bool IsLetterLayerVisible(Room3BoardLetter letter)
+    {
+        switch (letter)
+        {
+            case Room3BoardLetter.L: return IsLayerOrPlaceholderVisible(letterLLayer, letterLPlaceholderLabel);
+            case Room3BoardLetter.B: return IsLayerOrPlaceholderVisible(letterBLayer, letterBPlaceholderLabel);
+            case Room3BoardLetter.U: return IsLayerOrPlaceholderVisible(letterULayer, letterUPlaceholderLabel);
+            case Room3BoardLetter.M: return IsLayerOrPlaceholderVisible(letterMLayer, letterMPlaceholderLabel);
+            default: return false;
+        }
+    }
+
+    public bool IsLetterBoardTargetActive => dragTargetResolver != null && dragTargetResolver.ContainsActiveTarget(_ => true);
+    public bool IsDragTargetAffordanceVisible(string id)
+    {
+        Hotspot hotspot = FindHotspot(id);
+        return hotspot != null && hotspot.highlight.color.a >= .4f;
+    }
+
+    public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
+    {
+        RefreshDragTargetAffordances(itemType);
+    }
+
+    public Sprite CurrentLetterBoardSprite => GetLetterBoardSprite();
+    public string BoardProgressText => GetBoardProgressText();
+
     public void OpenTestModal()
     {
         fieldChoiceModal.Bind("테스트 모달", "나중 상호작용을 위한 선택 창이다.",
@@ -202,14 +273,17 @@ public sealed class Room3View : MonoBehaviour
         if (background == null)
             return;
 
-        Sprite sprite = library != null ? library.BaseSurfaceFor(CurrentSurface) : null;
+        Sprite sprite = GetBackgroundForCurrentSurface();
         background.sprite = sprite;
         background.color = sprite != null ? Color.white : new Color(.028f, .025f, .032f, 1f);
         background.preserveAspect = sprite != null;
         if (placeholderPanel != null)
             placeholderPanel.gameObject.SetActive(sprite == null);
+        if (placeholderPanelLabel != null)
+            placeholderPanelLabel.text = CurrentSurface == Room3ViewSurface.LetterBoard ? "중앙 글자판 임시 placeholder" : "임시 배경 placeholder";
         title.text = GetTitle(CurrentSurface);
         hintText.text = GetDefaultHint(CurrentSurface);
+        RefreshLayers();
         RefreshHotspots();
     }
 
@@ -246,9 +320,9 @@ public sealed class Room3View : MonoBehaviour
 
         placeholderPanel = CreateImage(imageFrame, "NullArtPlaceholder", new Color(.015f, .014f, .019f, .74f), false);
         SetPixelRect(placeholderPanel.rectTransform, 398f, 330f, 740f, 260f);
-        Text placeholderText = CreateText(placeholderPanel.rectTransform, "Label", "임시 배경 placeholder", 34,
+        placeholderPanelLabel = CreateText(placeholderPanel.rectTransform, "Label", "임시 배경 placeholder", 34,
             TextAnchor.MiddleCenter, new Color(.94f, .78f, .42f, 1f), font);
-        Stretch(placeholderText.rectTransform, 8f);
+        Stretch(placeholderPanelLabel.rectTransform, 8f);
 
         title = CreateText(imageFrame, "ScreenTitle", string.Empty, 31, TextAnchor.MiddleCenter,
             new Color(.94f, .9f, .78f, 1f), font);
@@ -269,7 +343,35 @@ public sealed class Room3View : MonoBehaviour
         Text backText = CreateText(backButton, "Label", "← 뒤로", 24, TextAnchor.MiddleCenter, Color.white, font);
         Stretch(backText.rectTransform, 8f);
 
+        CreateStateAndLetterLayers(font);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
+    }
+
+    private void CreateStateAndLetterLayers(Font font)
+    {
+        pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 210f, 170f, 270f, 235f, "액자", font, out pictureFramePlaceholderLabel);
+        sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 785f, 610f, 350f, 190f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
+        tvCabinetLayer = CreateObjectLayer("TvCabinetLayer", 640f, 555f, 360f, 245f, "열린 TV장", font, out tvCabinetPlaceholderLabel);
+        magazineLayer = CreateObjectLayer("MagazineLayer", 560f, 480f, 390f, 245f, "잡지", font, out magazinePlaceholderLabel);
+        letterLLayer = CreateObjectLayer("LetterLLayer", 285f, 245f, 130f, 120f, "글자 L", font, out letterLPlaceholderLabel);
+        letterBLayer = CreateObjectLayer("LetterBLayer", 785f, 650f, 120f, 105f, "글자 B", font, out letterBPlaceholderLabel);
+        letterULayer = CreateObjectLayer("LetterULayer", 925f, 640f, 125f, 115f, "글자 U", font, out letterUPlaceholderLabel);
+        letterMLayer = CreateObjectLayer("LetterMLayer", 705f, 565f, 125f, 115f, "글자 M", font, out letterMPlaceholderLabel);
+    }
+
+    private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
+    {
+        Image image = CreateImage(imageFrame, name, Color.white, false);
+        Stretch(image.rectTransform);
+        image.gameObject.SetActive(false);
+
+        Image placeholder = CreateImage(imageFrame, name + "Placeholder", new Color(.11f, .075f, .035f, .72f), false);
+        SetPixelRect(placeholder.rectTransform, x, y, width, height);
+        placeholderLabel = CreateText(placeholder.rectTransform, "Label", label, 21, TextAnchor.MiddleCenter,
+            new Color(.98f, .86f, .46f, 1f), font);
+        Stretch(placeholderLabel.rectTransform, 4f);
+        placeholder.gameObject.SetActive(false);
+        return image;
     }
 
     private void RegisterHotspots()
@@ -283,6 +385,19 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.CenterWall, "CenterToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
         AddHotspot(Room3ViewSurface.RightWall, "RightToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
         AddHotspot(Room3ViewSurface.CoffeeTable, "CoffeeToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
+        AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
+
+        AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.PictureFrame));
+        AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.SofaCushion));
+        AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.TvCabinetCompartment));
+        AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.CoffeeTableMagazine));
+        AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.PictureFrame), () => IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
+        AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
+        AddHotspot(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.SofaCushion), () => IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
+        AddHotspot(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.CoffeeTableMagazine), () => IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
+
+        AddHotspot(Room3ViewSurface.CenterWall, "GoLetterBoard", 585f, 215f, 365f, 250f, "중앙 글자판을 자세히 본다", () => Navigate(Room3ViewSurface.LetterBoard));
+        AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardDropTarget", 388f, 242f, 760f, 430f, "글자 아이템을 순서대로 끌어 놓는다", () => ShowMessage("A는 고정되어 있다. 빈칸은 순서대로 채워야 한다."));
     }
 
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
@@ -308,6 +423,60 @@ public sealed class Room3View : MonoBehaviour
         exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = GetDefaultHint(surface); });
         trigger.triggers.Add(exit);
         hotspots.Add(hotspot);
+        RegisterInventoryDragTargetIfApplicable(hotspot);
+    }
+
+    private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
+    {
+        if (dragTargetResolver == null || hotspot == null || hotspot.id != "LetterBoardDropTarget")
+            return;
+        dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.LetterBoard,
+            () => IsItemUseTargetActive(hotspot) && controller != null && !controller.Rules.IsBoardComplete, IsExpectedLetterItem);
+    }
+
+    private void OpenLetterSourceModal(Room3LetterSource source)
+    {
+        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
+        string actionLabel = source == Room3LetterSource.TvCabinetCompartment ? "연다" : "움직인다";
+        fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
+            "확인한다", () => { ShowMessage(GetInspectSourceMessage(source)); CloseFieldModal(); },
+            actionLabel, () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); CloseFieldModal(); Refresh(); },
+            "취소", CloseFieldModal);
+        fieldChoiceModal.Open();
+        RefreshHotspots();
+    }
+
+    private void OpenLetterModal(Room3LetterSource source)
+    {
+        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
+        fieldChoiceModal.Bind("글자 " + letter, "작은 글자 조각이 드러나 있다.",
+            "확인한다", () => { ShowMessage("글자 " + letter + " 조각이다."); CloseFieldModal(); },
+            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireLetter(source); ShowAcquireResult(letter, result); CloseFieldModal(); Refresh(); },
+            "취소", CloseFieldModal);
+        fieldChoiceModal.Open();
+        RefreshHotspots();
+    }
+
+    private void ShowSourceActionResult(Room3LetterSource source, Room3BoardLetter letter, Room3ActionResult result)
+    {
+        if (result == Room3ActionResult.Success)
+            ShowMessage(GetSourceActionMessage(source) + " 글자 " + letter + "가 드러났다.");
+        else if (result == Room3ActionResult.AlreadyComplete)
+            ShowMessage("이미 확인한 곳이다.");
+        else
+            ShowMessage("지금은 처리할 수 없다.");
+    }
+
+    private void ShowAcquireResult(Room3BoardLetter letter, Room3ControllerActionResult result)
+    {
+        if (result == Room3ControllerActionResult.Success)
+            ShowMessage("글자 " + letter + "를 획득했다.");
+        else if (result == Room3ControllerActionResult.AlreadyComplete)
+            ShowMessage("이미 챙긴 글자다.");
+        else if (result == Room3ControllerActionResult.InventoryRejected)
+            ShowMessage("지금은 인벤토리에 넣을 수 없다.");
+        else
+            ShowMessage("아직 획득할 수 없다.");
     }
 
     private void Navigate(Room3ViewSurface surface, bool remember)
@@ -323,6 +492,51 @@ public sealed class Room3View : MonoBehaviour
 
         CloseFieldModalWithoutRefresh();
         return contextualSurface.GoBack();
+    }
+
+    private void RefreshLayers()
+    {
+        bool frameOpened = controller.Rules.IsSourceOpened(Room3LetterSource.PictureFrame);
+        bool cushionOpened = controller.Rules.IsSourceOpened(Room3LetterSource.SofaCushion);
+        bool tvOpened = controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment);
+        bool magazineOpened = controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine);
+        pictureFramePlaceholderLabel.text = frameOpened ? "옮겨진 액자" : "액자";
+        sofaCushionPlaceholderLabel.text = cushionOpened ? "치운 소파 쿠션" : "소파 쿠션";
+        tvCabinetPlaceholderLabel.text = "열린 TV장";
+        magazinePlaceholderLabel.text = magazineOpened ? "옮겨진 잡지" : "잡지";
+
+        RefreshLayer(pictureFrameLayer, pictureFramePlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall, !frameOpened && library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
+        RefreshLayer(sofaCushionLayer, sofaCushionPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall, !cushionOpened && library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
+        RefreshLayer(tvCabinetLayer, tvCabinetPlaceholderLabel, CurrentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
+        RefreshLayer(magazineLayer, magazinePlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable, !magazineOpened && library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
+        RefreshLayer(letterLLayer, letterLPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
+        RefreshLayer(letterBLayer, letterBPlaceholderLabel, CurrentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
+        RefreshLayer(letterULayer, letterUPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
+        RefreshLayer(letterMLayer, letterMPlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable && IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine), library != null ? library.letterMLayer : null, new Color(.13f, .11f, .02f, .86f));
+    }
+
+    private static void RefreshLayer(Image image, Text placeholderLabel, bool visible, Sprite sprite, Color placeholderColor)
+    {
+        if (image == null)
+            return;
+
+        image.sprite = sprite;
+        image.color = Color.white;
+        image.gameObject.SetActive(visible && sprite != null);
+        if (placeholderLabel != null && placeholderLabel.transform.parent != null)
+        {
+            Image placeholder = placeholderLabel.transform.parent.GetComponent<Image>();
+            if (placeholder != null)
+                placeholder.color = placeholderColor;
+            placeholderLabel.transform.parent.gameObject.SetActive(visible && sprite == null);
+        }
+    }
+
+    private static bool IsLayerOrPlaceholderVisible(Image image, Text placeholderLabel)
+    {
+        return (image != null && image.gameObject.activeSelf) ||
+            (placeholderLabel != null && placeholderLabel.transform.parent != null &&
+             placeholderLabel.transform.parent.gameObject.activeSelf);
     }
 
     private void RefreshHotspots()
@@ -363,11 +577,51 @@ public sealed class Room3View : MonoBehaviour
         return IsFieldModalOpen || roomPointerGestureBlocked;
     }
 
+    private bool IsItemUseTargetActive(Hotspot hotspot)
+    {
+        return hotspot.surface == CurrentSurface && !IsFieldModalOpen &&
+            (hotspot.enabled == null || hotspot.enabled());
+    }
+
+    private bool TryGetActiveItemUseTarget(InventoryItemType itemType, Vector2 screenPosition, out Room3ItemUseTarget target)
+    {
+        if (dragTargetResolver == null)
+        {
+            target = default(Room3ItemUseTarget);
+            return false;
+        }
+        return dragTargetResolver.TryResolve(itemType,
+            rect => RectTransformUtility.RectangleContainsScreenPoint(rect, screenPosition, canvas != null ? canvas.worldCamera : null), out target);
+    }
+
+    private void RefreshDragTargetAffordances(InventoryItemType itemType)
+    {
+        foreach (Hotspot hotspot in hotspots)
+            hotspot.highlight.color = Color.clear;
+        if (dragTargetResolver == null)
+            return;
+        foreach (InventoryDragTarget<InventoryItemType, RectTransform, Room3ItemUseTarget> target in dragTargetResolver.GetCompatibleActiveTargets(itemType))
+        {
+            Image highlight = target.Bounds.GetComponent<Image>();
+            if (highlight != null)
+                highlight.color = new Color(.98f, .82f, .18f, .58f);
+        }
+    }
+
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)
     {
         roomPointerGestureBlocked = true;
         ClearHotspotHighlights();
-        LastDragReleaseResult = ItemUseResult.WrongItem;
+        LastResolvedDragTarget = null;
+        if (TryGetActiveItemUseTarget(itemType, screenPosition, out Room3ItemUseTarget target))
+        {
+            LastResolvedDragTarget = target;
+            LastDragReleaseResult = controller.UseItemOnTarget(itemType, target);
+        }
+        else
+        {
+            LastDragReleaseResult = ItemUseResult.WrongItem;
+        }
         ShowItemUseResult(LastDragReleaseResult);
         Refresh();
     }
@@ -435,6 +689,93 @@ public sealed class Room3View : MonoBehaviour
             message.text = value ?? string.Empty;
     }
 
+    private Sprite GetBackgroundForCurrentSurface()
+    {
+        if (CurrentSurface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
+            return library.leftWallWithoutInteractables;
+        if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
+            controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) && library.rightWallTvCabinetOpen != null)
+            return library.rightWallTvCabinetOpen;
+        if (CurrentSurface == Room3ViewSurface.LetterBoard)
+            return GetLetterBoardSprite();
+        return library != null ? library.BaseSurfaceFor(CurrentSurface) : null;
+    }
+
+    private Sprite GetLetterBoardSprite()
+    {
+        if (library == null || controller == null)
+            return null;
+        switch (controller.Rules.BoardNextLetterIndex)
+        {
+            case 0: return library.letterBoardA;
+            case 1: return library.letterBoardAL;
+            case 2: return library.letterBoardALB;
+            case 3: return library.letterBoardALBU;
+            default: return library.letterBoardALBUM;
+        }
+    }
+
+    private bool IsExpectedLetterItem(InventoryItemType itemType)
+    {
+        if (controller == null || !controller.Rules.TryGetNextExpectedBoardLetter(out Room3BoardLetter expected))
+            return false;
+        return (expected == Room3BoardLetter.L && itemType == InventoryItemType.Room3LetterL) ||
+            (expected == Room3BoardLetter.B && itemType == InventoryItemType.Room3LetterB) ||
+            (expected == Room3BoardLetter.U && itemType == InventoryItemType.Room3LetterU) ||
+            (expected == Room3BoardLetter.M && itemType == InventoryItemType.Room3LetterM);
+    }
+
+    private bool IsCollectibleLetterVisible(Room3LetterSource source)
+    {
+        if (controller == null)
+            return false;
+        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
+        return controller.Rules.IsLetterRevealed(letter) && !controller.Rules.WasLetterAcquired(letter) && !controller.Rules.IsLetterFixed(letter);
+    }
+
+    private string GetBoardProgressText()
+    {
+        if (controller == null)
+            return string.Empty;
+        if (controller.Rules.IsBoardComplete)
+            return "ALBUM";
+        string text = "A";
+        if (controller.Rules.IsLetterFixed(Room3BoardLetter.L)) text += "L";
+        if (controller.Rules.IsLetterFixed(Room3BoardLetter.B)) text += "B";
+        if (controller.Rules.IsLetterFixed(Room3BoardLetter.U)) text += "U";
+        if (controller.Rules.IsLetterFixed(Room3BoardLetter.M)) text += "M";
+        return text;
+    }
+
+    private static string GetSourceTitle(Room3LetterSource source)
+    {
+        switch (source)
+        {
+            case Room3LetterSource.PictureFrame: return "액자";
+            case Room3LetterSource.TvCabinetCompartment: return "TV장 칸";
+            case Room3LetterSource.SofaCushion: return "소파 쿠션";
+            case Room3LetterSource.CoffeeTableMagazine: return "잡지";
+            default: return string.Empty;
+        }
+    }
+
+    private static string GetInspectSourceMessage(Room3LetterSource source)
+    {
+        return GetSourceTitle(source) + "을(를) 다시 살폈다.";
+    }
+
+    private static string GetSourceActionMessage(Room3LetterSource source)
+    {
+        switch (source)
+        {
+            case Room3LetterSource.PictureFrame: return "액자를 움직였다.";
+            case Room3LetterSource.TvCabinetCompartment: return "TV장 칸을 열었다.";
+            case Room3LetterSource.SofaCushion: return "소파 쿠션을 움직였다.";
+            case Room3LetterSource.CoffeeTableMagazine: return "잡지를 움직였다.";
+            default: return string.Empty;
+        }
+    }
+
     private static string GetTitle(Room3ViewSurface surface)
     {
         switch (surface)
@@ -444,6 +785,7 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.CenterWall: return "가운데 벽";
             case Room3ViewSurface.RightWall: return "오른쪽 벽";
             case Room3ViewSurface.CoffeeTable: return "커피 테이블";
+            case Room3ViewSurface.LetterBoard: return "중앙 글자판";
             default: return string.Empty;
         }
     }
@@ -457,6 +799,7 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.CenterWall: return "글자판과 잠긴 장식장이 보인다.";
             case Room3ViewSurface.RightWall: return "TV장과 서랍, 달력이 보인다.";
             case Room3ViewSurface.CoffeeTable: return "잡지와 작은 물건들이 놓여 있다.";
+            case Room3ViewSurface.LetterBoard: return "고정된 A 뒤의 빈칸을 알맞은 순서로 채우자.";
             default: return string.Empty;
         }
     }

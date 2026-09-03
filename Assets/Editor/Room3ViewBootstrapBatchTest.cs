@@ -104,7 +104,8 @@ public static class Room3ViewBootstrapBatchTest
 
     private static void ExerciseActualNavigationButtons(Room3View view, Room3ImageLibrary library)
     {
-        VerifyRoute(view, library, "GoLeftWall", Room3ViewSurface.LeftWall, library.leftWall);
+        VerifyRoute(view, library, "GoLeftWall", Room3ViewSurface.LeftWall,
+            library.leftWallWithoutInteractables != null ? library.leftWallWithoutInteractables : library.leftWall);
         VerifyRoute(view, library, "GoCenterWall", Room3ViewSurface.CenterWall, library.centerWall);
         VerifyRoute(view, library, "GoRightWall", Room3ViewSurface.RightWall, library.rightWall);
         VerifyRoute(view, library, "GoCoffeeTable", Room3ViewSurface.CoffeeTable, library.coffeeTable);
