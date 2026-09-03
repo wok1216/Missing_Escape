@@ -21,7 +21,7 @@ public enum Room3ViewSurface
     Mirror
 }
 
-public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
+public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoom3EvidenceHost
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
@@ -29,6 +29,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
     private Room3NavigationSurface navigationSurface;
     private Room3InventoryDropFlow inventoryDropFlow;
     private Room3LetterFlow letterFlow;
+    private Room3EvidenceFlow evidenceFlow;
     private Room3SceneObjectLayers sceneObjectLayers;
     private Room3GameController controller;
     private InventoryManager inventory;
@@ -61,15 +62,6 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
     private Text letterMPlaceholderLabel;
     private Room3CyclingLockPanel<char> cabinetLockPanel;
     private Room3CyclingLockPanel<Room3Direction> directionLockPanel;
-    private Text activityAlbumEarnedText;
-    private Text activityAlbumCutoutText;
-    private Text completedPhotoText;
-    private Text gazeClueText;
-    private Text interviewNoticeText;
-    private Text mirrorEvidenceText;
-    private Text faceMatchText;
-
-    private bool ownsNoticePresentationOverride;
     private bool roomPointerGestureBlocked;
     private bool initialized;
     private bool controllerDisposed;
@@ -77,6 +69,12 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
     public Room3ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room3ViewSurface.Overview;
     Room3Rules IRoom3SceneObjectLayerState.Rules => controller != null ? controller.Rules : null;
     Room3ImageLibrary IRoom3SceneObjectLayerState.Library => library;
+    object IRoom3EvidenceHost.PresentationOwner => this;
+    void IRoom3EvidenceHost.Navigate(Room3ViewSurface surface) => Navigate(surface);
+    void IRoom3EvidenceHost.ShowMessage(string value) => ShowMessage(value);
+    void IRoom3EvidenceHost.CloseFieldModal() => CloseFieldModal();
+    void IRoom3EvidenceHost.RefreshView() => Refresh();
+    void IRoom3EvidenceHost.RefreshHotspots() => RefreshHotspots();
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
@@ -135,7 +133,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         {
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
             inventory.ItemUsed += HandleInventoryItemUsed;
-            InstallRoom3InventoryPresentationPolicy();
+            evidenceFlow.InstallInventoryPresentationPolicy();
         }
         initialized = true;
         Navigate(Room3ViewSurface.Overview, false);
@@ -228,19 +226,19 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         controller != null && controller.Rules.IsCabinetUnlocked && library != null && library.cabinetOpen != null &&
         CurrentBackgroundSprite == library.cabinetOpen;
     public bool IsAlbumHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("GoActivityAlbum");
-    public bool IsActivityAlbumIdentityVisible => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf;
-    public bool IsActivityAlbumCutOutVisible => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf;
-    public string ActivityAlbumEarnedText => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf ? activityAlbumEarnedText.text : string.Empty;
-    public string ActivityAlbumCutOutText => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf ? activityAlbumCutoutText.text : string.Empty;
+    public bool IsActivityAlbumIdentityVisible => evidenceFlow != null && evidenceFlow.IsActivityAlbumIdentityVisible;
+    public bool IsActivityAlbumCutOutVisible => evidenceFlow != null && evidenceFlow.IsActivityAlbumCutOutVisible;
+    public string ActivityAlbumEarnedText => evidenceFlow != null ? evidenceFlow.ActivityAlbumEarnedText : string.Empty;
+    public string ActivityAlbumCutOutText => evidenceFlow != null ? evidenceFlow.ActivityAlbumCutOutText : string.Empty;
     public bool IsAlbumCutoutTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("ActivityAlbumCutoutDropTarget");
     public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumCutoutDropTarget");
     public bool IsActivityAlbumUsingPhotoPlacedArt => CurrentSurface == Room3ViewSurface.ActivityAlbum &&
         controller != null && controller.Rules.IsCombinedPhotoPlaced && library != null && library.activityAlbumPhotoPlaced != null &&
         CurrentBackgroundSprite == library.activityAlbumPhotoPlaced;
     public bool IsCompletedPhotoHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("CompletedPhotoHotspot");
-    public bool IsCompletedPhotoTextVisible => completedPhotoText != null && completedPhotoText.gameObject.activeSelf;
-    public bool IsGazeClueVisible => gazeClueText != null && gazeClueText.gameObject.activeSelf;
-    public string GazeClueText => gazeClueText != null && gazeClueText.gameObject.activeSelf ? gazeClueText.text : string.Empty;
+    public bool IsCompletedPhotoTextVisible => evidenceFlow != null && evidenceFlow.IsCompletedPhotoTextVisible;
+    public bool IsGazeClueVisible => evidenceFlow != null && evidenceFlow.IsGazeClueVisible;
+    public string GazeClueText => evidenceFlow != null ? evidenceFlow.GazeClueText : string.Empty;
     public IReadOnlyList<Room3Direction> CurrentDirectionLockValues => controller != null ? controller.Rules.DirectionLockValues : Array.AsReadOnly(new Room3Direction[0]);
     public bool IsDirectionLockControlActive => controller != null && !controller.Rules.IsDirectionLockRetired && CurrentSurface == Room3ViewSurface.DirectionLock;
     public bool IsDrawerReleaseFeedbackVisible => directionLockPanel != null && directionLockPanel.IsReleaseFeedbackVisible;
@@ -248,8 +246,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         controller != null && controller.Rules.IsDrawerUnlocked && library != null && library.drawerOpen != null &&
         CurrentBackgroundSprite == library.drawerOpen;
     public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeHotspot");
-    public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2019-05-20");
-    public string InterviewNoticeText => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf ? interviewNoticeText.text : string.Empty;
+    public bool IsInterviewNoticeDateTextVisible => evidenceFlow != null && evidenceFlow.IsInterviewNoticeDateTextVisible;
+    public string InterviewNoticeText => evidenceFlow != null ? evidenceFlow.InterviewNoticeText : string.Empty;
     public bool IsTissueFieldLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsTissueFieldVisible;
     public bool IsTissueUsingUnsuitableRawSprite => sceneObjectLayers != null && sceneObjectLayers.IsTissueUsingUnsuitableRawSprite;
     public bool IsMirrorDirtyPlaceholderVisible => sceneObjectLayers != null && sceneObjectLayers.IsMirrorDirtyPlaceholderVisible;
@@ -257,10 +255,10 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
     public bool IsMirrorTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("MirrorCleaningDropTarget");
     public bool IsMirrorTargetHighlighted => IsDragTargetAffordanceVisible("MirrorCleaningDropTarget");
     public bool IsMirrorEvidenceHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("MirrorEvidenceHotspot");
-    public bool IsMirrorEvidenceTextVisible => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf;
-    public string MirrorEvidenceText => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf ? mirrorEvidenceText.text : string.Empty;
-    public bool IsFaceMatchTextVisible => faceMatchText != null && faceMatchText.gameObject.activeSelf;
-    public string FaceMatchText => faceMatchText != null && faceMatchText.gameObject.activeSelf ? faceMatchText.text : string.Empty;
+    public bool IsMirrorEvidenceTextVisible => evidenceFlow != null && evidenceFlow.IsMirrorEvidenceTextVisible;
+    public string MirrorEvidenceText => evidenceFlow != null ? evidenceFlow.MirrorEvidenceText : string.Empty;
+    public bool IsFaceMatchTextVisible => evidenceFlow != null && evidenceFlow.IsFaceMatchTextVisible;
+    public string FaceMatchText => evidenceFlow != null ? evidenceFlow.FaceMatchText : string.Empty;
     public bool IsDragTargetAffordanceVisible(string id)
     {
         return inventoryDropFlow != null && inventoryDropFlow.IsAffordanceVisible(id);
@@ -335,9 +333,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         RefreshLayers();
         RefreshCabinetLockControls();
         RefreshDirectionLockControls();
-        RefreshActivityAlbumOverlays();
-        RefreshInterviewNoticeOverlay();
-        RefreshMirrorOverlays();
+        evidenceFlow?.Refresh(CurrentSurface);
         RefreshHotspots();
     }
 
@@ -401,10 +397,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         sceneObjectLayers = new Room3SceneObjectLayers(imageFrame, font, this);
         CreateCabinetLockControls(font);
         CreateDirectionLockControls(font);
-        CreateActivityAlbumOverlays(font);
-        CreateInterviewNoticeOverlay(font);
-        CreateMirrorOverlays(font);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
+        evidenceFlow = new Room3EvidenceFlow(controller, inventory, fieldChoiceModal, this);
+        evidenceFlow.CreateOverlays(imageFrame, font);
     }
 
     private void CreateLetterLayers(Font font)
@@ -458,49 +453,6 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
             CycleDirectionLockFromButton);
     }
 
-    private void CreateActivityAlbumOverlays(Font font)
-    {
-        activityAlbumEarnedText = CreateText(imageFrame, "ActivityAlbumEarnedText", string.Empty, 30, TextAnchor.MiddleCenter,
-            new Color(.96f, .88f, .58f, 1f), font);
-        SetPixelRect(activityAlbumEarnedText.rectTransform, 260f, 240f, 1016f, 92f);
-        activityAlbumEarnedText.gameObject.SetActive(false);
-        activityAlbumCutoutText = CreateText(imageFrame, "ActivityAlbumCutoutText", string.Empty, 25, TextAnchor.MiddleCenter,
-            new Color(.97f, .94f, .86f, 1f), font);
-        SetPixelRect(activityAlbumCutoutText.rectTransform, 430f, 505f, 676f, 112f);
-        activityAlbumCutoutText.gameObject.SetActive(false);
-
-        completedPhotoText = CreateText(imageFrame, "CompletedPhotoText", string.Empty, 25, TextAnchor.MiddleCenter,
-            new Color(.92f, .96f, 1f, 1f), font);
-        SetPixelRect(completedPhotoText.rectTransform, 360f, 482f, 816f, 118f);
-        completedPhotoText.gameObject.SetActive(false);
-
-        gazeClueText = CreateText(imageFrame, "GazeClueText", string.Empty, 32, TextAnchor.MiddleCenter,
-            new Color(.68f, 1f, .78f, 1f), font);
-        SetPixelRect(gazeClueText.rectTransform, 270f, 630f, 996f, 96f);
-        gazeClueText.gameObject.SetActive(false);
-    }
-
-    private void CreateInterviewNoticeOverlay(Font font)
-    {
-        interviewNoticeText = CreateText(imageFrame, "InterviewNoticeText", string.Empty, 31, TextAnchor.MiddleCenter,
-            new Color(.96f, .92f, .82f, 1f), font);
-        SetPixelRect(interviewNoticeText.rectTransform, 308f, 250f, 920f, 390f);
-        interviewNoticeText.gameObject.SetActive(false);
-    }
-
-    private void CreateMirrorOverlays(Font font)
-    {
-        mirrorEvidenceText = CreateText(imageFrame, "MirrorEvidenceText", string.Empty, 27, TextAnchor.MiddleCenter,
-            new Color(.92f, .96f, 1f, 1f), font);
-        SetPixelRect(mirrorEvidenceText.rectTransform, 320f, 690f, 896f, 86f);
-        mirrorEvidenceText.gameObject.SetActive(false);
-
-        faceMatchText = CreateText(imageFrame, "FaceMatchText", string.Empty, 27, TextAnchor.MiddleCenter,
-            new Color(.72f, 1f, .76f, 1f), font);
-        SetPixelRect(faceMatchText.rectTransform, 300f, 775f, 936f, 68f);
-        faceMatchText.gameObject.SetActive(false);
-    }
-
     private void RegisterHotspots()
     {
         AddHotspot(Room3ViewSurface.Overview, "GoLeftWall", 55f, 145f, 375f, 730f, "왼쪽 벽을 본다", () => Navigate(Room3ViewSurface.LeftWall));
@@ -524,10 +476,10 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.SofaCushion));
         AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.TvCabinetCompartment));
         AddHotspot(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.DirectionLock), () => controller != null && !controller.Rules.IsDirectionLockRetired);
-        AddHotspot(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", OpenNoticeModalOrSurface, () => controller != null && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired);
-        AddHotspot(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", () => OpenInterviewNoticeFromRoom(), () => controller != null && controller.Rules.IsDrawerUnlocked && controller.Rules.IsNoticeAcquired);
+        AddHotspot(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", () => evidenceFlow.OpenNoticeModalOrSurface(), () => controller != null && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired);
+        AddHotspot(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", () => evidenceFlow.OpenInterviewNoticeFromRoom(), () => controller != null && controller.Rules.IsDrawerUnlocked && controller.Rules.IsNoticeAcquired);
         AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => letterFlow.OpenSourceModal(Room3LetterSource.CoffeeTableMagazine));
-        AddHotspot(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", OpenTissueModal, () => controller != null && !controller.Rules.IsTissueAcquired);
+        AddHotspot(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", () => evidenceFlow.OpenTissueModal(), () => controller != null && !controller.Rules.IsTissueAcquired);
         AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.PictureFrame), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
         AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
         AddHotspot(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => letterFlow.OpenLetterModal(Room3LetterSource.SofaCushion), () => letterFlow.IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
@@ -537,11 +489,11 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         AddHotspot(Room3ViewSurface.CenterWall, "GoCabinetLock", 890f, 420f, 340f, 315f, "장식장 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.CabinetLock), () => controller != null && !controller.Rules.IsCabinetLockRetired);
         AddHotspot(Room3ViewSurface.CenterWall, "GoActivityAlbum", 850f, 330f, 390f, 360f, "열린 장식장 속 활동 앨범을 본다", () => Navigate(Room3ViewSurface.ActivityAlbum), () => controller != null && controller.Rules.IsCabinetUnlocked);
         AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardDropTarget", 388f, 242f, 760f, 430f, "글자 아이템을 순서대로 끌어 놓는다", () => ShowMessage("A는 고정되어 있다. 빈칸은 순서대로 채워야 한다."));
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumInvestigation", 338f, 212f, 860f, 520f, "활동 앨범의 내용을 자세히 살핀다", OpenActivityAlbumModal, () => controller != null && controller.Rules.IsCabinetUnlocked);
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumInvestigation", 338f, 212f, 860f, 520f, "활동 앨범의 내용을 자세히 살핀다", () => evidenceFlow.OpenActivityAlbumModal(), () => controller != null && controller.Rules.IsCabinetUnlocked);
         AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumCutoutDropTarget", 430f, 505f, 676f, 112f, "완성한 오래된 사진을 빈 자리에 끼운다", () => ShowMessage("빈 사진 자리다. 맞는 사진을 끌어 놓아야 한다."), () => controller != null && controller.Rules.IsCutOutDiscovered && !controller.Rules.IsCombinedPhotoPlaced);
-        AddHotspot(Room3ViewSurface.ActivityAlbum, "CompletedPhotoHotspot", 360f, 482f, 816f, 118f, "끼워 넣은 단체 사진을 자세히 본다", OpenCompletedPhotoModal, () => controller != null && controller.Rules.IsCombinedPhotoPlaced);
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "CompletedPhotoHotspot", 360f, 482f, 816f, 118f, "끼워 넣은 단체 사진을 자세히 본다", () => evidenceFlow.OpenCompletedPhotoModal(), () => controller != null && controller.Rules.IsCombinedPhotoPlaced);
         AddHotspot(Room3ViewSurface.Mirror, "MirrorCleaningDropTarget", 468f, 132f, 600f, 560f, "깨끗한 휴지로 거울을 닦는다", () => ShowMessage("먼지와 얼룩 때문에 얼굴을 알아보기 어렵다."), () => controller != null && !controller.Rules.IsMirrorCleaned);
-        AddHotspot(Room3ViewSurface.Mirror, "MirrorEvidenceHotspot", 468f, 132f, 600f, 560f, "거울 표면을 자세히 확인한다", OpenMirrorModal);
+        AddHotspot(Room3ViewSurface.Mirror, "MirrorEvidenceHotspot", 468f, 132f, 600f, 560f, "거울 표면을 자세히 확인한다", () => evidenceFlow.OpenMirrorModal());
     }
 
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
@@ -585,66 +537,6 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
         bool onLockSurface = CurrentSurface == Room3ViewSurface.DirectionLock;
         bool active = controller != null && !controller.Rules.IsDirectionLockRetired;
         directionLockPanel?.Refresh(onLockSurface, active, controller != null ? controller.Rules.DirectionLockValues : null);
-    }
-
-    private void RefreshActivityAlbumOverlays()
-    {
-        bool albumVisible = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
-        bool placed = albumVisible && controller.Rules.IsCombinedPhotoPlaced;
-        bool inspected = placed && controller.Rules.IsCompletedPhotoInspected;
-        if (activityAlbumEarnedText != null)
-        {
-            activityAlbumEarnedText.gameObject.SetActive(albumVisible);
-            activityAlbumEarnedText.text = albumVisible ? "2014 축제 준비위원회\n행사일 2014.09.21" : string.Empty;
-        }
-        if (activityAlbumCutoutText != null)
-        {
-            activityAlbumCutoutText.gameObject.SetActive(albumVisible && !placed);
-            activityAlbumCutoutText.text = albumVisible && !placed ? "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다." : string.Empty;
-        }
-        if (completedPhotoText != null)
-        {
-            completedPhotoText.gameObject.SetActive(placed);
-            completedPhotoText.text = placed ? "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다." : string.Empty;
-        }
-        if (gazeClueText != null)
-        {
-            gazeClueText.gameObject.SetActive(inspected);
-            gazeClueText.text = inspected ? "다섯 사람의 시선(왼쪽부터): ← ↑ ↓ → ←" : string.Empty;
-        }
-        RefreshFaceMatchOverlay();
-    }
-
-    private void RefreshInterviewNoticeOverlay()
-    {
-        bool visible = CurrentSurface == Room3ViewSurface.InterviewNotice && controller != null && controller.Rules.IsNoticeAcquired;
-        if (interviewNoticeText != null)
-        {
-            interviewNoticeText.gameObject.SetActive(visible);
-            interviewNoticeText.text = visible ? "학생 면담 통지서\n작성일: 2019-05-17\n실제 면담일: 2019-05-20" : string.Empty;
-        }
-    }
-
-    private void RefreshMirrorOverlays()
-    {
-        bool evidenceVisible = CurrentSurface == Room3ViewSurface.Mirror && controller != null && controller.Rules.IsMirrorEvidenceInspected;
-        if (mirrorEvidenceText != null)
-        {
-            mirrorEvidenceText.gameObject.SetActive(evidenceVisible);
-            mirrorEvidenceText.text = evidenceVisible ? "닦인 거울 속 얼굴이 또렷하다. 목에는 눌린 듯한 자국이 선명하다." : string.Empty;
-        }
-        RefreshFaceMatchOverlay();
-    }
-
-    private void RefreshFaceMatchOverlay()
-    {
-        bool visible = controller != null && controller.Rules.IsFaceMatchEstablished &&
-            (CurrentSurface == Room3ViewSurface.Mirror || CurrentSurface == Room3ViewSurface.ActivityAlbum);
-        if (faceMatchText != null)
-        {
-            faceMatchText.gameObject.SetActive(visible);
-            faceMatchText.text = visible ? "거울 속 얼굴은 완성된 단체 사진의 다섯 번째 인물과 같다." : string.Empty;
-        }
     }
 
     private void RefreshHotspots()
@@ -732,131 +624,6 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
             ShowMessage("이미 풀린 자물쇠다.");
         }
         Refresh();
-    }
-
-    private void OpenTissueModal()
-    {
-        fieldChoiceModal.Bind("깨끗한 휴지", "커피 테이블 위에 깨끗한 휴지가 놓여 있다.",
-            "확인한다", () => { ShowMessage("거울을 닦는 데 쓸 수 있을 만큼 깨끗한 휴지다."); CloseFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireTissue(); ShowTissueAcquireResult(result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void ShowTissueAcquireResult(Room3ControllerActionResult result)
-    {
-        if (result == Room3ControllerActionResult.Success)
-            ShowMessage("깨끗한 휴지를 획득했다.");
-        else if (result == Room3ControllerActionResult.AlreadyComplete)
-            ShowMessage("이미 챙긴 휴지다.");
-        else if (result == Room3ControllerActionResult.InventoryRejected)
-            ShowMessage("지금은 인벤토리에 넣을 수 없다.");
-        else
-            ShowMessage("아직 획득할 수 없다.");
-    }
-
-    private void OpenNoticeModalOrSurface()
-    {
-        if (controller != null && controller.Rules.IsNoticeAcquired)
-        {
-            OpenInterviewNoticeFromRoom();
-            return;
-        }
-
-        fieldChoiceModal.Bind("서랍 속 종이", "열린 서랍 안에 접힌 종이가 있다. 학생과 관련된 안내문처럼 보인다.",
-            "확인한다", () => { ShowMessage("접힌 안내문이다. 자세한 날짜는 펼쳐 확인해야 알 수 있을 것 같다."); CloseFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireNotice(); ShowNoticeAcquireResult(result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void OpenInterviewNoticeFromRoom()
-    {
-        if (controller == null || controller.InspectNotice() != Room3ActionResult.Success)
-        {
-            ShowMessage("아직 통지서를 읽을 수 없다.");
-            return;
-        }
-        Navigate(Room3ViewSurface.InterviewNotice);
-    }
-
-    private void ShowNoticeAcquireResult(Room3ControllerActionResult result)
-    {
-        if (result == Room3ControllerActionResult.Success)
-            ShowMessage("학생 면담 통지서를 획득했다.");
-        else if (result == Room3ControllerActionResult.AlreadyComplete)
-            ShowMessage("이미 챙긴 통지서다.");
-        else if (result == Room3ControllerActionResult.InventoryRejected)
-            ShowMessage("지금은 인벤토리에 넣을 수 없다.");
-        else
-            ShowMessage("아직 획득할 수 없다.");
-    }
-
-    private void OpenActivityAlbumModal()
-    {
-        fieldChoiceModal.Bind("활동 앨범", "잠금이 풀린 장식장 안에 낡은 활동 앨범이 있다.",
-            "확인한다", () => { ShowMessage("활동 기록 앨범이다. 더 조사하면 내용을 확인할 수 있을 것 같다."); CloseFieldModal(); },
-            "조사한다", () => { Room3ActionResult result = controller.InspectAlbum(); ShowAlbumInspectResult(result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void OpenCompletedPhotoModal()
-    {
-        fieldChoiceModal.Bind("완성된 단체 사진", "빈 자리에 맞춰진 단체 사진이다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.",
-            "확인한다", () => { ShowMessage("다섯 사람이 나란히 찍힌 오래된 활동 사진이다."); CloseFieldModal(); },
-            "자세히 본다", () => { Room3ActionResult result = controller.InspectCompletedPhoto(); ShowCompletedPhotoInspectResult(result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void OpenMirrorModal()
-    {
-        bool cleaned = controller != null && controller.Rules.IsMirrorCleaned;
-        fieldChoiceModal.Bind("거울", cleaned ? "닦인 거울 표면에 얼굴이 비친다." : "먼지와 얼룩이 끼어 얼굴을 알아보기 어렵다.",
-            "확인한다", () => { ShowMessage(cleaned ? "닦인 거울이다. 더 자세히 보면 얼굴과 목을 확인할 수 있다." : "먼지 때문에 얼굴을 알아볼 수 없다."); CloseFieldModal(); },
-            "자세히 본다", () => { Room3ActionResult result = cleaned ? controller.InspectMirrorEvidence() : Room3ActionResult.MissingPrerequisite; ShowMirrorEvidenceInspectResult(result); CloseFieldModal(); Refresh(); },
-            "취소", CloseFieldModal);
-        fieldChoiceModal.Open();
-        RefreshHotspots();
-    }
-
-    private void ShowAlbumInspectResult(Room3ActionResult result)
-    {
-        if (result == Room3ActionResult.Success)
-            ShowMessage("활동 앨범에서 빈 사진 자리를 확인했다.");
-        else if (result == Room3ActionResult.MissingPrerequisite)
-            ShowMessage("장식장이 아직 잠겨 있어 앨범을 볼 수 없다.");
-        else
-            ShowMessage("지금은 앨범을 조사할 수 없다.");
-    }
-
-    private void ShowCompletedPhotoInspectResult(Room3ActionResult result)
-    {
-        if (result == Room3ActionResult.Success)
-            ShowMessage(controller != null && controller.Rules.IsFaceMatchEstablished
-                ? "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ← ↑ ↓ → ← 거울 속 얼굴과 사진 속 다섯 번째 인물이 일치한다."
-                : "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ← ↑ ↓ → ←");
-        else if (result == Room3ActionResult.MissingPrerequisite)
-            ShowMessage("아직 완성된 사진이 없다.");
-        else
-            ShowMessage("지금은 사진을 자세히 볼 수 없다.");
-    }
-
-    private void ShowMirrorEvidenceInspectResult(Room3ActionResult result)
-    {
-        if (result == Room3ActionResult.Success)
-            ShowMessage(controller != null && controller.Rules.IsFaceMatchEstablished
-                ? "거울 속 얼굴과 목의 눌린 자국을 확인했다. 완성된 단체 사진의 다섯 번째 인물과 같은 얼굴이다."
-                : "거울 속 얼굴과 목의 눌린 듯한 자국을 확인했다.");
-        else if (result == Room3ActionResult.MissingPrerequisite)
-            ShowMessage("거울이 너무 더러워 얼굴이나 목의 흔적은 알아볼 수 없다.");
-        else
-            ShowMessage("지금은 거울을 자세히 볼 수 없다.");
     }
 
     private void ClearHotspotHighlights()
@@ -1006,35 +773,10 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
 
     private void HandleInventoryItemUsed(InventoryItemType itemType)
     {
-        if (this == null || itemType != InventoryItemType.StudentInterviewNotice || controller == null || !controller.HasStudentInterviewNotice)
+        if (this == null)
             return;
 
-        if (controller.InspectNotice() == Room3ActionResult.Success)
-            Navigate(Room3ViewSurface.InterviewNotice);
-    }
-
-    private void InstallRoom3InventoryPresentationPolicy()
-    {
-        if (inventory == null)
-            return;
-
-        inventory.SetPresentationOverride(this, InventoryItemType.StudentInterviewNotice,
-            new InventoryItemPresentation(
-                "학생 면담 통지서",
-                "이 방에서 확인한 면담 날짜 단서 문서다.",
-                "작성일: 2019-05-17\n실제 면담일: 2019-05-20",
-                InventoryCardAction.Read));
-        ownsNoticePresentationOverride = true;
-    }
-
-    private void ClearRoom3InventoryPresentationPolicy()
-    {
-        if (!ownsNoticePresentationOverride)
-            return;
-
-        if (inventory != null)
-            inventory.ClearPresentationOverride(this, InventoryItemType.StudentInterviewNotice);
-        ownsNoticePresentationOverride = false;
+        evidenceFlow?.HandleInventoryItemUsed(itemType);
     }
 
     private void OnDestroy()
@@ -1049,7 +791,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState
             inventory.ItemDragReleased -= HandleInventoryItemDragReleased;
             inventory.ItemUsed -= HandleInventoryItemUsed;
         }
-        ClearRoom3InventoryPresentationPolicy();
+        evidenceFlow?.ClearInventoryPresentationPolicy();
         if (!controllerDisposed && controller != null)
         {
             controller.Dispose();
