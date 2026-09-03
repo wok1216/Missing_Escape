@@ -99,17 +99,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private GameObject usbLayer;
     private Image usbLayerImage;
     private Text usbLayerLabel;
-    private GameObject fieldItemChoiceOverlay;
+    private FieldChoiceModal fieldChoiceModal;
     private GameObject fieldItemInspectOverlay;
-    private Text fieldChoiceTitle;
-    private Text fieldChoiceDescription;
     private Text fieldInspectTitle;
     private Text fieldInspectDescription;
     private Image fieldInspectVisual;
     private Text fieldInspectVisualLabel;
-    private RectTransform fieldChoiceInspectButton;
-    private RectTransform fieldChoiceAcquireButton;
-    private RectTransform fieldChoiceCancelButton;
     private RectTransform fieldInspectAcquireButton;
     private RectTransform fieldInspectCloseButton;
     private FieldItemKind activeFieldItem;
@@ -135,29 +130,29 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     public bool UsbHotspotEnabled => initialized && IsDeskView &&
         controller.RightDrawerOpen && !OwnsUsb();
     public bool PhotoFragmentChoiceOpen => activeFieldItem == FieldItemKind.PhotoFragment &&
-        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+        fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool PhotoFragmentInspectOpen => activeFieldItem == FieldItemKind.PhotoFragment &&
         fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
     public bool UsbChoiceOpen => activeFieldItem == FieldItemKind.Usb &&
-        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+        fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool UsbInspectOpen => activeFieldItem == FieldItemKind.Usb &&
         fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
     public bool UsbInspectUsesLibrarySprite => UsbInspectOpen &&
         fieldInspectVisual != null && fieldInspectVisual.sprite == library.usbItem;
     public bool PhoneChoiceOpen => activeFieldItem == FieldItemKind.Phone &&
-        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+        fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool PhoneInspectOpen => activeFieldItem == FieldItemKind.Phone &&
         fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
     public bool PhoneInspectUsesLibrarySprite => PhoneInspectOpen &&
         fieldInspectVisual != null && fieldInspectVisual.sprite == library.phoneItem;
     public bool NewspaperChoiceOpen => activeFieldItem == FieldItemKind.Newspaper &&
-        fieldItemChoiceOverlay != null && fieldItemChoiceOverlay.activeSelf;
+        fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool NewspaperInspectOpen => activeFieldItem == FieldItemKind.Newspaper &&
         fieldItemInspectOverlay != null && fieldItemInspectOverlay.activeSelf;
     public bool NewspaperInspectUsesLibrarySprite => NewspaperInspectOpen &&
         fieldInspectVisual != null && fieldInspectVisual.sprite == library.newspaperItem;
-    private bool FieldItemOverlayOpen => fieldItemChoiceOverlay != null &&
-        (fieldItemChoiceOverlay.activeSelf || fieldItemInspectOverlay.activeSelf);
+    private bool FieldItemOverlayOpen => fieldChoiceModal != null &&
+        (fieldChoiceModal.IsOpen || fieldItemInspectOverlay.activeSelf);
 
     public void Initialize(
         Room1GameController roomController,
@@ -480,15 +475,14 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             TextAnchor.MiddleCenter, new Color(0.04f, 0.1f, 0.13f, 1f));
         Stretch(usbLayerLabel.rectTransform, 5f);
 
-        fieldItemChoiceOverlay = CreateFieldOverlay("FieldItemChoiceOverlay");
-        RectTransform choicePanel = CreateFieldPanel(fieldItemChoiceOverlay.transform,
-            string.Empty, string.Empty, out fieldChoiceTitle, out fieldChoiceDescription);
-        fieldChoiceInspectButton = CreateFieldButton(choicePanel, "InspectButton", "확인한다",
-            new Vector2(-250f, -105f));
-        fieldChoiceAcquireButton = CreateFieldButton(choicePanel, "AcquireButton", "획득한다",
-            new Vector2(0f, -105f));
-        fieldChoiceCancelButton = CreateFieldButton(choicePanel, "CancelButton", "취소",
-            new Vector2(250f, -105f));
+        fieldChoiceModal = new FieldChoiceModal(imageFrame, uiFont,
+            "FieldItemChoiceOverlay", "Panel",
+            new[] { "InspectButton", "AcquireButton", "CancelButton" },
+            new Vector2(920f, 430f), new Vector2(220f, 72f),
+            new Vector2(0.5f, 0.78f), new Vector2(780f, 70f), 38,
+            new Vector2(0.5f, 0.57f), new Vector2(760f, 105f), 27,
+            new[] { new Vector2(-250f, -105f), new Vector2(0f, -105f), new Vector2(250f, -105f) },
+            false);
 
         fieldItemInspectOverlay = CreateFieldOverlay("FieldItemInspectOverlay");
         RectTransform inspectPanel = CreateFieldPanel(fieldItemInspectOverlay.transform,
@@ -499,7 +493,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         fieldInspectCloseButton = CreateFieldButton(inspectPanel, "CloseButton", "닫기",
             new Vector2(140f, -150f));
 
-        fieldItemChoiceOverlay.SetActive(false);
+        fieldChoiceModal.Close();
         fieldItemInspectOverlay.SetActive(false);
         RefreshDeskDrawerPresentation();
     }
@@ -734,8 +728,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         activeFieldItem = item;
         ConfigureFieldItemPresentation(item);
         fieldItemInspectOverlay.SetActive(false);
-        fieldItemChoiceOverlay.SetActive(true);
-        fieldItemChoiceOverlay.transform.SetAsLastSibling();
+        fieldChoiceModal.Open();
         magnifierRoot.gameObject.SetActive(false);
     }
 
@@ -761,11 +754,11 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void ChooseFieldItemInspect(FieldItemKind item)
     {
-        if (activeFieldItem != item || !fieldItemChoiceOverlay.activeSelf)
+        if (activeFieldItem != item || !fieldChoiceModal.IsOpen)
             return;
 
         ConfigureFieldItemPresentation(item);
-        fieldItemChoiceOverlay.SetActive(false);
+        fieldChoiceModal.Close();
         fieldItemInspectOverlay.SetActive(true);
         fieldItemInspectOverlay.transform.SetAsLastSibling();
     }
@@ -875,8 +868,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
                 break;
         }
 
-        fieldChoiceTitle.text = title;
-        fieldChoiceDescription.text = "어떻게 할까?";
+        fieldChoiceModal.Bind(title, "어떻게 할까?",
+            "확인한다", () => ChooseFieldItemInspect(activeFieldItem),
+            "획득한다", () => AcquireFieldItem(activeFieldItem),
+            "취소", CloseFieldItemOverlay);
         fieldInspectTitle.text = title;
         fieldInspectDescription.text = description;
         fieldInspectVisual.sprite = sprite;
@@ -943,8 +938,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void CloseFieldItemOverlay()
     {
-        if (fieldItemChoiceOverlay != null)
-            fieldItemChoiceOverlay.SetActive(false);
+        if (fieldChoiceModal != null)
+            fieldChoiceModal.Close();
         if (fieldItemInspectOverlay != null)
             fieldItemInspectOverlay.SetActive(false);
         activeFieldItem = FieldItemKind.None;
@@ -953,13 +948,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private void HandleFieldItemOverlayPointer(Vector2 pointerPosition)
     {
         FieldItemKind item = activeFieldItem;
-        if (fieldItemChoiceOverlay.activeSelf)
+        if (fieldChoiceModal.IsOpen)
         {
-            if (ContainsPointer(fieldChoiceInspectButton, pointerPosition))
+            if (ContainsPointer(fieldChoiceModal.ActionOneRect, pointerPosition))
                 ChooseFieldItemInspect(item);
-            else if (ContainsPointer(fieldChoiceAcquireButton, pointerPosition))
+            else if (ContainsPointer(fieldChoiceModal.ActionTwoRect, pointerPosition))
                 AcquireFieldItem(item);
-            else if (ContainsPointer(fieldChoiceCancelButton, pointerPosition))
+            else if (ContainsPointer(fieldChoiceModal.ActionThreeRect, pointerPosition))
                 CloseFieldItemOverlay();
             return;
         }

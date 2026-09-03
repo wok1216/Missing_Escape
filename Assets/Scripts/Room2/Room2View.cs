@@ -58,12 +58,7 @@ public sealed class Room2View : MonoBehaviour
     private Text hintText;
     private Text message;
     private RectTransform backButton;
-    private GameObject modalBlocker;
-    private GameObject choicePanel;
-    private Text choiceTitle;
-    private Text choiceDescription;
-    private Text inspectButtonLabel;
-    private Text acquireButtonLabel;
+    private FieldChoiceModal fieldChoiceModal;
     private GameObject keypadPanel;
     private InputField keypadInput;
     private Text keypadStatus;
@@ -93,8 +88,8 @@ public sealed class Room2View : MonoBehaviour
     public bool IsComputerMemoLayerVisible => computerMemoPatch != null && computerMemoPatch.activeSelf;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch != null && drainedSinkPatch.activeSelf;
     public bool IsRevealedMappingLayerVisible => revealedMappingPatch != null && revealedMappingPatch.activeSelf;
-    public bool IsFieldModalOpen => modalBlocker != null && modalBlocker.activeSelf;
-    public bool FieldModalBlocksRaycasts => modalBlocker != null && modalBlocker.GetComponent<Image>().raycastTarget;
+    public bool IsFieldModalOpen => fieldChoiceModal != null && fieldChoiceModal.IsOpen;
+    public bool FieldModalBlocksRaycasts => fieldChoiceModal != null && fieldChoiceModal.BlocksRaycasts;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
     public string ActiveMappingLabel { get; private set; }
     public Room2EnlargerWorkspaceKind ActiveEnlargerWorkspaceKind => controller != null ? controller.EnlargerWorkspace.Kind : Room2EnlargerWorkspaceKind.Closed;
@@ -243,10 +238,10 @@ public sealed class Room2View : MonoBehaviour
         pendingChoice = choice;
         ConfigureChoice(choice);
         bool open = choice != Room2FieldChoice.None;
-        modalBlocker.SetActive(open);
-        choicePanel.SetActive(open);
         if (open)
-            modalBlocker.transform.SetAsLastSibling();
+            fieldChoiceModal.Open();
+        else
+            fieldChoiceModal.Close();
     }
 
     public Room2ActionResult InspectCollection()
@@ -474,31 +469,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void CreateFieldModal(Font font)
     {
-        modalBlocker = new GameObject("FieldModalBlocker", typeof(RectTransform), typeof(Image));
-        modalBlocker.transform.SetParent(imageFrame, false);
-        Stretch(modalBlocker.GetComponent<RectTransform>());
-        Image blocker = modalBlocker.GetComponent<Image>();
-        blocker.color = new Color(0f, 0f, 0f, .45f);
-        blocker.raycastTarget = true;
-
-        choicePanel = new GameObject("FieldChoice", typeof(RectTransform), typeof(Image));
-        choicePanel.transform.SetParent(modalBlocker.transform, false);
-        SetAnchored(choicePanel.GetComponent<RectTransform>(), new Vector2(.5f, .5f), new Vector2(690f, 250f));
-        choicePanel.GetComponent<Image>().color = new Color(.055f, .045f, .04f, .98f);
-        choiceTitle = CreateText(choicePanel.GetComponent<RectTransform>(), "Title", string.Empty, 29, TextAnchor.MiddleCenter, new Color(.96f, .78f, .42f, 1f), font);
-        SetAnchored(choiceTitle.rectTransform, new Vector2(.5f, .75f), new Vector2(610f, 56f));
-        choiceDescription = CreateText(choicePanel.GetComponent<RectTransform>(), "Description", string.Empty, 23, TextAnchor.MiddleCenter, Color.white, font);
-        SetAnchored(choiceDescription.rectTransform, new Vector2(.5f, .55f), new Vector2(610f, 58f));
-        Button inspect = CreateVisibleButton(choicePanel.transform, "Inspect", "확인한다", new Vector2(-215f, -80f), () => InspectCollection(), font);
-        inspect.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 52f);
-        inspectButtonLabel = inspect.GetComponentInChildren<Text>();
-        Button acquire = CreateVisibleButton(choicePanel.transform, "Acquire", "획득한다", new Vector2(0f, -80f), () => AcquireCollection(), font);
-        acquire.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 52f);
-        acquireButtonLabel = acquire.GetComponentInChildren<Text>();
-        Button cancel = CreateVisibleButton(choicePanel.transform, "Cancel", "취소", new Vector2(215f, -80f), CancelCollection, font);
-        cancel.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 52f);
-        modalBlocker.SetActive(false);
-        choicePanel.SetActive(false);
+        fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
     }
 
     private Button CreateVisibleButton(Transform parent, string name, string label, Vector2 position, Action action, Font font)
@@ -850,37 +821,43 @@ public sealed class Room2View : MonoBehaviour
         switch (choice)
         {
             case Room2FieldChoice.Hook:
-                choiceTitle.text = "낡은 금속 고리";
-                choiceDescription.text = "바닥에 떨어져 있다.";
+                fieldChoiceModal.Bind("낡은 금속 고리", "바닥에 떨어져 있다.",
+                    "확인한다", () => InspectCollection(),
+                    "획득한다", () => AcquireCollection(),
+                    "취소", CancelCollection);
                 break;
             case Room2FieldChoice.RightOldPhotoPiece:
-                choiceTitle.text = "흐릿한 사진 조각";
-                choiceDescription.text = "열린 서랍 안에 있다.";
+                fieldChoiceModal.Bind("흐릿한 사진 조각", "열린 서랍 안에 있다.",
+                    "확인한다", () => InspectCollection(),
+                    "획득한다", () => AcquireCollection(),
+                    "취소", CancelCollection);
                 break;
             case Room2FieldChoice.SinkPhotos:
-                choiceTitle.text = "젖은 사진 네 장";
-                choiceDescription.text = "물이 빠진 싱크대 안에 남았다.";
+                fieldChoiceModal.Bind("젖은 사진 네 장", "물이 빠진 싱크대 안에 남았다.",
+                    "확인한다", () => InspectCollection(),
+                    "획득한다", () => AcquireCollection(),
+                    "취소", CancelCollection);
                 break;
             case Room2FieldChoice.EnlargerObject:
-                choiceTitle.text = "사진 확대기";
-                choiceDescription.text = "확대기 아래 바닥을 비춰 볼 수 있다.";
+                fieldChoiceModal.Bind("사진 확대기", "확대기 아래 바닥을 비춰 볼 수 있다.",
+                    "확인한다", () => InspectCollection(),
+                    "사용한다", () => AcquireCollection(),
+                    "취소", CancelCollection);
                 break;
             default:
-                choiceTitle.text = string.Empty;
-                choiceDescription.text = string.Empty;
+                fieldChoiceModal.Bind(string.Empty, string.Empty,
+                    "확인한다", () => InspectCollection(),
+                    "획득한다", () => AcquireCollection(),
+                    "취소", CancelCollection);
                 break;
         }
-        inspectButtonLabel.text = "확인한다";
-        acquireButtonLabel.text = choice == Room2FieldChoice.EnlargerObject ? "사용한다" : "획득한다";
     }
 
     private void CloseFieldModal()
     {
         pendingChoice = Room2FieldChoice.None;
-        if (modalBlocker != null)
-            modalBlocker.SetActive(false);
-        if (choicePanel != null)
-            choicePanel.SetActive(false);
+        if (fieldChoiceModal != null)
+            fieldChoiceModal.Close();
     }
 
     private void ShowResult(Room2ActionResult result)
