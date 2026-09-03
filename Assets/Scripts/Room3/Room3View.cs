@@ -40,7 +40,7 @@ public sealed class Room3View : MonoBehaviour
 
     private readonly List<Hotspot> hotspots = new List<Hotspot>();
     private ContextualImageSurface<Room3ViewSurface, RectTransform> contextualSurface;
-    private InventoryDragTargetResolver<InventoryItemType, RectTransform, Room3ItemUseTarget> dragTargetResolver;
+    private Room3InventoryDropFlow inventoryDropFlow;
     private Room3GameController controller;
     private InventoryManager inventory;
     private Room3ImageLibrary library;
@@ -137,7 +137,12 @@ public sealed class Room3View : MonoBehaviour
         contextualSurface = new ContextualImageSurface<Room3ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
         contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
         contextualSurface.SetRefreshAction(Refresh);
-        dragTargetResolver = new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room3ItemUseTarget>();
+        inventoryDropFlow = new Room3InventoryDropFlow(
+            controller,
+            () => CurrentSurface,
+            () => IsFieldModalOpen,
+            ContainsScreenPoint,
+            ClearHotspotHighlights);
         RegisterHotspots();
         if (inventory != null)
         {
@@ -263,7 +268,7 @@ public sealed class Room3View : MonoBehaviour
         }
     }
 
-    public bool IsLetterBoardTargetActive => dragTargetResolver != null && dragTargetResolver.ContainsActiveTarget(_ => true);
+    public bool IsLetterBoardTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("LetterBoardDropTarget");
     public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
     public bool IsCabinetLockControlActive => controller != null && !controller.Rules.IsCabinetLockRetired && CurrentSurface == Room3ViewSurface.CabinetLock;
     public bool IsCabinetReleaseFeedbackVisible => cabinetReleaseFeedbackVisible;
@@ -275,8 +280,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsActivityAlbumCutOutVisible => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf;
     public string ActivityAlbumEarnedText => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf ? activityAlbumEarnedText.text : string.Empty;
     public string ActivityAlbumCutOutText => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf ? activityAlbumCutoutText.text : string.Empty;
-    public bool IsAlbumCutoutTargetActive => dragTargetResolver != null && CurrentSurface == Room3ViewSurface.ActivityAlbum &&
-        dragTargetResolver.ContainsActiveTarget(bounds => ReferenceEquals(bounds, GetHotspotRect("ActivityAlbumCutoutDropTarget")));
+    public bool IsAlbumCutoutTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("ActivityAlbumCutoutDropTarget");
     public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumCutoutDropTarget");
     public bool IsActivityAlbumUsingPhotoPlacedArt => CurrentSurface == Room3ViewSurface.ActivityAlbum &&
         controller != null && controller.Rules.IsCombinedPhotoPlaced && library != null && library.activityAlbumPhotoPlaced != null &&
@@ -298,8 +302,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsTissueUsingUnsuitableRawSprite => tissueFieldLayer != null && library != null && library.tissueRawWhiteBackgroundReference != null && ReferenceEquals(tissueFieldLayer.sprite, library.tissueRawWhiteBackgroundReference);
     public bool IsMirrorDirtyPlaceholderVisible => CurrentSurface == Room3ViewSurface.Mirror && mirrorStatePlaceholderLabel != null && mirrorStatePlaceholderLabel.transform.parent.gameObject.activeSelf && controller != null && !controller.Rules.IsMirrorCleaned;
     public bool IsMirrorCleanedPlaceholderVisible => CurrentSurface == Room3ViewSurface.Mirror && mirrorStatePlaceholderLabel != null && mirrorStatePlaceholderLabel.transform.parent.gameObject.activeSelf && controller != null && controller.Rules.IsMirrorCleaned;
-    public bool IsMirrorTargetActive => dragTargetResolver != null && CurrentSurface == Room3ViewSurface.Mirror &&
-        dragTargetResolver.ContainsActiveTarget(bounds => ReferenceEquals(bounds, GetHotspotRect("MirrorCleaningDropTarget")));
+    public bool IsMirrorTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("MirrorCleaningDropTarget");
     public bool IsMirrorTargetHighlighted => IsDragTargetAffordanceVisible("MirrorCleaningDropTarget");
     public bool IsMirrorEvidenceHotspotAvailable => FindHotspot("MirrorEvidenceHotspot") != null && IsHotspotActive(FindHotspot("MirrorEvidenceHotspot"));
     public bool IsMirrorEvidenceTextVisible => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf;
@@ -308,8 +311,7 @@ public sealed class Room3View : MonoBehaviour
     public string FaceMatchText => faceMatchText != null && faceMatchText.gameObject.activeSelf ? faceMatchText.text : string.Empty;
     public bool IsDragTargetAffordanceVisible(string id)
     {
-        Hotspot hotspot = FindHotspot(id);
-        return hotspot != null && hotspot.highlight.color.a >= .4f;
+        return inventoryDropFlow != null && inventoryDropFlow.IsAffordanceVisible(id);
     }
 
     public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
@@ -665,25 +667,8 @@ public sealed class Room3View : MonoBehaviour
 
     private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
     {
-        if (dragTargetResolver == null || hotspot == null)
-            return;
-        if (hotspot.id == "LetterBoardDropTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.LetterBoard,
-                () => IsItemUseTargetActive(hotspot) && controller != null && !controller.Rules.IsBoardComplete, IsExpectedLetterItem);
-        }
-        else if (hotspot.id == "ActivityAlbumCutoutDropTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.AlbumCutout,
-                () => IsItemUseTargetActive(hotspot),
-                item => item == InventoryItemType.CombinedOldPhoto && controller != null && controller.HasCombinedOldPhoto);
-        }
-        else if (hotspot.id == "MirrorCleaningDropTarget")
-        {
-            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.Mirror,
-                () => IsItemUseTargetActive(hotspot),
-                item => item == InventoryItemType.CleanTissue && controller != null && controller.HasCleanTissue);
-        }
+        if (inventoryDropFlow != null && hotspot != null)
+            inventoryDropFlow.RegisterTarget(hotspot.id, hotspot.surface, hotspot.rect, hotspot.enabled);
     }
 
     private void OpenLetterSourceModal(Room3LetterSource source)
@@ -963,52 +948,25 @@ public sealed class Room3View : MonoBehaviour
         return IsFieldModalOpen || roomPointerGestureBlocked;
     }
 
-    private bool IsItemUseTargetActive(Hotspot hotspot)
-    {
-        return hotspot.surface == CurrentSurface && !IsFieldModalOpen &&
-            (hotspot.enabled == null || hotspot.enabled());
-    }
-
-    private bool TryGetActiveItemUseTarget(InventoryItemType itemType, Vector2 screenPosition, out Room3ItemUseTarget target)
-    {
-        if (dragTargetResolver == null)
-        {
-            target = default(Room3ItemUseTarget);
-            return false;
-        }
-        return dragTargetResolver.TryResolve(itemType,
-            rect => RectTransformUtility.RectangleContainsScreenPoint(rect, screenPosition, canvas != null ? canvas.worldCamera : null), out target);
-    }
-
     private void RefreshDragTargetAffordances(InventoryItemType itemType)
     {
-        foreach (Hotspot hotspot in hotspots)
-            hotspot.highlight.color = Color.clear;
-        if (dragTargetResolver == null)
-            return;
-        foreach (InventoryDragTarget<InventoryItemType, RectTransform, Room3ItemUseTarget> target in dragTargetResolver.GetCompatibleActiveTargets(itemType))
-        {
-            Image highlight = target.Bounds.GetComponent<Image>();
-            if (highlight != null)
-                highlight.color = new Color(.98f, .82f, .18f, .58f);
-        }
+        inventoryDropFlow?.RefreshAffordances(itemType);
+    }
+
+    private bool ContainsScreenPoint(RectTransform rect, Vector2 screenPosition)
+    {
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            rect, screenPosition, canvas != null ? canvas.worldCamera : null);
     }
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)
     {
         roomPointerGestureBlocked = true;
         ClearHotspotHighlights();
-        LastResolvedDragTarget = null;
-        if (TryGetActiveItemUseTarget(itemType, screenPosition, out Room3ItemUseTarget target))
-        {
-            LastResolvedDragTarget = target;
-            LastDragReleaseResult = controller.UseItemOnTarget(itemType, target);
-        }
-        else
-        {
-            LastDragReleaseResult = ItemUseResult.WrongItem;
-        }
-        ShowItemUseResult(LastDragReleaseResult);
+        Room3InventoryDropOutcome outcome = inventoryDropFlow.HandleRelease(itemType, screenPosition);
+        LastResolvedDragTarget = outcome.Target;
+        LastDragReleaseResult = outcome.Result;
+        ShowMessage(outcome.Message);
         Refresh();
     }
 
@@ -1181,18 +1139,6 @@ public sealed class Room3View : MonoBehaviour
             ShowMessage("지금은 거울을 자세히 볼 수 없다.");
     }
 
-    private void ShowItemUseResult(ItemUseResult result)
-    {
-        if (result == ItemUseResult.WrongItem)
-            ShowMessage("그 물건으로는 맞지 않는다.");
-        else if (result == ItemUseResult.MissingPrerequisite)
-            ShowMessage("아직 필요한 조건이 갖춰지지 않았다.");
-        else if (result == ItemUseResult.AlreadyComplete)
-            ShowMessage("이미 처리했다.");
-        else
-            ShowMessage("확인했다.");
-    }
-
     private IReadOnlyList<string> GetActiveHotspotIds()
     {
         List<string> active = new List<string>();
@@ -1283,16 +1229,6 @@ public sealed class Room3View : MonoBehaviour
             case 3: return library.letterBoardALBU;
             default: return library.letterBoardALBUM;
         }
-    }
-
-    private bool IsExpectedLetterItem(InventoryItemType itemType)
-    {
-        if (controller == null || !controller.Rules.TryGetNextExpectedBoardLetter(out Room3BoardLetter expected))
-            return false;
-        return (expected == Room3BoardLetter.L && itemType == InventoryItemType.Room3LetterL) ||
-            (expected == Room3BoardLetter.B && itemType == InventoryItemType.Room3LetterB) ||
-            (expected == Room3BoardLetter.U && itemType == InventoryItemType.Room3LetterU) ||
-            (expected == Room3BoardLetter.M && itemType == InventoryItemType.Room3LetterM);
     }
 
     private bool IsCollectibleLetterVisible(Room3LetterSource source)
