@@ -73,6 +73,8 @@ public sealed class Room3View : MonoBehaviour
     private Text cabinetReleaseFeedback;
     private Text activityAlbumEarnedText;
     private Text activityAlbumCutoutText;
+    private Text completedPhotoText;
+    private Text gazeClueText;
     private bool cabinetReleaseFeedbackVisible;
     private bool roomPointerGestureBlocked;
     private bool initialized;
@@ -251,6 +253,16 @@ public sealed class Room3View : MonoBehaviour
     public bool IsActivityAlbumCutOutVisible => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf;
     public string ActivityAlbumEarnedText => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf ? activityAlbumEarnedText.text : string.Empty;
     public string ActivityAlbumCutOutText => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf ? activityAlbumCutoutText.text : string.Empty;
+    public bool IsAlbumCutoutTargetActive => dragTargetResolver != null && CurrentSurface == Room3ViewSurface.ActivityAlbum &&
+        dragTargetResolver.ContainsActiveTarget(bounds => ReferenceEquals(bounds, GetHotspotRect("ActivityAlbumCutoutDropTarget")));
+    public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumCutoutDropTarget");
+    public bool IsActivityAlbumUsingPhotoPlacedArt => CurrentSurface == Room3ViewSurface.ActivityAlbum &&
+        controller != null && controller.Rules.IsCombinedPhotoPlaced && library != null && library.activityAlbumPhotoPlaced != null &&
+        CurrentBackgroundSprite == library.activityAlbumPhotoPlaced;
+    public bool IsCompletedPhotoHotspotAvailable => FindHotspot("CompletedPhotoHotspot") != null && IsHotspotActive(FindHotspot("CompletedPhotoHotspot"));
+    public bool IsCompletedPhotoTextVisible => completedPhotoText != null && completedPhotoText.gameObject.activeSelf;
+    public bool IsGazeClueVisible => gazeClueText != null && gazeClueText.gameObject.activeSelf;
+    public string GazeClueText => gazeClueText != null && gazeClueText.gameObject.activeSelf ? gazeClueText.text : string.Empty;
     public bool IsDragTargetAffordanceVisible(string id)
     {
         Hotspot hotspot = FindHotspot(id);
@@ -295,6 +307,8 @@ public sealed class Room3View : MonoBehaviour
     public ItemUseResult HandleInventoryReleaseForTesting(InventoryItemType itemType, Vector2 screenPosition)
     {
         HandleInventoryItemDragReleased(itemType, screenPosition);
+        roomPointerGestureBlocked = false;
+        RefreshHotspots();
         return LastDragReleaseResult;
     }
 
@@ -457,6 +471,16 @@ public sealed class Room3View : MonoBehaviour
             new Color(.97f, .94f, .86f, 1f), font);
         SetPixelRect(activityAlbumCutoutText.rectTransform, 430f, 505f, 676f, 112f);
         activityAlbumCutoutText.gameObject.SetActive(false);
+
+        completedPhotoText = CreateText(imageFrame, "CompletedPhotoText", string.Empty, 25, TextAnchor.MiddleCenter,
+            new Color(.92f, .96f, 1f, 1f), font);
+        SetPixelRect(completedPhotoText.rectTransform, 360f, 482f, 816f, 118f);
+        completedPhotoText.gameObject.SetActive(false);
+
+        gazeClueText = CreateText(imageFrame, "GazeClueText", string.Empty, 32, TextAnchor.MiddleCenter,
+            new Color(.68f, 1f, .78f, 1f), font);
+        SetPixelRect(gazeClueText.rectTransform, 270f, 630f, 996f, 96f);
+        gazeClueText.gameObject.SetActive(false);
     }
 
     private void RegisterHotspots()
@@ -488,6 +512,8 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.CenterWall, "GoActivityAlbum", 850f, 330f, 390f, 360f, "열린 장식장 속 활동 앨범을 본다", () => Navigate(Room3ViewSurface.ActivityAlbum), () => controller != null && controller.Rules.IsCabinetUnlocked);
         AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardDropTarget", 388f, 242f, 760f, 430f, "글자 아이템을 순서대로 끌어 놓는다", () => ShowMessage("A는 고정되어 있다. 빈칸은 순서대로 채워야 한다."));
         AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumInvestigation", 338f, 212f, 860f, 520f, "활동 앨범의 내용을 자세히 살핀다", OpenActivityAlbumModal, () => controller != null && controller.Rules.IsCabinetUnlocked);
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumCutoutDropTarget", 430f, 505f, 676f, 112f, "완성한 오래된 사진을 빈 자리에 끼운다", () => ShowMessage("빈 사진 자리다. 맞는 사진을 끌어 놓아야 한다."), () => controller != null && controller.Rules.IsCutOutDiscovered && !controller.Rules.IsCombinedPhotoPlaced);
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "CompletedPhotoHotspot", 360f, 482f, 816f, 118f, "끼워 넣은 단체 사진을 자세히 본다", OpenCompletedPhotoModal, () => controller != null && controller.Rules.IsCombinedPhotoPlaced);
     }
 
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
@@ -518,10 +544,19 @@ public sealed class Room3View : MonoBehaviour
 
     private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
     {
-        if (dragTargetResolver == null || hotspot == null || hotspot.id != "LetterBoardDropTarget")
+        if (dragTargetResolver == null || hotspot == null)
             return;
-        dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.LetterBoard,
-            () => IsItemUseTargetActive(hotspot) && controller != null && !controller.Rules.IsBoardComplete, IsExpectedLetterItem);
+        if (hotspot.id == "LetterBoardDropTarget")
+        {
+            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.LetterBoard,
+                () => IsItemUseTargetActive(hotspot) && controller != null && !controller.Rules.IsBoardComplete, IsExpectedLetterItem);
+        }
+        else if (hotspot.id == "ActivityAlbumCutoutDropTarget")
+        {
+            dragTargetResolver.Register(hotspot.id, hotspot.rect, Room3ItemUseTarget.AlbumCutout,
+                () => IsItemUseTargetActive(hotspot),
+                item => item == InventoryItemType.CombinedOldPhoto && controller != null && controller.HasCombinedOldPhoto);
+        }
     }
 
     private void OpenLetterSourceModal(Room3LetterSource source)
@@ -637,16 +672,28 @@ public sealed class Room3View : MonoBehaviour
 
     private void RefreshActivityAlbumOverlays()
     {
-        bool visible = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
+        bool albumVisible = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
+        bool placed = albumVisible && controller.Rules.IsCombinedPhotoPlaced;
+        bool inspected = placed && controller.Rules.IsCompletedPhotoInspected;
         if (activityAlbumEarnedText != null)
         {
-            activityAlbumEarnedText.gameObject.SetActive(visible);
-            activityAlbumEarnedText.text = visible ? "2014 축제 준비위원회\n행사일 2014.09.21" : string.Empty;
+            activityAlbumEarnedText.gameObject.SetActive(albumVisible);
+            activityAlbumEarnedText.text = albumVisible ? "2014 축제 준비위원회\n행사일 2014.09.21" : string.Empty;
         }
         if (activityAlbumCutoutText != null)
         {
-            activityAlbumCutoutText.gameObject.SetActive(visible);
-            activityAlbumCutoutText.text = visible ? "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다." : string.Empty;
+            activityAlbumCutoutText.gameObject.SetActive(albumVisible && !placed);
+            activityAlbumCutoutText.text = albumVisible && !placed ? "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다." : string.Empty;
+        }
+        if (completedPhotoText != null)
+        {
+            completedPhotoText.gameObject.SetActive(placed);
+            completedPhotoText.text = placed ? "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다." : string.Empty;
+        }
+        if (gazeClueText != null)
+        {
+            gazeClueText.gameObject.SetActive(inspected);
+            gazeClueText.text = inspected ? "다섯 사람의 시선(왼쪽부터): ← ↑ ↓ → ←" : string.Empty;
         }
     }
 
@@ -793,6 +840,16 @@ public sealed class Room3View : MonoBehaviour
         RefreshHotspots();
     }
 
+    private void OpenCompletedPhotoModal()
+    {
+        fieldChoiceModal.Bind("완성된 단체 사진", "빈 자리에 맞춰진 단체 사진이다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.",
+            "확인한다", () => { ShowMessage("다섯 사람이 나란히 찍힌 오래된 활동 사진이다."); CloseFieldModal(); },
+            "자세히 본다", () => { Room3ActionResult result = controller.InspectCompletedPhoto(); ShowCompletedPhotoInspectResult(result); CloseFieldModal(); Refresh(); },
+            "취소", CloseFieldModal);
+        fieldChoiceModal.Open();
+        RefreshHotspots();
+    }
+
     private void ShowAlbumInspectResult(Room3ActionResult result)
     {
         if (result == Room3ActionResult.Success)
@@ -801,6 +858,16 @@ public sealed class Room3View : MonoBehaviour
             ShowMessage("장식장이 아직 잠겨 있어 앨범을 볼 수 없다.");
         else
             ShowMessage("지금은 앨범을 조사할 수 없다.");
+    }
+
+    private void ShowCompletedPhotoInspectResult(Room3ActionResult result)
+    {
+        if (result == Room3ActionResult.Success)
+            ShowMessage("왼쪽부터 다섯 사람의 시선 방향을 확인했다: ← ↑ ↓ → ←");
+        else if (result == Room3ActionResult.MissingPrerequisite)
+            ShowMessage("아직 완성된 사진이 없다.");
+        else
+            ShowMessage("지금은 사진을 자세히 볼 수 없다.");
     }
 
     private void ShowItemUseResult(ItemUseResult result)
@@ -873,7 +940,7 @@ public sealed class Room3View : MonoBehaviour
         if (CurrentSurface == Room3ViewSurface.CabinetLock && library != null)
             return library.cabinetLetterLockBlank;
         if (CurrentSurface == Room3ViewSurface.ActivityAlbum && library != null)
-            return library.activityAlbumEmpty;
+            return controller != null && controller.Rules.IsCombinedPhotoPlaced ? library.activityAlbumPhotoPlaced : library.activityAlbumEmpty;
         if (CurrentSurface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
             return library.leftWallWithoutInteractables;
         if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
