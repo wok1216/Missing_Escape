@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a306e08d2f5b4b1f9da9a97193956101, type: 3}
+  m_Name: Room3ImageLibrary
+  m_EditorClassIdentifier:
+  overview: {fileID: 21300000, guid: abfec2e4c49d4aeba5e69aea9a3c8caa, type: 3}
+  leftWall: {fileID: 21300000, guid: 5c8661e4afc4445194861d8187521e06, type: 3}
+  centerWall: {fileID: 21300000, guid: f4263425c86643bebbf46e478b32f61a, type: 3}
+  rightWall: {fileID: 21300000, guid: bcc0fee8f73b4f509ebf77cec401106f, type: 3}
+  coffeeTable: {fileID: 21300000, guid: 541122b589d34c049a7107bec00dee33, type: 3}
+  leftWallWithoutInteractables: {fileID: 21300000, guid: 1e191241fb584288a567a5fffc1b861a, type: 3}
+  leftWallLRevealed: {fileID: 21300000, guid: 187758d1132547c4828c5d4d789597b8, type: 3}
+  leftWallURevealed: {fileID: 21300000, guid: 90587d79ebd44e41940deac5a21f71dc, type: 3}
+  rightWallBRevealed: {fileID: 21300000, guid: 84b8cb08f5614e6688bc0b3f24d7ca95, type: 3}
+  rightWallTvCabinetOpen: {fileID: 21300000, guid: e042064813d544a59f6ebeb4cdd606f5, type: 3}
+  coffeeTableMRevealed: {fileID: 21300000, guid: 4eea7caa8a654814bc1058bf2559adfe, type: 3}
+  pictureFrameLayer: {fileID: 21300000, guid: aba397a4489c4eefbaf4c39f5271e20b, type: 3}
+  blueCushionLayer: {fileID: 21300000, guid: e4bae1fe225b4258b0eafa05b706e065, type: 3}
+  magazineLayer: {fileID: 21300000, guid: 5fb940a578304ceb9c5cfb32376da40d, type: 3}
+  letterLLayer: {fileID: 21300000, guid: 14350d9d02324e8eac65d64699112cf7, type: 3}
+  letterBLayer: {fileID: 21300000, guid: 922ad71e3bff452ab16ed1ced628dd48, type: 3}
+  letterULayer: {fileID: 21300000, guid: f5e96a34595648bdb9bf06ea3f2d3c1f, type: 3}
+  letterMLayer: {fileID: 21300000, guid: 2b1bc7bdf92f4b119c760e99a174d170, type: 3}
+  letterBoardA: {fileID: 21300000, guid: 46e3be7eb3844ae7aa02eb431ec389ef, type: 3}
+  letterBoardAL: {fileID: 21300000, guid: cd744ea7d37547a1987cb41773ff346c, type: 3}
+  letterBoardALB: {fileID: 21300000, guid: 996d991b3ad14d1eb918e3e054f3bc9c, type: 3}
+  letterBoardALBU: {fileID: 21300000, guid: 9fd1cf9376c441f3b9aae9de10747e4b, type: 3}
+  letterBoardALBUM: {fileID: 21300000, guid: 43454657e67e488ea7f8ccc03978e33c, type: 3}
+  cabinetLetterLockBlank: {fileID: 21300000, guid: 4122285dbf7a4ed188941cc99c79999f, type: 3}
+  directionLockBlank: {fileID: 21300000, guid: 586f6f331c5641ff9466a05d6fd05d57, type: 3}
+  calendarBlank: {fileID: 21300000, guid: 988d1f62a0b548ecadec3c2db1a0c55f, type: 3}
+  calendarDeviceLayer: {fileID: 21300000, guid: 14a177860aef4ebebdcd37126203071c, type: 3}
+  cabinetOpen: {fileID: 21300000, guid: 865d0f6f60db466b948f5193a920319f, type: 3}
+  drawerOpen: {fileID: 21300000, guid: f135d46229874b839457f9c14fe33f7e, type: 3}
+  activityAlbumEmpty: {fileID: 21300000, guid: 5ef5af5da37f45cf948f422b6c72aa68, type: 3}
+  activityAlbumPhotoPlaced: {fileID: 21300000, guid: f9b3510fce5f45e890266bec0d3232c6, type: 3}
+  combinedOldPhotoItem: {fileID: 21300000, guid: cc15b408e819458b8b9cd3ff613e1729, type: 3}
+  tissueRawWhiteBackgroundReference: {fileID: 21300000, guid: 0df1b420a0f04757b173100bf46ad60b, type: 3}
+  cleanMirror: {fileID: 0}
+  studentInterviewNotice: {fileID: 0}
+  openExit: {fileID: 0}
+  successFeedback: {fileID: 0}
+  refusalFeedback: {fileID: 0}
