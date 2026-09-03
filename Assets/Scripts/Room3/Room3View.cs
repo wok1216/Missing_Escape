@@ -13,7 +13,9 @@ public enum Room3ViewSurface
     CenterWall,
     RightWall,
     CoffeeTable,
-    LetterBoard
+    LetterBoard,
+    CabinetLock,
+    ActivityAlbum
 }
 
 public sealed class Room3View : MonoBehaviour
@@ -65,6 +67,13 @@ public sealed class Room3View : MonoBehaviour
     private Text letterUPlaceholderLabel;
     private Image letterMLayer;
     private Text letterMPlaceholderLabel;
+    private readonly Text[] cabinetLockValueLabels = new Text[5];
+    private readonly Button[] cabinetLockPreviousButtons = new Button[5];
+    private readonly Button[] cabinetLockNextButtons = new Button[5];
+    private Text cabinetReleaseFeedback;
+    private Text activityAlbumEarnedText;
+    private Text activityAlbumCutoutText;
+    private bool cabinetReleaseFeedbackVisible;
     private bool roomPointerGestureBlocked;
     private bool initialized;
     private bool controllerDisposed;
@@ -231,6 +240,17 @@ public sealed class Room3View : MonoBehaviour
     }
 
     public bool IsLetterBoardTargetActive => dragTargetResolver != null && dragTargetResolver.ContainsActiveTarget(_ => true);
+    public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
+    public bool IsCabinetLockControlActive => controller != null && !controller.Rules.IsCabinetLockRetired && CurrentSurface == Room3ViewSurface.CabinetLock;
+    public bool IsCabinetReleaseFeedbackVisible => cabinetReleaseFeedbackVisible;
+    public bool IsCenterWallUsingUnlockedCabinetArt => CurrentSurface == Room3ViewSurface.CenterWall &&
+        controller != null && controller.Rules.IsCabinetUnlocked && library != null && library.cabinetOpen != null &&
+        CurrentBackgroundSprite == library.cabinetOpen;
+    public bool IsAlbumHotspotAvailable => FindHotspot("GoActivityAlbum") != null && IsHotspotActive(FindHotspot("GoActivityAlbum"));
+    public bool IsActivityAlbumIdentityVisible => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf;
+    public bool IsActivityAlbumCutOutVisible => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf;
+    public string ActivityAlbumEarnedText => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf ? activityAlbumEarnedText.text : string.Empty;
+    public string ActivityAlbumCutOutText => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf ? activityAlbumCutoutText.text : string.Empty;
     public bool IsDragTargetAffordanceVisible(string id)
     {
         Hotspot hotspot = FindHotspot(id);
@@ -240,6 +260,16 @@ public sealed class Room3View : MonoBehaviour
     public void RefreshDragTargetAffordancesForTesting(InventoryItemType itemType)
     {
         RefreshDragTargetAffordances(itemType);
+    }
+
+    public Button GetCabinetLockPreviousButton(int positionIndex) => IsValidCabinetPosition(positionIndex) ? cabinetLockPreviousButtons[positionIndex] : null;
+    public Button GetCabinetLockNextButton(int positionIndex) => IsValidCabinetPosition(positionIndex) ? cabinetLockNextButtons[positionIndex] : null;
+    public string GetCabinetLockRenderedValue(int positionIndex) => IsValidCabinetPosition(positionIndex) && cabinetLockValueLabels[positionIndex] != null ? cabinetLockValueLabels[positionIndex].text : string.Empty;
+    public bool IsCabinetLockPositionControlActive(int positionIndex)
+    {
+        Button previous = GetCabinetLockPreviousButton(positionIndex);
+        Button next = GetCabinetLockNextButton(positionIndex);
+        return IsCabinetLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
     }
 
     public Sprite CurrentLetterBoardSprite => GetLetterBoardSprite();
@@ -282,8 +312,12 @@ public sealed class Room3View : MonoBehaviour
         if (placeholderPanelLabel != null)
             placeholderPanelLabel.text = CurrentSurface == Room3ViewSurface.LetterBoard ? "중앙 글자판 임시 placeholder" : "임시 배경 placeholder";
         title.text = GetTitle(CurrentSurface);
-        hintText.text = GetDefaultHint(CurrentSurface);
+        hintText.text = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected
+            ? "확인한 활동 기록과 빈 사진 자리를 다시 살펴볼 수 있다."
+            : GetDefaultHint(CurrentSurface);
         RefreshLayers();
+        RefreshCabinetLockControls();
+        RefreshActivityAlbumOverlays();
         RefreshHotspots();
     }
 
@@ -344,6 +378,8 @@ public sealed class Room3View : MonoBehaviour
         Stretch(backText.rectTransform, 8f);
 
         CreateStateAndLetterLayers(font);
+        CreateCabinetLockControls(font);
+        CreateActivityAlbumOverlays(font);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
     }
 
@@ -374,6 +410,55 @@ public sealed class Room3View : MonoBehaviour
         return image;
     }
 
+    private void CreateCabinetLockControls(Font font)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            float x = 440f + i * 135f;
+            cabinetLockPreviousButtons[i] = CreateSmallButton("CabinetLockPrev" + i, x, 290f, "▲", font);
+            int index = i;
+            cabinetLockPreviousButtons[i].onClick.AddListener(() => CycleCabinetLockFromButton(index, -1));
+
+            Text value = CreateText(imageFrame, "CabinetLockValue" + i, string.Empty, 54, TextAnchor.MiddleCenter,
+                new Color(.98f, .93f, .75f, 1f), font);
+            SetPixelRect(value.rectTransform, x, 370f, 96f, 100f);
+            value.gameObject.SetActive(false);
+            cabinetLockValueLabels[i] = value;
+
+            cabinetLockNextButtons[i] = CreateSmallButton("CabinetLockNext" + i, x, 505f, "▼", font);
+            cabinetLockNextButtons[i].onClick.AddListener(() => CycleCabinetLockFromButton(index, 1));
+        }
+
+        cabinetReleaseFeedback = CreateText(imageFrame, "CabinetReleaseFeedback", string.Empty, 27, TextAnchor.MiddleCenter,
+            new Color(.68f, 1f, .68f, 1f), font);
+        SetPixelRect(cabinetReleaseFeedback.rectTransform, 344f, 665f, 848f, 58f);
+        cabinetReleaseFeedback.gameObject.SetActive(false);
+    }
+
+    private Button CreateSmallButton(string name, float x, float y, string label, Font font)
+    {
+        Image image = CreateImage(imageFrame, name, new Color(.045f, .04f, .035f, .92f), true);
+        SetPixelRect(image.rectTransform, x, y, 96f, 56f);
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        Text text = CreateText(image.rectTransform, "Label", label, 26, TextAnchor.MiddleCenter, Color.white, font);
+        Stretch(text.rectTransform, 4f);
+        image.gameObject.SetActive(false);
+        return button;
+    }
+
+    private void CreateActivityAlbumOverlays(Font font)
+    {
+        activityAlbumEarnedText = CreateText(imageFrame, "ActivityAlbumEarnedText", string.Empty, 30, TextAnchor.MiddleCenter,
+            new Color(.96f, .88f, .58f, 1f), font);
+        SetPixelRect(activityAlbumEarnedText.rectTransform, 260f, 240f, 1016f, 92f);
+        activityAlbumEarnedText.gameObject.SetActive(false);
+        activityAlbumCutoutText = CreateText(imageFrame, "ActivityAlbumCutoutText", string.Empty, 25, TextAnchor.MiddleCenter,
+            new Color(.97f, .94f, .86f, 1f), font);
+        SetPixelRect(activityAlbumCutoutText.rectTransform, 430f, 505f, 676f, 112f);
+        activityAlbumCutoutText.gameObject.SetActive(false);
+    }
+
     private void RegisterHotspots()
     {
         AddHotspot(Room3ViewSurface.Overview, "GoLeftWall", 55f, 145f, 375f, 730f, "왼쪽 벽을 본다", () => Navigate(Room3ViewSurface.LeftWall));
@@ -386,6 +471,8 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.RightWall, "RightToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
         AddHotspot(Room3ViewSurface.CoffeeTable, "CoffeeToOverview", 600f, 830f, 330f, 130f, "방 전체로 시선을 돌린다", () => Navigate(Room3ViewSurface.Overview));
         AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
+        AddHotspot(Room3ViewSurface.CabinetLock, "CabinetLockToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
 
         AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.PictureFrame));
         AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.SofaCushion));
@@ -397,7 +484,10 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.CoffeeTableMagazine), () => IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
 
         AddHotspot(Room3ViewSurface.CenterWall, "GoLetterBoard", 585f, 215f, 365f, 250f, "중앙 글자판을 자세히 본다", () => Navigate(Room3ViewSurface.LetterBoard));
+        AddHotspot(Room3ViewSurface.CenterWall, "GoCabinetLock", 890f, 420f, 340f, 315f, "장식장 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.CabinetLock), () => controller != null && !controller.Rules.IsCabinetLockRetired);
+        AddHotspot(Room3ViewSurface.CenterWall, "GoActivityAlbum", 850f, 330f, 390f, 360f, "열린 장식장 속 활동 앨범을 본다", () => Navigate(Room3ViewSurface.ActivityAlbum), () => controller != null && controller.Rules.IsCabinetUnlocked);
         AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardDropTarget", 388f, 242f, 760f, 430f, "글자 아이템을 순서대로 끌어 놓는다", () => ShowMessage("A는 고정되어 있다. 빈칸은 순서대로 채워야 한다."));
+        AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumInvestigation", 338f, 212f, 860f, 520f, "활동 앨범의 내용을 자세히 살핀다", OpenActivityAlbumModal, () => controller != null && controller.Rules.IsCabinetUnlocked);
     }
 
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
@@ -515,6 +605,51 @@ public sealed class Room3View : MonoBehaviour
         RefreshLayer(letterMLayer, letterMPlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable && IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine), library != null ? library.letterMLayer : null, new Color(.13f, .11f, .02f, .86f));
     }
 
+    private void RefreshCabinetLockControls()
+    {
+        bool onLockSurface = CurrentSurface == Room3ViewSurface.CabinetLock;
+        bool active = onLockSurface && controller != null && !controller.Rules.IsCabinetLockRetired;
+        for (int i = 0; i < 5; i++)
+        {
+            if (cabinetLockValueLabels[i] != null)
+            {
+                cabinetLockValueLabels[i].gameObject.SetActive(onLockSurface);
+                cabinetLockValueLabels[i].text = controller != null && i < controller.Rules.CabinetLockValues.Count ? controller.Rules.CabinetLockValues[i].ToString() : string.Empty;
+            }
+            if (cabinetLockPreviousButtons[i] != null)
+            {
+                cabinetLockPreviousButtons[i].gameObject.SetActive(onLockSurface);
+                cabinetLockPreviousButtons[i].interactable = active;
+            }
+            if (cabinetLockNextButtons[i] != null)
+            {
+                cabinetLockNextButtons[i].gameObject.SetActive(onLockSurface);
+                cabinetLockNextButtons[i].interactable = active;
+            }
+        }
+        if (cabinetReleaseFeedback != null)
+        {
+            bool visible = onLockSurface && cabinetReleaseFeedbackVisible;
+            cabinetReleaseFeedback.gameObject.SetActive(visible);
+            cabinetReleaseFeedback.text = visible ? "장식장 자물쇠가 풀렸다." : string.Empty;
+        }
+    }
+
+    private void RefreshActivityAlbumOverlays()
+    {
+        bool visible = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
+        if (activityAlbumEarnedText != null)
+        {
+            activityAlbumEarnedText.gameObject.SetActive(visible);
+            activityAlbumEarnedText.text = visible ? "2014 축제 준비위원회\n행사일 2014.09.21" : string.Empty;
+        }
+        if (activityAlbumCutoutText != null)
+        {
+            activityAlbumCutoutText.gameObject.SetActive(visible);
+            activityAlbumCutoutText.text = visible ? "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다." : string.Empty;
+        }
+    }
+
     private static void RefreshLayer(Image image, Text placeholderLabel, bool visible, Sprite sprite, Color placeholderColor)
     {
         if (image == null)
@@ -626,6 +761,48 @@ public sealed class Room3View : MonoBehaviour
         Refresh();
     }
 
+    private void CycleCabinetLockFromButton(int positionIndex, int delta)
+    {
+        if (controller == null || controller.Rules.IsCabinetLockRetired)
+            return;
+
+        CyclingLockStepResult result = controller.CycleCabinetLock(positionIndex, delta);
+        if (result.UnlockedNow)
+        {
+            cabinetReleaseFeedbackVisible = true;
+            ShowMessage("장식장 자물쇠가 풀렸다.");
+        }
+        else if (result.Status == CyclingLockStepStatus.Changed)
+        {
+            ShowMessage("자물쇠 글자판을 한 칸 돌렸다.");
+        }
+        else if (result.Status == CyclingLockStepStatus.Retired)
+        {
+            ShowMessage("이미 풀린 자물쇠다.");
+        }
+        Refresh();
+    }
+
+    private void OpenActivityAlbumModal()
+    {
+        fieldChoiceModal.Bind("활동 앨범", "잠금이 풀린 장식장 안에 낡은 활동 앨범이 있다.",
+            "확인한다", () => { ShowMessage("활동 기록 앨범이다. 더 조사하면 내용을 확인할 수 있을 것 같다."); CloseFieldModal(); },
+            "조사한다", () => { Room3ActionResult result = controller.InspectAlbum(); ShowAlbumInspectResult(result); CloseFieldModal(); Refresh(); },
+            "취소", CloseFieldModal);
+        fieldChoiceModal.Open();
+        RefreshHotspots();
+    }
+
+    private void ShowAlbumInspectResult(Room3ActionResult result)
+    {
+        if (result == Room3ActionResult.Success)
+            ShowMessage("활동 앨범에서 빈 사진 자리를 확인했다.");
+        else if (result == Room3ActionResult.MissingPrerequisite)
+            ShowMessage("장식장이 아직 잠겨 있어 앨범을 볼 수 없다.");
+        else
+            ShowMessage("지금은 앨범을 조사할 수 없다.");
+    }
+
     private void ShowItemUseResult(ItemUseResult result)
     {
         if (result == ItemUseResult.WrongItem)
@@ -691,6 +868,12 @@ public sealed class Room3View : MonoBehaviour
 
     private Sprite GetBackgroundForCurrentSurface()
     {
+        if (CurrentSurface == Room3ViewSurface.CenterWall && controller != null && controller.Rules.IsCabinetUnlocked && library != null)
+            return library.cabinetOpen;
+        if (CurrentSurface == Room3ViewSurface.CabinetLock && library != null)
+            return library.cabinetLetterLockBlank;
+        if (CurrentSurface == Room3ViewSurface.ActivityAlbum && library != null)
+            return library.activityAlbumEmpty;
         if (CurrentSurface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
             return library.leftWallWithoutInteractables;
         if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
@@ -786,6 +969,8 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.RightWall: return "오른쪽 벽";
             case Room3ViewSurface.CoffeeTable: return "커피 테이블";
             case Room3ViewSurface.LetterBoard: return "중앙 글자판";
+            case Room3ViewSurface.CabinetLock: return "장식장 자물쇠";
+            case Room3ViewSurface.ActivityAlbum: return "활동 앨범";
             default: return string.Empty;
         }
     }
@@ -800,6 +985,8 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.RightWall: return "TV장과 서랍, 달력이 보인다.";
             case Room3ViewSurface.CoffeeTable: return "잡지와 작은 물건들이 놓여 있다.";
             case Room3ViewSurface.LetterBoard: return "고정된 A 뒤의 빈칸을 알맞은 순서로 채우자.";
+            case Room3ViewSurface.CabinetLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
+            case Room3ViewSurface.ActivityAlbum: return "장식장 안에서 꺼낸 낡은 활동 앨범이다.";
             default: return string.Empty;
         }
     }
@@ -838,6 +1025,8 @@ public sealed class Room3View : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
     }
+
+    private static bool IsValidCabinetPosition(int positionIndex) => positionIndex >= 0 && positionIndex < 5;
 
     private static void Stretch(RectTransform rect, float margin = 0f)
     {
