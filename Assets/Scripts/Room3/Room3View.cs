@@ -36,10 +36,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     private Room3ImageLibrary library;
     private Canvas canvas;
     private RectTransform imageFrame;
-    private Image background;
-    private Image placeholderPanel;
-    private Text placeholderPanelLabel;
-    private Text title;
+    private Room3SurfacePresentation surfacePresentation;
     private Text hintText;
     private Text message;
     private RectTransform backButton;
@@ -77,8 +74,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     void IRoom3EvidenceHost.RefreshHotspots() => RefreshHotspots();
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
-    public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
-    public bool IsBackgroundPlaceholderVisible => placeholderPanel != null && placeholderPanel.gameObject.activeSelf;
+    public Sprite CurrentBackgroundSprite => surfacePresentation != null ? surfacePresentation.CurrentBackgroundSprite : null;
+    public bool IsBackgroundPlaceholderVisible => surfacePresentation != null && surfacePresentation.IsPlaceholderVisible;
     public bool IsFieldModalOpen => fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool FieldModalBlocksRaycasts => fieldChoiceModal != null && fieldChoiceModal.BlocksRaycasts;
     public string MessageText => message != null ? message.text : string.Empty;
@@ -127,7 +124,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             ClearHotspotHighlights);
         navigationSurface = new Room3NavigationSurface(
             imageFrame, hintText, IsRoomInteractionBlockedForHotspots, CanProcessRoomUiAction,
-            GetDefaultHint, inventoryDropFlow.RegisterTarget);
+            surfacePresentation.GetDefaultHint, inventoryDropFlow.RegisterTarget);
         RegisterHotspots();
         if (inventory != null)
         {
@@ -222,9 +219,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
     public bool IsCabinetLockControlActive => controller != null && !controller.Rules.IsCabinetLockRetired && CurrentSurface == Room3ViewSurface.CabinetLock;
     public bool IsCabinetReleaseFeedbackVisible => cabinetLockPanel != null && cabinetLockPanel.IsReleaseFeedbackVisible;
-    public bool IsCenterWallUsingUnlockedCabinetArt => CurrentSurface == Room3ViewSurface.CenterWall &&
-        controller != null && controller.Rules.IsCabinetUnlocked && library != null && library.cabinetOpen != null &&
-        CurrentBackgroundSprite == library.cabinetOpen;
+    public bool IsCenterWallUsingUnlockedCabinetArt => surfacePresentation != null &&
+        surfacePresentation.IsCenterWallUsingUnlockedCabinetArt(CurrentSurface);
     public bool IsAlbumHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("GoActivityAlbum");
     public bool IsActivityAlbumIdentityVisible => evidenceFlow != null && evidenceFlow.IsActivityAlbumIdentityVisible;
     public bool IsActivityAlbumCutOutVisible => evidenceFlow != null && evidenceFlow.IsActivityAlbumCutOutVisible;
@@ -232,9 +228,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public string ActivityAlbumCutOutText => evidenceFlow != null ? evidenceFlow.ActivityAlbumCutOutText : string.Empty;
     public bool IsAlbumCutoutTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("ActivityAlbumCutoutDropTarget");
     public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumCutoutDropTarget");
-    public bool IsActivityAlbumUsingPhotoPlacedArt => CurrentSurface == Room3ViewSurface.ActivityAlbum &&
-        controller != null && controller.Rules.IsCombinedPhotoPlaced && library != null && library.activityAlbumPhotoPlaced != null &&
-        CurrentBackgroundSprite == library.activityAlbumPhotoPlaced;
+    public bool IsActivityAlbumUsingPhotoPlacedArt => surfacePresentation != null &&
+        surfacePresentation.IsActivityAlbumUsingPhotoPlacedArt(CurrentSurface);
     public bool IsCompletedPhotoHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("CompletedPhotoHotspot");
     public bool IsCompletedPhotoTextVisible => evidenceFlow != null && evidenceFlow.IsCompletedPhotoTextVisible;
     public bool IsGazeClueVisible => evidenceFlow != null && evidenceFlow.IsGazeClueVisible;
@@ -242,9 +237,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public IReadOnlyList<Room3Direction> CurrentDirectionLockValues => controller != null ? controller.Rules.DirectionLockValues : Array.AsReadOnly(new Room3Direction[0]);
     public bool IsDirectionLockControlActive => controller != null && !controller.Rules.IsDirectionLockRetired && CurrentSurface == Room3ViewSurface.DirectionLock;
     public bool IsDrawerReleaseFeedbackVisible => directionLockPanel != null && directionLockPanel.IsReleaseFeedbackVisible;
-    public bool IsRightWallUsingDrawerOpenArt => CurrentSurface == Room3ViewSurface.RightWall &&
-        controller != null && controller.Rules.IsDrawerUnlocked && library != null && library.drawerOpen != null &&
-        CurrentBackgroundSprite == library.drawerOpen;
+    public bool IsRightWallUsingDrawerOpenArt => surfacePresentation != null &&
+        surfacePresentation.IsRightWallUsingDrawerOpenArt(CurrentSurface);
     public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeHotspot");
     public bool IsInterviewNoticeDateTextVisible => evidenceFlow != null && evidenceFlow.IsInterviewNoticeDateTextVisible;
     public string InterviewNoticeText => evidenceFlow != null ? evidenceFlow.InterviewNoticeText : string.Empty;
@@ -315,21 +309,10 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     public void Refresh()
     {
-        if (background == null)
+        if (surfacePresentation == null)
             return;
 
-        Sprite sprite = GetBackgroundForCurrentSurface();
-        background.sprite = sprite;
-        background.color = sprite != null ? Color.white : new Color(.028f, .025f, .032f, 1f);
-        background.preserveAspect = sprite != null;
-        if (placeholderPanel != null)
-            placeholderPanel.gameObject.SetActive(sprite == null);
-        if (placeholderPanelLabel != null)
-            placeholderPanelLabel.text = CurrentSurface == Room3ViewSurface.LetterBoard ? "중앙 글자판 임시 placeholder" : "임시 배경 placeholder";
-        title.text = GetTitle(CurrentSurface);
-        hintText.text = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected
-            ? "확인한 활동 기록과 빈 사진 자리를 다시 살펴볼 수 있다."
-            : GetDefaultHint(CurrentSurface);
+        surfacePresentation.Refresh(CurrentSurface);
         RefreshLayers();
         RefreshCabinetLockControls();
         RefreshDirectionLockControls();
@@ -365,21 +348,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
         fitter.aspectRatio = ImageWidth / ImageHeight;
 
-        background = CreateImage(imageFrame, "RoomImage", new Color(.028f, .025f, .032f, 1f), false);
-        Stretch(background.rectTransform);
-
-        placeholderPanel = CreateImage(imageFrame, "NullArtPlaceholder", new Color(.015f, .014f, .019f, .74f), false);
-        SetPixelRect(placeholderPanel.rectTransform, 398f, 330f, 740f, 260f);
-        placeholderPanelLabel = CreateText(placeholderPanel.rectTransform, "Label", "임시 배경 placeholder", 34,
-            TextAnchor.MiddleCenter, new Color(.94f, .78f, .42f, 1f), font);
-        Stretch(placeholderPanelLabel.rectTransform, 8f);
-
-        title = CreateText(imageFrame, "ScreenTitle", string.Empty, 31, TextAnchor.MiddleCenter,
-            new Color(.94f, .9f, .78f, 1f), font);
-        SetPixelRect(title.rectTransform, 460f, 22f, 616f, 62f);
-        hintText = CreateText(imageFrame, "ContextHint", string.Empty, 23, TextAnchor.MiddleCenter,
-            new Color(.86f, .82f, .72f, 1f), font);
-        SetPixelRect(hintText.rectTransform, 250f, 930f, 1036f, 46f);
+        surfacePresentation = new Room3SurfacePresentation(imageFrame, font, controller, () => library, new LetterBoardSpriteProvider(() => letterFlow));
+        hintText = surfacePresentation.HintText;
         message = CreateText(imageFrame, "Message", string.Empty, 24, TextAnchor.MiddleCenter,
             new Color(.96f, .91f, .82f, 1f), font);
         SetPixelRect(message.rectTransform, 250f, 860f, 1036f, 62f);
@@ -643,71 +613,20 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             message.text = value ?? string.Empty;
     }
 
-    private Sprite GetBackgroundForCurrentSurface()
-    {
-        if (CurrentSurface == Room3ViewSurface.CenterWall && controller != null && controller.Rules.IsCabinetUnlocked && library != null)
-            return library.cabinetOpen;
-        if (CurrentSurface == Room3ViewSurface.CabinetLock && library != null)
-            return library.cabinetLetterLockBlank;
-        if (CurrentSurface == Room3ViewSurface.DirectionLock && library != null)
-            return library.directionLockBlank;
-        if (CurrentSurface == Room3ViewSurface.InterviewNotice && library != null)
-            return library.studentInterviewNotice;
-        if (CurrentSurface == Room3ViewSurface.Mirror && controller != null && controller.Rules.IsMirrorCleaned && library != null)
-            return library.cleanMirror;
-        if (CurrentSurface == Room3ViewSurface.ActivityAlbum && library != null)
-            return controller != null && controller.Rules.IsCombinedPhotoPlaced ? library.activityAlbumPhotoPlaced : library.activityAlbumEmpty;
-        if (CurrentSurface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
-            return library.leftWallWithoutInteractables;
-        if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
-            controller.Rules.IsDrawerUnlocked && library.drawerOpen != null)
-            return library.drawerOpen;
-        if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
-            controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) && library.rightWallTvCabinetOpen != null)
-            return library.rightWallTvCabinetOpen;
-        if (CurrentSurface == Room3ViewSurface.LetterBoard)
-            return letterFlow != null ? letterFlow.GetBoardSprite() : null;
-        return library != null ? library.BaseSurfaceFor(CurrentSurface) : null;
-    }
 
-    private static string GetTitle(Room3ViewSurface surface)
+    private sealed class LetterBoardSpriteProvider : IRoom3LetterBoardSpriteProvider
     {
-        switch (surface)
+        private readonly Func<Room3LetterFlow> letterFlowProvider;
+
+        public LetterBoardSpriteProvider(Func<Room3LetterFlow> letterFlowProvider)
         {
-            case Room3ViewSurface.Overview: return "3번 방 · 학생회실";
-            case Room3ViewSurface.LeftWall: return "왼쪽 벽";
-            case Room3ViewSurface.CenterWall: return "가운데 벽";
-            case Room3ViewSurface.RightWall: return "오른쪽 벽";
-            case Room3ViewSurface.CoffeeTable: return "커피 테이블";
-            case Room3ViewSurface.LetterBoard: return "중앙 글자판";
-            case Room3ViewSurface.CabinetLock: return "장식장 자물쇠";
-            case Room3ViewSurface.ActivityAlbum: return "활동 앨범";
-            case Room3ViewSurface.DirectionLock: return "서랍 방향 자물쇠";
-            case Room3ViewSurface.InterviewNotice: return "학생 면담 통지서";
-            case Room3ViewSurface.Mirror: return "거울";
-            default: return string.Empty;
+            this.letterFlowProvider = letterFlowProvider ?? throw new ArgumentNullException(nameof(letterFlowProvider));
         }
-    }
 
-    private string GetDefaultHint(Room3ViewSurface surface)
-    {
-        switch (surface)
+        public Sprite GetBoardSprite()
         {
-            case Room3ViewSurface.Overview: return "살펴볼 곳을 고르자.";
-            case Room3ViewSurface.LeftWall: return "액자와 소파가 놓인 벽이다.";
-            case Room3ViewSurface.CenterWall: return "글자판과 잠긴 장식장이 보인다.";
-            case Room3ViewSurface.RightWall: return "TV장과 서랍, 달력이 보인다.";
-            case Room3ViewSurface.CoffeeTable: return "잡지와 작은 물건들이 놓여 있다.";
-            case Room3ViewSurface.LetterBoard: return "고정된 A 뒤의 빈칸을 알맞은 순서로 채우자.";
-            case Room3ViewSurface.CabinetLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
-            case Room3ViewSurface.ActivityAlbum: return "장식장 안에서 꺼낸 낡은 활동 앨범이다.";
-            case Room3ViewSurface.DirectionLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
-            case Room3ViewSurface.InterviewNotice: return "작성일과 실제 면담일이 구분되어 적혀 있다.";
-            case Room3ViewSurface.Mirror:
-                return controller != null && controller.Rules.IsMirrorCleaned
-                    ? "닦인 거울 표면을 자세히 확인할 수 있다."
-                    : "거울은 먼지와 얼룩에 가려져 있다.";
-            default: return string.Empty;
+            Room3LetterFlow flow = letterFlowProvider();
+            return flow != null ? flow.GetBoardSprite() : null;
         }
     }
 
