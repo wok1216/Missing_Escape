@@ -15,7 +15,9 @@ public enum Room3ViewSurface
     CoffeeTable,
     LetterBoard,
     CabinetLock,
-    ActivityAlbum
+    ActivityAlbum,
+    DirectionLock,
+    InterviewNotice
 }
 
 public sealed class Room3View : MonoBehaviour
@@ -67,15 +69,24 @@ public sealed class Room3View : MonoBehaviour
     private Text letterUPlaceholderLabel;
     private Image letterMLayer;
     private Text letterMPlaceholderLabel;
+    private Image noticeFieldLayer;
+    private Text noticeFieldPlaceholderLabel;
     private readonly Text[] cabinetLockValueLabels = new Text[5];
     private readonly Button[] cabinetLockPreviousButtons = new Button[5];
     private readonly Button[] cabinetLockNextButtons = new Button[5];
+    private readonly Text[] directionLockValueLabels = new Text[5];
+    private readonly Button[] directionLockPreviousButtons = new Button[5];
+    private readonly Button[] directionLockNextButtons = new Button[5];
     private Text cabinetReleaseFeedback;
+    private Text drawerReleaseFeedback;
     private Text activityAlbumEarnedText;
     private Text activityAlbumCutoutText;
     private Text completedPhotoText;
     private Text gazeClueText;
+    private Text interviewNoticeText;
     private bool cabinetReleaseFeedbackVisible;
+    private bool drawerReleaseFeedbackVisible;
+    private bool ownsNoticePresentationOverride;
     private bool roomPointerGestureBlocked;
     private bool initialized;
     private bool controllerDisposed;
@@ -122,7 +133,11 @@ public sealed class Room3View : MonoBehaviour
         dragTargetResolver = new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room3ItemUseTarget>();
         RegisterHotspots();
         if (inventory != null)
+        {
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
+            inventory.ItemUsed += HandleInventoryItemUsed;
+            InstallRoom3InventoryPresentationPolicy();
+        }
         initialized = true;
         Navigate(Room3ViewSurface.Overview, false);
     }
@@ -263,6 +278,15 @@ public sealed class Room3View : MonoBehaviour
     public bool IsCompletedPhotoTextVisible => completedPhotoText != null && completedPhotoText.gameObject.activeSelf;
     public bool IsGazeClueVisible => gazeClueText != null && gazeClueText.gameObject.activeSelf;
     public string GazeClueText => gazeClueText != null && gazeClueText.gameObject.activeSelf ? gazeClueText.text : string.Empty;
+    public IReadOnlyList<Room3Direction> CurrentDirectionLockValues => controller != null ? controller.Rules.DirectionLockValues : Array.AsReadOnly(new Room3Direction[0]);
+    public bool IsDirectionLockControlActive => controller != null && !controller.Rules.IsDirectionLockRetired && CurrentSurface == Room3ViewSurface.DirectionLock;
+    public bool IsDrawerReleaseFeedbackVisible => drawerReleaseFeedbackVisible;
+    public bool IsRightWallUsingDrawerOpenArt => CurrentSurface == Room3ViewSurface.RightWall &&
+        controller != null && controller.Rules.IsDrawerUnlocked && library != null && library.drawerOpen != null &&
+        CurrentBackgroundSprite == library.drawerOpen;
+    public bool IsDirectionNoticeHotspotAvailable => FindHotspot("DirectionNoticeHotspot") != null && IsHotspotActive(FindHotspot("DirectionNoticeHotspot"));
+    public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2019-05-20");
+    public string InterviewNoticeText => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf ? interviewNoticeText.text : string.Empty;
     public bool IsDragTargetAffordanceVisible(string id)
     {
         Hotspot hotspot = FindHotspot(id);
@@ -274,14 +298,24 @@ public sealed class Room3View : MonoBehaviour
         RefreshDragTargetAffordances(itemType);
     }
 
-    public Button GetCabinetLockPreviousButton(int positionIndex) => IsValidCabinetPosition(positionIndex) ? cabinetLockPreviousButtons[positionIndex] : null;
-    public Button GetCabinetLockNextButton(int positionIndex) => IsValidCabinetPosition(positionIndex) ? cabinetLockNextButtons[positionIndex] : null;
-    public string GetCabinetLockRenderedValue(int positionIndex) => IsValidCabinetPosition(positionIndex) && cabinetLockValueLabels[positionIndex] != null ? cabinetLockValueLabels[positionIndex].text : string.Empty;
+    public Button GetCabinetLockPreviousButton(int positionIndex) => IsValidLockPosition(positionIndex) ? cabinetLockPreviousButtons[positionIndex] : null;
+    public Button GetCabinetLockNextButton(int positionIndex) => IsValidLockPosition(positionIndex) ? cabinetLockNextButtons[positionIndex] : null;
+    public string GetCabinetLockRenderedValue(int positionIndex) => IsValidLockPosition(positionIndex) && cabinetLockValueLabels[positionIndex] != null ? cabinetLockValueLabels[positionIndex].text : string.Empty;
+    public Button GetDirectionLockPreviousButton(int positionIndex) => IsValidLockPosition(positionIndex) ? directionLockPreviousButtons[positionIndex] : null;
+    public Button GetDirectionLockNextButton(int positionIndex) => IsValidLockPosition(positionIndex) ? directionLockNextButtons[positionIndex] : null;
+    public string GetDirectionLockRenderedValue(int positionIndex) => IsValidLockPosition(positionIndex) && directionLockValueLabels[positionIndex] != null ? directionLockValueLabels[positionIndex].text : string.Empty;
     public bool IsCabinetLockPositionControlActive(int positionIndex)
     {
         Button previous = GetCabinetLockPreviousButton(positionIndex);
         Button next = GetCabinetLockNextButton(positionIndex);
         return IsCabinetLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
+    }
+
+    public bool IsDirectionLockPositionControlActive(int positionIndex)
+    {
+        Button previous = GetDirectionLockPreviousButton(positionIndex);
+        Button next = GetDirectionLockNextButton(positionIndex);
+        return IsDirectionLockControlActive && previous != null && next != null && previous.interactable && next.interactable;
     }
 
     public Sprite CurrentLetterBoardSprite => GetLetterBoardSprite();
@@ -331,7 +365,9 @@ public sealed class Room3View : MonoBehaviour
             : GetDefaultHint(CurrentSurface);
         RefreshLayers();
         RefreshCabinetLockControls();
+        RefreshDirectionLockControls();
         RefreshActivityAlbumOverlays();
+        RefreshInterviewNoticeOverlay();
         RefreshHotspots();
     }
 
@@ -393,7 +429,9 @@ public sealed class Room3View : MonoBehaviour
 
         CreateStateAndLetterLayers(font);
         CreateCabinetLockControls(font);
+        CreateDirectionLockControls(font);
         CreateActivityAlbumOverlays(font);
+        CreateInterviewNoticeOverlay(font);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
     }
 
@@ -407,6 +445,8 @@ public sealed class Room3View : MonoBehaviour
         letterBLayer = CreateObjectLayer("LetterBLayer", 785f, 650f, 120f, 105f, "글자 B", font, out letterBPlaceholderLabel);
         letterULayer = CreateObjectLayer("LetterULayer", 925f, 640f, 125f, 115f, "글자 U", font, out letterUPlaceholderLabel);
         letterMLayer = CreateObjectLayer("LetterMLayer", 705f, 565f, 125f, 115f, "글자 M", font, out letterMPlaceholderLabel);
+        noticeFieldLayer = CreateObjectLayer("NoticeFieldLayer", 260f, 430f, 380f, 230f,
+            "접힌 학생 안내문", font, out noticeFieldPlaceholderLabel);
     }
 
     private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
@@ -449,6 +489,31 @@ public sealed class Room3View : MonoBehaviour
         cabinetReleaseFeedback.gameObject.SetActive(false);
     }
 
+    private void CreateDirectionLockControls(Font font)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            float x = 440f + i * 135f;
+            directionLockPreviousButtons[i] = CreateSmallButton("DirectionLockPrev" + i, x, 290f, "▲", font);
+            int index = i;
+            directionLockPreviousButtons[i].onClick.AddListener(() => CycleDirectionLockFromButton(index, -1));
+
+            Text value = CreateText(imageFrame, "DirectionLockValue" + i, string.Empty, 54, TextAnchor.MiddleCenter,
+                new Color(.98f, .93f, .75f, 1f), font);
+            SetPixelRect(value.rectTransform, x, 370f, 96f, 100f);
+            value.gameObject.SetActive(false);
+            directionLockValueLabels[i] = value;
+
+            directionLockNextButtons[i] = CreateSmallButton("DirectionLockNext" + i, x, 505f, "▼", font);
+            directionLockNextButtons[i].onClick.AddListener(() => CycleDirectionLockFromButton(index, 1));
+        }
+
+        drawerReleaseFeedback = CreateText(imageFrame, "DrawerReleaseFeedback", string.Empty, 27, TextAnchor.MiddleCenter,
+            new Color(.68f, 1f, .68f, 1f), font);
+        SetPixelRect(drawerReleaseFeedback.rectTransform, 344f, 665f, 848f, 58f);
+        drawerReleaseFeedback.gameObject.SetActive(false);
+    }
+
     private Button CreateSmallButton(string name, float x, float y, string label, Font font)
     {
         Image image = CreateImage(imageFrame, name, new Color(.045f, .04f, .035f, .92f), true);
@@ -483,6 +548,14 @@ public sealed class Room3View : MonoBehaviour
         gazeClueText.gameObject.SetActive(false);
     }
 
+    private void CreateInterviewNoticeOverlay(Font font)
+    {
+        interviewNoticeText = CreateText(imageFrame, "InterviewNoticeText", string.Empty, 31, TextAnchor.MiddleCenter,
+            new Color(.96f, .92f, .82f, 1f), font);
+        SetPixelRect(interviewNoticeText.rectTransform, 308f, 250f, 920f, 390f);
+        interviewNoticeText.gameObject.SetActive(false);
+    }
+
     private void RegisterHotspots()
     {
         AddHotspot(Room3ViewSurface.Overview, "GoLeftWall", 55f, 145f, 375f, 730f, "왼쪽 벽을 본다", () => Navigate(Room3ViewSurface.LeftWall));
@@ -497,10 +570,15 @@ public sealed class Room3View : MonoBehaviour
         AddHotspot(Room3ViewSurface.LetterBoard, "LetterBoardToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
         AddHotspot(Room3ViewSurface.CabinetLock, "CabinetLockToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
         AddHotspot(Room3ViewSurface.ActivityAlbum, "ActivityAlbumToCenter", 600f, 830f, 330f, 130f, "가운데 벽으로 돌아간다", () => Navigate(Room3ViewSurface.CenterWall));
+        AddHotspot(Room3ViewSurface.DirectionLock, "DirectionLockToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.RightWall));
+        AddHotspot(Room3ViewSurface.InterviewNotice, "InterviewNoticeToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => Navigate(Room3ViewSurface.RightWall));
 
         AddHotspot(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.PictureFrame));
         AddHotspot(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.SofaCushion));
         AddHotspot(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => OpenLetterSourceModal(Room3LetterSource.TvCabinetCompartment));
+        AddHotspot(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => Navigate(Room3ViewSurface.DirectionLock), () => controller != null && !controller.Rules.IsDirectionLockRetired);
+        AddHotspot(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", OpenNoticeModalOrSurface, () => controller != null && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired);
+        AddHotspot(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", () => OpenInterviewNoticeFromRoom(), () => controller != null && controller.Rules.IsDrawerUnlocked && controller.Rules.IsNoticeAcquired);
         AddHotspot(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => OpenLetterSourceModal(Room3LetterSource.CoffeeTableMagazine));
         AddHotspot(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.PictureFrame), () => IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
         AddHotspot(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => OpenLetterModal(Room3LetterSource.TvCabinetCompartment), () => IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
@@ -638,6 +716,9 @@ public sealed class Room3View : MonoBehaviour
         RefreshLayer(letterBLayer, letterBPlaceholderLabel, CurrentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         RefreshLayer(letterULayer, letterUPlaceholderLabel, CurrentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
         RefreshLayer(letterMLayer, letterMPlaceholderLabel, CurrentSurface == Room3ViewSurface.CoffeeTable && IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine), library != null ? library.letterMLayer : null, new Color(.13f, .11f, .02f, .86f));
+        RefreshLayer(noticeFieldLayer, noticeFieldPlaceholderLabel,
+            CurrentSurface == Room3ViewSurface.RightWall && controller.Rules.IsDrawerUnlocked && !controller.Rules.IsNoticeAcquired,
+            null, new Color(.18f, .15f, .10f, .82f));
     }
 
     private void RefreshCabinetLockControls()
@@ -670,6 +751,36 @@ public sealed class Room3View : MonoBehaviour
         }
     }
 
+    private void RefreshDirectionLockControls()
+    {
+        bool onLockSurface = CurrentSurface == Room3ViewSurface.DirectionLock;
+        bool active = onLockSurface && controller != null && !controller.Rules.IsDirectionLockRetired;
+        for (int i = 0; i < 5; i++)
+        {
+            if (directionLockValueLabels[i] != null)
+            {
+                directionLockValueLabels[i].gameObject.SetActive(onLockSurface);
+                directionLockValueLabels[i].text = controller != null && i < controller.Rules.DirectionLockValues.Count ? FormatDirection(controller.Rules.DirectionLockValues[i]) : string.Empty;
+            }
+            if (directionLockPreviousButtons[i] != null)
+            {
+                directionLockPreviousButtons[i].gameObject.SetActive(onLockSurface);
+                directionLockPreviousButtons[i].interactable = active;
+            }
+            if (directionLockNextButtons[i] != null)
+            {
+                directionLockNextButtons[i].gameObject.SetActive(onLockSurface);
+                directionLockNextButtons[i].interactable = active;
+            }
+        }
+        if (drawerReleaseFeedback != null)
+        {
+            bool visible = onLockSurface && drawerReleaseFeedbackVisible;
+            drawerReleaseFeedback.gameObject.SetActive(visible);
+            drawerReleaseFeedback.text = visible ? "서랍 자물쇠가 풀렸다." : string.Empty;
+        }
+    }
+
     private void RefreshActivityAlbumOverlays()
     {
         bool albumVisible = CurrentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
@@ -694,6 +805,16 @@ public sealed class Room3View : MonoBehaviour
         {
             gazeClueText.gameObject.SetActive(inspected);
             gazeClueText.text = inspected ? "다섯 사람의 시선(왼쪽부터): ← ↑ ↓ → ←" : string.Empty;
+        }
+    }
+
+    private void RefreshInterviewNoticeOverlay()
+    {
+        bool visible = CurrentSurface == Room3ViewSurface.InterviewNotice && controller != null && controller.Rules.IsNoticeAcquired;
+        if (interviewNoticeText != null)
+        {
+            interviewNoticeText.gameObject.SetActive(visible);
+            interviewNoticeText.text = visible ? "학생 면담 통지서\n작성일: 2019-05-17\n실제 면담일: 2019-05-20" : string.Empty;
         }
     }
 
@@ -830,6 +951,66 @@ public sealed class Room3View : MonoBehaviour
         Refresh();
     }
 
+    private void CycleDirectionLockFromButton(int positionIndex, int delta)
+    {
+        if (controller == null || controller.Rules.IsDirectionLockRetired)
+            return;
+
+        CyclingLockStepResult result = controller.CycleDirectionLock(positionIndex, delta);
+        if (result.UnlockedNow)
+        {
+            drawerReleaseFeedbackVisible = true;
+            ShowMessage("서랍 자물쇠가 풀렸다.");
+        }
+        else if (result.Status == CyclingLockStepStatus.Changed)
+        {
+            ShowMessage("자물쇠 방향판을 한 칸 돌렸다.");
+        }
+        else if (result.Status == CyclingLockStepStatus.Retired)
+        {
+            ShowMessage("이미 풀린 자물쇠다.");
+        }
+        Refresh();
+    }
+
+    private void OpenNoticeModalOrSurface()
+    {
+        if (controller != null && controller.Rules.IsNoticeAcquired)
+        {
+            OpenInterviewNoticeFromRoom();
+            return;
+        }
+
+        fieldChoiceModal.Bind("서랍 속 종이", "열린 서랍 안에 접힌 종이가 있다. 학생과 관련된 안내문처럼 보인다.",
+            "확인한다", () => { ShowMessage("접힌 안내문이다. 자세한 날짜는 펼쳐 확인해야 알 수 있을 것 같다."); CloseFieldModal(); },
+            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireNotice(); ShowNoticeAcquireResult(result); CloseFieldModal(); Refresh(); },
+            "취소", CloseFieldModal);
+        fieldChoiceModal.Open();
+        RefreshHotspots();
+    }
+
+    private void OpenInterviewNoticeFromRoom()
+    {
+        if (controller == null || controller.InspectNotice() != Room3ActionResult.Success)
+        {
+            ShowMessage("아직 통지서를 읽을 수 없다.");
+            return;
+        }
+        Navigate(Room3ViewSurface.InterviewNotice);
+    }
+
+    private void ShowNoticeAcquireResult(Room3ControllerActionResult result)
+    {
+        if (result == Room3ControllerActionResult.Success)
+            ShowMessage("학생 면담 통지서를 획득했다.");
+        else if (result == Room3ControllerActionResult.AlreadyComplete)
+            ShowMessage("이미 챙긴 통지서다.");
+        else if (result == Room3ControllerActionResult.InventoryRejected)
+            ShowMessage("지금은 인벤토리에 넣을 수 없다.");
+        else
+            ShowMessage("아직 획득할 수 없다.");
+    }
+
     private void OpenActivityAlbumModal()
     {
         fieldChoiceModal.Bind("활동 앨범", "잠금이 풀린 장식장 안에 낡은 활동 앨범이 있다.",
@@ -939,10 +1120,17 @@ public sealed class Room3View : MonoBehaviour
             return library.cabinetOpen;
         if (CurrentSurface == Room3ViewSurface.CabinetLock && library != null)
             return library.cabinetLetterLockBlank;
+        if (CurrentSurface == Room3ViewSurface.DirectionLock && library != null)
+            return library.directionLockBlank;
+        if (CurrentSurface == Room3ViewSurface.InterviewNotice && library != null)
+            return library.studentInterviewNotice;
         if (CurrentSurface == Room3ViewSurface.ActivityAlbum && library != null)
             return controller != null && controller.Rules.IsCombinedPhotoPlaced ? library.activityAlbumPhotoPlaced : library.activityAlbumEmpty;
         if (CurrentSurface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
             return library.leftWallWithoutInteractables;
+        if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
+            controller.Rules.IsDrawerUnlocked && library.drawerOpen != null)
+            return library.drawerOpen;
         if (CurrentSurface == Room3ViewSurface.RightWall && controller != null && library != null &&
             controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) && library.rightWallTvCabinetOpen != null)
             return library.rightWallTvCabinetOpen;
@@ -1038,6 +1226,8 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.LetterBoard: return "중앙 글자판";
             case Room3ViewSurface.CabinetLock: return "장식장 자물쇠";
             case Room3ViewSurface.ActivityAlbum: return "활동 앨범";
+            case Room3ViewSurface.DirectionLock: return "서랍 방향 자물쇠";
+            case Room3ViewSurface.InterviewNotice: return "학생 면담 통지서";
             default: return string.Empty;
         }
     }
@@ -1054,6 +1244,8 @@ public sealed class Room3View : MonoBehaviour
             case Room3ViewSurface.LetterBoard: return "고정된 A 뒤의 빈칸을 알맞은 순서로 채우자.";
             case Room3ViewSurface.CabinetLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
             case Room3ViewSurface.ActivityAlbum: return "장식장 안에서 꺼낸 낡은 활동 앨범이다.";
+            case Room3ViewSurface.DirectionLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
+            case Room3ViewSurface.InterviewNotice: return "작성일과 실제 면담일이 구분되어 적혀 있다.";
             default: return string.Empty;
         }
     }
@@ -1093,7 +1285,19 @@ public sealed class Room3View : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    private static bool IsValidCabinetPosition(int positionIndex) => positionIndex >= 0 && positionIndex < 5;
+    private static bool IsValidLockPosition(int positionIndex) => positionIndex >= 0 && positionIndex < 5;
+
+    private static string FormatDirection(Room3Direction direction)
+    {
+        switch (direction)
+        {
+            case Room3Direction.Up: return "↑";
+            case Room3Direction.Right: return "→";
+            case Room3Direction.Down: return "↓";
+            case Room3Direction.Left: return "←";
+            default: return string.Empty;
+        }
+    }
 
     private static void Stretch(RectTransform rect, float margin = 0f)
     {
@@ -1120,10 +1324,52 @@ public sealed class Room3View : MonoBehaviour
     private static Font CreateRuntimeFont() => Font.CreateDynamicFontFromOSFont(
         new[] { "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Arial Unicode MS", "Arial" }, 32);
 
+    private void HandleInventoryItemUsed(InventoryItemType itemType)
+    {
+        if (this == null || itemType != InventoryItemType.StudentInterviewNotice || controller == null || !controller.HasStudentInterviewNotice)
+            return;
+
+        if (controller.InspectNotice() == Room3ActionResult.Success)
+            Navigate(Room3ViewSurface.InterviewNotice);
+    }
+
+    private void InstallRoom3InventoryPresentationPolicy()
+    {
+        if (inventory == null)
+            return;
+
+        inventory.SetPresentationOverride(this, InventoryItemType.StudentInterviewNotice,
+            new InventoryItemPresentation(
+                "학생 면담 통지서",
+                "이 방에서 확인한 면담 날짜 단서 문서다.",
+                "작성일: 2019-05-17\n실제 면담일: 2019-05-20",
+                InventoryCardAction.Read));
+        ownsNoticePresentationOverride = true;
+    }
+
+    private void ClearRoom3InventoryPresentationPolicy()
+    {
+        if (!ownsNoticePresentationOverride)
+            return;
+
+        if (inventory != null)
+            inventory.ClearPresentationOverride(this, InventoryItemType.StudentInterviewNotice);
+        ownsNoticePresentationOverride = false;
+    }
+
     private void OnDestroy()
     {
+        CleanupRoom3LifetimeBindings();
+    }
+
+    private void CleanupRoom3LifetimeBindings()
+    {
         if (inventory != null)
+        {
             inventory.ItemDragReleased -= HandleInventoryItemDragReleased;
+            inventory.ItemUsed -= HandleInventoryItemUsed;
+        }
+        ClearRoom3InventoryPresentationPolicy();
         if (!controllerDisposed && controller != null)
         {
             controller.Dispose();
