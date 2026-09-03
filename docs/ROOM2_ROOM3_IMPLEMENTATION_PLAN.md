@@ -1,15 +1,15 @@
 # ROOM2–ROOM3 Implementation Plan
 
-**Status:** ROOM2 interaction-refinement plan confirmed; ROOM3 remains queued after ROOM2 implementation and consolidated QA.
+**Status:** Historical execution plan for ROOM2. Its ROOM3 details are superseded by the approved [`ROOM3_SPEC.md`](ROOM3_SPEC.md) and [`ROOM3_DESIGN.md`](ROOM3_DESIGN.md).
 
-**Understood as:** implement only the confirmed ROOM2/ROOM3 puzzle flow and state transitions on top of the repository's existing ROOM1 inventory/input style; leave unresolved interaction, transition, timer, persistence, and final-asset decisions behind explicit seams/placeholders rather than guessing them.
+**ROOM3 authority rule:** do not implement ROOM3 puzzle values, source locations, asset bindings, or phase order from this document. Use `ROOM3_SPEC.md` for product behavior and `ROOM3_DESIGN.md` for implementation. In particular, the approved asset-aligned flow uses `L=액자`, `B=TV장`, `U=쿠션`, `M=잡지`, a five-position direction lock `← ↑ ↓ → ←`, and the `2014 축제 준비위원회` album. Missing final art is rough-rendered first and requested after the functional pass.
 
 ## 1. Bound inputs
 
 Implementation must follow:
 
 - [`ROOM2_SPEC.md`](ROOM2_SPEC.md)
-- [`ROOM3_SPEC.md`](ROOM3_SPEC.md)
+- [`ROOM3_SPEC.md`](ROOM3_SPEC.md) and [`ROOM3_DESIGN.md`](ROOM3_DESIGN.md), which jointly supersede this document's ROOM3 sections
 - imported ROOM1 baseline `2e39382` (`inventory-implementation`), merged into `room2-minju` at `f9bb031`
 - any later ROOM1/shared-system changes fetched before a shared-file edit or final merge
 
