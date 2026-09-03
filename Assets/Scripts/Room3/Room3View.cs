@@ -23,23 +23,10 @@ public enum Room3ViewSurface
 
 public sealed class Room3View : MonoBehaviour
 {
-    private sealed class Hotspot
-    {
-        public Room3ViewSurface surface;
-        public string id;
-        public RectTransform rect;
-        public Button button;
-        public Image highlight;
-        public Func<bool> enabled;
-        public Action action;
-        public string hint;
-    }
-
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
 
-    private readonly List<Hotspot> hotspots = new List<Hotspot>();
-    private ContextualImageSurface<Room3ViewSurface, RectTransform> contextualSurface;
+    private Room3NavigationSurface navigationSurface;
     private Room3InventoryDropFlow inventoryDropFlow;
     private Room3GameController controller;
     private InventoryManager inventory;
@@ -98,10 +85,8 @@ public sealed class Room3View : MonoBehaviour
     private bool initialized;
     private bool controllerDisposed;
 
-    public Room3ViewSurface CurrentSurface => contextualSurface != null && contextualSurface.HasCurrentSurface
-        ? contextualSurface.CurrentSurface
-        : Room3ViewSurface.Overview;
-    public int HistoryDepth => contextualSurface != null ? contextualSurface.HistoryDepth : 0;
+    public Room3ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room3ViewSurface.Overview;
+    public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
     public bool IsBackgroundPlaceholderVisible => placeholderPanel != null && placeholderPanel.gameObject.activeSelf;
@@ -111,9 +96,9 @@ public sealed class Room3View : MonoBehaviour
     public string StatusText => MessageText;
     public ItemUseResult LastDragReleaseResult { get; private set; }
     public Room3ItemUseTarget? LastResolvedDragTarget { get; private set; }
-    public bool HasAnyHighlightVisible => HasVisibleHighlight();
+    public bool HasAnyHighlightVisible => navigationSurface != null && navigationSurface.HasVisibleHighlight();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
-    public IReadOnlyList<string> ActiveHotspotIds => GetActiveHotspotIds();
+    public IReadOnlyList<string> ActiveHotspotIds => navigationSurface != null ? navigationSurface.ActiveHotspotIds : Array.Empty<string>();
 
     public void Initialize(Room3GameController roomController, InventoryManager inventoryManager, Room3ImageLibrary imageLibrary)
     {
@@ -134,15 +119,15 @@ public sealed class Room3View : MonoBehaviour
         inventory = inventoryManager;
         library = imageLibrary;
         CreateUi();
-        contextualSurface = new ContextualImageSurface<Room3ViewSurface, RectTransform>(IsRoomInteractionBlockedForHotspots);
-        contextualSurface.SetHighlightClearer(ClearHotspotHighlightById);
-        contextualSurface.SetRefreshAction(Refresh);
         inventoryDropFlow = new Room3InventoryDropFlow(
             controller,
             () => CurrentSurface,
             () => IsFieldModalOpen,
             ContainsScreenPoint,
             ClearHotspotHighlights);
+        navigationSurface = new Room3NavigationSurface(
+            imageFrame, hintText, IsRoomInteractionBlockedForHotspots, CanProcessRoomUiAction,
+            GetDefaultHint, inventoryDropFlow.RegisterTarget);
         RegisterHotspots();
         if (inventory != null)
         {
@@ -207,31 +192,16 @@ public sealed class Room3View : MonoBehaviour
         return GoBack();
     }
 
-    public bool ActivateHotspot(string id)
-    {
-        Hotspot hotspot = FindHotspot(id);
-        if (hotspot == null || !IsHotspotActive(hotspot))
-            return false;
-        hotspot.button.onClick.Invoke();
-        return true;
-    }
+    public bool ActivateHotspot(string id) => navigationSurface != null && navigationSurface.Activate(id);
 
-    public Button GetHotspotButton(string id)
-    {
-        Hotspot hotspot = FindHotspot(id);
-        return hotspot != null ? hotspot.button : null;
-    }
+    public Button GetHotspotButton(string id) => navigationSurface != null ? navigationSurface.GetButton(id) : null;
 
     public Button GetBackButton()
     {
         return backButton != null ? backButton.GetComponent<Button>() : null;
     }
 
-    public RectTransform GetHotspotRect(string id)
-    {
-        Hotspot hotspot = FindHotspot(id);
-        return hotspot != null ? hotspot.rect : null;
-    }
+    public RectTransform GetHotspotRect(string id) => navigationSurface != null ? navigationSurface.GetRect(id) : null;
 
     public string GetFieldModalActionLabel(int index)
     {
@@ -275,7 +245,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsCenterWallUsingUnlockedCabinetArt => CurrentSurface == Room3ViewSurface.CenterWall &&
         controller != null && controller.Rules.IsCabinetUnlocked && library != null && library.cabinetOpen != null &&
         CurrentBackgroundSprite == library.cabinetOpen;
-    public bool IsAlbumHotspotAvailable => FindHotspot("GoActivityAlbum") != null && IsHotspotActive(FindHotspot("GoActivityAlbum"));
+    public bool IsAlbumHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("GoActivityAlbum");
     public bool IsActivityAlbumIdentityVisible => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf;
     public bool IsActivityAlbumCutOutVisible => activityAlbumCutoutText != null && activityAlbumCutoutText.gameObject.activeSelf;
     public string ActivityAlbumEarnedText => activityAlbumEarnedText != null && activityAlbumEarnedText.gameObject.activeSelf ? activityAlbumEarnedText.text : string.Empty;
@@ -285,7 +255,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsActivityAlbumUsingPhotoPlacedArt => CurrentSurface == Room3ViewSurface.ActivityAlbum &&
         controller != null && controller.Rules.IsCombinedPhotoPlaced && library != null && library.activityAlbumPhotoPlaced != null &&
         CurrentBackgroundSprite == library.activityAlbumPhotoPlaced;
-    public bool IsCompletedPhotoHotspotAvailable => FindHotspot("CompletedPhotoHotspot") != null && IsHotspotActive(FindHotspot("CompletedPhotoHotspot"));
+    public bool IsCompletedPhotoHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("CompletedPhotoHotspot");
     public bool IsCompletedPhotoTextVisible => completedPhotoText != null && completedPhotoText.gameObject.activeSelf;
     public bool IsGazeClueVisible => gazeClueText != null && gazeClueText.gameObject.activeSelf;
     public string GazeClueText => gazeClueText != null && gazeClueText.gameObject.activeSelf ? gazeClueText.text : string.Empty;
@@ -295,7 +265,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsRightWallUsingDrawerOpenArt => CurrentSurface == Room3ViewSurface.RightWall &&
         controller != null && controller.Rules.IsDrawerUnlocked && library != null && library.drawerOpen != null &&
         CurrentBackgroundSprite == library.drawerOpen;
-    public bool IsDirectionNoticeHotspotAvailable => FindHotspot("DirectionNoticeHotspot") != null && IsHotspotActive(FindHotspot("DirectionNoticeHotspot"));
+    public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeHotspot");
     public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2019-05-20");
     public string InterviewNoticeText => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf ? interviewNoticeText.text : string.Empty;
     public bool IsTissueFieldLayerVisible => IsLayerOrPlaceholderVisible(tissueFieldLayer, tissueFieldPlaceholderLabel);
@@ -304,7 +274,7 @@ public sealed class Room3View : MonoBehaviour
     public bool IsMirrorCleanedPlaceholderVisible => CurrentSurface == Room3ViewSurface.Mirror && mirrorStatePlaceholderLabel != null && mirrorStatePlaceholderLabel.transform.parent.gameObject.activeSelf && controller != null && controller.Rules.IsMirrorCleaned;
     public bool IsMirrorTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("MirrorCleaningDropTarget");
     public bool IsMirrorTargetHighlighted => IsDragTargetAffordanceVisible("MirrorCleaningDropTarget");
-    public bool IsMirrorEvidenceHotspotAvailable => FindHotspot("MirrorEvidenceHotspot") != null && IsHotspotActive(FindHotspot("MirrorEvidenceHotspot"));
+    public bool IsMirrorEvidenceHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("MirrorEvidenceHotspot");
     public bool IsMirrorEvidenceTextVisible => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf;
     public string MirrorEvidenceText => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf ? mirrorEvidenceText.text : string.Empty;
     public bool IsFaceMatchTextVisible => faceMatchText != null && faceMatchText.gameObject.activeSelf;
@@ -641,34 +611,7 @@ public sealed class Room3View : MonoBehaviour
 
     private void AddHotspot(Room3ViewSurface surface, string id, float x, float y, float width, float height, string hint, Action action, Func<bool> enabled = null)
     {
-        GameObject go = new GameObject("Hotspot_" + surface + "_" + id, typeof(RectTransform), typeof(Image), typeof(Button), typeof(EventTrigger));
-        go.transform.SetParent(imageFrame, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        Image image = go.GetComponent<Image>();
-        image.color = Color.clear;
-        image.raycastTarget = true;
-        SetPixelRect(rect, x, y, width, height);
-        Button button = go.GetComponent<Button>();
-        button.targetGraphic = image;
-        Hotspot hotspot = new Hotspot { surface = surface, id = id, rect = rect, button = button, highlight = image, enabled = enabled, action = action, hint = hint };
-        button.onClick.AddListener(() => { if (IsHotspotActive(hotspot) && CanProcessRoomUiAction()) action(); });
-        contextualSurface.RegisterHotspot(new ContextualImageHotspot<Room3ViewSurface, RectTransform>(
-            surface, id, rect, enabled, action, hotspot));
-        EventTrigger trigger = go.GetComponent<EventTrigger>();
-        EventTrigger.Entry enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        enter.callback.AddListener(_ => { if (IsHotspotActive(hotspot)) { image.color = new Color(.95f, .72f, .25f, .16f); hintText.text = hint; } });
-        trigger.triggers.Add(enter);
-        EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-        exit.callback.AddListener(_ => { image.color = Color.clear; if (CurrentSurface == surface) hintText.text = GetDefaultHint(surface); });
-        trigger.triggers.Add(exit);
-        hotspots.Add(hotspot);
-        RegisterInventoryDragTargetIfApplicable(hotspot);
-    }
-
-    private void RegisterInventoryDragTargetIfApplicable(Hotspot hotspot)
-    {
-        if (inventoryDropFlow != null && hotspot != null)
-            inventoryDropFlow.RegisterTarget(hotspot.id, hotspot.surface, hotspot.rect, hotspot.enabled);
+        navigationSurface.Register(surface, id, x, y, width, height, hint, action, enabled);
     }
 
     private void OpenLetterSourceModal(Room3LetterSource source)
@@ -719,16 +662,19 @@ public sealed class Room3View : MonoBehaviour
     private void Navigate(Room3ViewSurface surface, bool remember)
     {
         CloseFieldModalWithoutRefresh();
-        contextualSurface.Navigate(surface, remember);
+        navigationSurface.Navigate(surface, remember);
+        Refresh();
     }
 
     private bool GoBack()
     {
-        if (contextualSurface == null || !contextualSurface.CanGoBack)
+        if (navigationSurface == null || !navigationSurface.CanGoBack)
             return false;
 
         CloseFieldModalWithoutRefresh();
-        return contextualSurface.GoBack();
+        bool moved = navigationSurface.GoBack();
+        Refresh();
+        return moved;
     }
 
     private void RefreshLayers()
@@ -912,26 +858,9 @@ public sealed class Room3View : MonoBehaviour
 
     private void RefreshHotspots()
     {
-        if (contextualSurface == null)
-            return;
-        foreach (Hotspot hotspot in hotspots)
-        {
-            bool active = IsHotspotActive(hotspot);
-            hotspot.button.gameObject.SetActive(active);
-            hotspot.highlight.color = Color.clear;
-        }
+        navigationSurface?.Refresh();
         if (backButton != null)
-            backButton.gameObject.SetActive(contextualSurface.CanGoBack && !IsFieldModalOpen);
-    }
-
-    private bool IsHotspotActive(Hotspot hotspot)
-    {
-        if (contextualSurface == null)
-            return false;
-        foreach (ContextualImageHotspot<Room3ViewSurface, RectTransform> registered in contextualSurface.AllHotspots)
-            if (ReferenceEquals(registered.Metadata, hotspot))
-                return contextualSurface.IsHotspotActive(registered);
-        return false;
+            backButton.gameObject.SetActive(navigationSurface != null && navigationSurface.CanGoBack && !IsFieldModalOpen);
     }
 
     private bool CanProcessRoomUiAction()
@@ -1139,43 +1068,9 @@ public sealed class Room3View : MonoBehaviour
             ShowMessage("지금은 거울을 자세히 볼 수 없다.");
     }
 
-    private IReadOnlyList<string> GetActiveHotspotIds()
-    {
-        List<string> active = new List<string>();
-        if (contextualSurface == null)
-            return active;
-        foreach (ContextualImageHotspot<Room3ViewSurface, RectTransform> hotspot in contextualSurface.ActiveHotspots)
-            active.Add(hotspot.Id);
-        return active;
-    }
-
-    private Hotspot FindHotspot(string id)
-    {
-        for (int i = 0; i < hotspots.Count; i++)
-            if (hotspots[i].id == id)
-                return hotspots[i];
-        return null;
-    }
-
-    private bool HasVisibleHighlight()
-    {
-        foreach (Hotspot hotspot in hotspots)
-            if (hotspot.highlight != null && hotspot.highlight.color.a > .01f)
-                return true;
-        return false;
-    }
-
     private void ClearHotspotHighlights()
     {
-        if (contextualSurface != null)
-            contextualSurface.ClearHighlights();
-    }
-
-    private void ClearHotspotHighlightById(string id)
-    {
-        Hotspot hotspot = FindHotspot(id);
-        if (hotspot != null && hotspot.highlight != null)
-            hotspot.highlight.color = Color.clear;
+        navigationSurface?.ClearHighlights();
     }
 
     private void CloseFieldModalWithoutRefresh()
