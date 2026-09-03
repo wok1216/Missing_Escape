@@ -1,0 +1,4 @@
+# Keep downloaded source drops local; curated Unity copies live under Assets/Art/Room3.
+*
+!.gitignore
+!README.md
