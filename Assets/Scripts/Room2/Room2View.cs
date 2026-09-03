@@ -61,9 +61,7 @@ public sealed class Room2View : MonoBehaviour
     private Text message;
     private RectTransform backButton;
     private FieldChoiceModal fieldChoiceModal;
-    private GameObject keypadPanel;
-    private InputField keypadInput;
-    private Text keypadStatus;
+    private Room2KeypadPanel keypadPanel;
     private GameObject hookObjectLayer;
     private Text hookPlaceholderLabel;
     private GameObject drawerOpenPatch;
@@ -98,7 +96,7 @@ public sealed class Room2View : MonoBehaviour
     public bool IsEnlargerResultUsingFallback => controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
         library != null && library.EnlargerResultFor(photo) == null;
     public string MessageText => message != null ? message.text : string.Empty;
-    public string KeypadInputText => keypadInput != null ? keypadInput.text : string.Empty;
+    public string KeypadInputText => keypadPanel != null ? keypadPanel.InputText : string.Empty;
     public IReadOnlyList<string> ActiveHotspotIds => GetActiveHotspotIds();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
     public int HistoryDepth => contextualSurface != null ? contextualSurface.HistoryDepth : 0;
@@ -221,10 +219,7 @@ public sealed class Room2View : MonoBehaviour
         RefreshActiveMapping();
         RefreshPatches();
         RefreshHotspots();
-        if (keypadPanel != null)
-            keypadPanel.SetActive(CurrentSurface == Room2ViewSurface.Keypad);
-        if (keypadStatus != null)
-            keypadStatus.text = controller.Rules.IsExitUnlocked ? "잠금이 풀렸다" : "네 자리 숫자를 입력한다";
+        keypadPanel?.Refresh(CurrentSurface == Room2ViewSurface.Keypad, controller.Rules.IsExitUnlocked);
     }
 
     public void BeginCollection(Room2FieldChoice choice)
@@ -264,24 +259,17 @@ public sealed class Room2View : MonoBehaviour
 
     public Room2ActionResult SubmitKeypad(string code)
     {
-        Room2ActionResult result = controller.SubmitKeypad(code);
-        ShowResult(result);
-        Refresh();
-        return result;
+        return keypadPanel != null ? keypadPanel.Submit(code) : Room2ActionResult.IncorrectInput;
     }
 
     public Room2ActionResult SubmitKeypadInput()
     {
-        Room2ActionResult result = SubmitKeypad(keypadInput != null ? keypadInput.text : string.Empty);
-        if (result != Room2ActionResult.Success && keypadInput != null)
-            keypadInput.text = string.Empty;
-        return result;
+        return keypadPanel != null ? keypadPanel.SubmitInput() : Room2ActionResult.IncorrectInput;
     }
 
     public void SetKeypadInput(string code)
     {
-        if (keypadInput != null)
-            keypadInput.text = code ?? string.Empty;
+        keypadPanel?.SetInput(code);
     }
 
     private void CreateUi()
@@ -333,7 +321,8 @@ public sealed class Room2View : MonoBehaviour
         Stretch(backText.rectTransform, 8f);
 
         CreateStatePatches(font);
-        CreateKeypad(font);
+        keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
+            CanProcessRoomUiAction, ShowMessage, Refresh);
         CreateFieldModal(font);
     }
 
@@ -370,64 +359,9 @@ public sealed class Room2View : MonoBehaviour
         return patch.gameObject;
     }
 
-    private void CreateKeypad(Font font)
-    {
-        keypadPanel = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Image));
-        keypadPanel.transform.SetParent(imageFrame, false);
-        SetPixelRect(keypadPanel.GetComponent<RectTransform>(), 870f, 290f, 360f, 465f);
-        keypadPanel.GetComponent<Image>().color = new Color(.018f, .014f, .012f, .9f);
-
-        keypadStatus = CreateText(keypadPanel.transform as RectTransform, "Status", string.Empty, 22, TextAnchor.MiddleCenter, Color.white, font);
-        SetAnchored(keypadStatus.rectTransform, new Vector2(.5f, .9f), new Vector2(300f, 42f));
-        GameObject input = new GameObject("CodeInput", typeof(RectTransform), typeof(Image), typeof(InputField));
-        input.transform.SetParent(keypadPanel.transform, false);
-        SetAnchored(input.GetComponent<RectTransform>(), new Vector2(.5f, .78f), new Vector2(250f, 52f));
-        input.GetComponent<Image>().color = Color.black;
-        keypadInput = input.GetComponent<InputField>();
-        keypadInput.characterLimit = 4;
-        keypadInput.contentType = InputField.ContentType.IntegerNumber;
-        Text inputText = CreateText(input.GetComponent<RectTransform>(), "Text", string.Empty, 27, TextAnchor.MiddleCenter, Color.white, font);
-        Stretch(inputText.rectTransform, 6f);
-        keypadInput.textComponent = inputText;
-
-        int digit = 1;
-        for (int row = 0; row < 3; row++)
-        {
-            for (int col = 0; col < 3; col++)
-            {
-                string value = digit.ToString();
-                CreateVisibleButton(keypadPanel.transform, "Digit" + value, value, new Vector2(-86f + col * 86f, 52f - row * 62f), () => AppendKeypad(value), font);
-                digit++;
-            }
-        }
-        CreateVisibleButton(keypadPanel.transform, "Clear", "CLR", new Vector2(-86f, -145f), ClearKeypad, font);
-        CreateVisibleButton(keypadPanel.transform, "Digit0", "0", new Vector2(0f, -145f), () => AppendKeypad("0"), font);
-        CreateVisibleButton(keypadPanel.transform, "Submit", "입력", new Vector2(86f, -145f), () => SubmitKeypadInput(), font);
-        keypadPanel.SetActive(false);
-    }
-
     private void CreateFieldModal(Font font)
     {
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
-    }
-
-    private Button CreateVisibleButton(Transform parent, string name, string label, Vector2 position, Action action, Font font)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(parent, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
-        rect.pivot = new Vector2(.5f, .5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(82f, 52f);
-        Image image = go.GetComponent<Image>();
-        image.color = new Color(.14f, .11f, .09f, .96f);
-        Button button = go.GetComponent<Button>();
-        button.targetGraphic = image;
-        button.onClick.AddListener(() => { if (CanProcessRoomUiAction()) action(); });
-        Text text = CreateText(rect, "Label", label, 21, TextAnchor.MiddleCenter, Color.white, font);
-        Stretch(text.rectTransform, 4f);
-        return button;
     }
 
     private void RegisterHotspots()
@@ -671,30 +605,10 @@ public sealed class Room2View : MonoBehaviour
         fieldChoiceFlow?.Close();
     }
 
-    private void ShowResult(Room2ActionResult result)
-    {
-        ShowMessage(result == Room2ActionResult.Success ? "확인했다." :
-            result == Room2ActionResult.AlreadyComplete ? "이미 처리했다." :
-            result == Room2ActionResult.MissingPrerequisite ? "아직 필요한 조건이 갖춰지지 않았다." :
-            "맞지 않는다.");
-    }
-
     private void ShowMessage(string value)
     {
         if (message != null)
             message.text = value ?? string.Empty;
-    }
-
-    private void AppendKeypad(string value)
-    {
-        if (keypadInput != null && keypadInput.text.Length < 4)
-            keypadInput.text += value;
-    }
-
-    private void ClearKeypad()
-    {
-        if (keypadInput != null)
-            keypadInput.text = string.Empty;
     }
 
     private void ClearHotspotHighlights()
@@ -822,15 +736,6 @@ public sealed class Room2View : MonoBehaviour
         rect.pivot = new Vector2(.5f, .5f);
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-    }
-
-    private static void SetAnchored(RectTransform rect, Vector2 anchor, Vector2 size)
-    {
-        rect.anchorMin = anchor;
-        rect.anchorMax = anchor;
-        rect.pivot = new Vector2(.5f, .5f);
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = size;
     }
 
     private static void Stretch(RectTransform rect, float margin = 0f)
