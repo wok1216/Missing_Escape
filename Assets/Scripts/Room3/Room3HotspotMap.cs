@@ -46,20 +46,21 @@ internal sealed class Room3HotspotMap
         Register(Room3ViewSurface.InterviewNotice, "InterviewNoticeToRight", 600f, 830f, 330f, 130f, "오른쪽 벽으로 돌아간다", () => host.Navigate(Room3ViewSurface.RightWall));
         Register(Room3ViewSurface.Mirror, "MirrorToLeft", 600f, 830f, 330f, 130f, "왼쪽 벽으로 돌아간다", () => host.Navigate(Room3ViewSurface.LeftWall));
 
-        Register(Room3ViewSurface.LeftWall, "PictureFrameSource", 210f, 170f, 270f, 235f, "액자를 살핀다", () => host.InspectLetterSource(Room3LetterSource.PictureFrame));
         Register(Room3ViewSurface.LeftWall, "GoMirror", 520f, 115f, 470f, 460f, "먼지가 낀 거울을 자세히 본다", () => host.Navigate(Room3ViewSurface.Mirror));
-        Register(Room3ViewSurface.LeftWall, "SofaCushionSource", 785f, 610f, 350f, 190f, "소파 쿠션을 살핀다", () => host.InspectLetterSource(Room3LetterSource.SofaCushion));
-        Register(Room3ViewSurface.RightWall, "TvCabinetSource", 640f, 555f, 360f, 245f, "TV장 칸을 살핀다", () => host.InspectLetterSource(Room3LetterSource.TvCabinetCompartment));
+        // The frame overlaps the broad mirror region, so register it afterward to keep the visible frame clickable.
+        Register(Room3ViewSurface.LeftWall, "PictureFrameSource", 585f, 85f, 366f, 297f, "액자를 살핀다", () => host.InspectLetterSource(Room3LetterSource.PictureFrame));
+        Register(Room3ViewSurface.LeftWall, "SofaCushionSource", 882f, 530f, 244f, 223f, "소파 쿠션을 살핀다", () => host.InspectLetterSource(Room3LetterSource.SofaCushion));
+        Register(Room3ViewSurface.RightWall, "TvCabinetSource", 410f, 648f, 225f, 230f, "TV장 칸을 살핀다", () => host.InspectLetterSource(Room3LetterSource.TvCabinetCompartment));
         Register(Room3ViewSurface.RightWall, "GoDirectionLock", 235f, 475f, 330f, 240f, "서랍 자물쇠를 살핀다", () => host.Navigate(Room3ViewSurface.DirectionLock), () => Rules != null && !Rules.IsDirectionLockRetired);
         Register(Room3ViewSurface.RightWall, "DirectionNoticeHotspot", 260f, 430f, 380f, 230f, "열린 서랍 안의 종이를 살핀다", host.OpenNoticeModalOrSurface, () => Rules != null && Rules.IsDrawerUnlocked && !Rules.IsNoticeAcquired);
         Register(Room3ViewSurface.RightWall, "InterviewNoticeReinspect", 260f, 430f, 380f, 230f, "획득한 통지서를 다시 읽는다", host.OpenInterviewNoticeFromRoom, () => Rules != null && Rules.IsDrawerUnlocked && Rules.IsNoticeAcquired);
         Register(Room3ViewSurface.RightWall, "GoCalendar", 1030f, 120f, 280f, 250f, "벽의 달력을 자세히 본다", () => host.Navigate(Room3ViewSurface.Calendar));
-        Register(Room3ViewSurface.CoffeeTable, "MagazineSource", 560f, 480f, 390f, 245f, "잡지를 살핀다", () => host.InspectLetterSource(Room3LetterSource.CoffeeTableMagazine));
+        Register(Room3ViewSurface.CoffeeTable, "MagazineSource", 994f, 244f, 298f, 345f, "잡지를 살핀다", () => host.InspectLetterSource(Room3LetterSource.CoffeeTableMagazine));
         Register(Room3ViewSurface.CoffeeTable, "TissueHotspot", 900f, 470f, 160f, 105f, "테이블 위 깨끗한 휴지를 살핀다", host.OpenTissueModal, () => Rules != null && !Rules.IsTissueAcquired);
-        Register(Room3ViewSurface.LeftWall, "LetterLHotspot", 285f, 245f, 130f, 120f, "드러난 L 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.PictureFrame), () => host.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
-        Register(Room3ViewSurface.RightWall, "LetterBHotspot", 785f, 650f, 120f, 105f, "드러난 B 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.TvCabinetCompartment), () => host.IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
-        Register(Room3ViewSurface.LeftWall, "LetterUHotspot", 925f, 640f, 125f, 115f, "드러난 U 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.SofaCushion), () => host.IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
-        Register(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 705f, 565f, 125f, 115f, "드러난 M 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.CoffeeTableMagazine), () => host.IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
+        Register(Room3ViewSurface.LeftWall, "LetterLHotspot", 780f, 175f, 150f, 165f, "드러난 L 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.PictureFrame), () => host.IsCollectibleLetterVisible(Room3LetterSource.PictureFrame));
+        Register(Room3ViewSurface.RightWall, "LetterBHotspot", 440f, 705f, 152f, 145f, "드러난 B 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.TvCabinetCompartment), () => host.IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment));
+        Register(Room3ViewSurface.LeftWall, "LetterUHotspot", 955f, 590f, 152f, 155f, "드러난 U 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.SofaCushion), () => host.IsCollectibleLetterVisible(Room3LetterSource.SofaCushion));
+        Register(Room3ViewSurface.CoffeeTable, "LetterMHotspot", 1062f, 318f, 152f, 144f, "드러난 M 글자를 살핀다", () => host.InspectCollectibleLetter(Room3LetterSource.CoffeeTableMagazine), () => host.IsCollectibleLetterVisible(Room3LetterSource.CoffeeTableMagazine));
 
         Register(Room3ViewSurface.CenterWall, "GoLetterBoard", 585f, 215f, 365f, 250f, "중앙 글자판을 자세히 본다", () => host.Navigate(Room3ViewSurface.LetterBoard));
         Register(Room3ViewSurface.CenterWall, "GoCabinetLock", 890f, 420f, 340f, 315f, "장식장 자물쇠를 살핀다", () => host.Navigate(Room3ViewSurface.CabinetLock), () => Rules != null && !Rules.IsCabinetLockRetired);

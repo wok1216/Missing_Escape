@@ -67,7 +67,7 @@ public sealed class Room3LetterFlow
         Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
         fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
             "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
-            GetSourceActionLabel(source), () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); closeFieldModal(); refreshView(); },
+            GetSourceActionLabel(source), () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); closeFieldModal(); if (source == Room3LetterSource.PictureFrame && result == Room3ActionResult.Success) pictureFrameLayer.AnimateRotationTo(12f, .2f); refreshView(); },
             "취소", closeFieldModal);
         fieldChoiceModal.Open();
         refreshHotspots();
@@ -97,10 +97,11 @@ public sealed class Room3LetterFlow
         tvCabinetLayer.SetLabel("열린 TV장");
         magazineLayer.SetLabel(magazineOpened ? "옮겨진 잡지" : "잡지");
 
-        pictureFrameLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, !frameOpened && library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
-        sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, !cushionOpened && library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
+        pictureFrameLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
+        pictureFrameLayer.SetStableRotation(frameOpened ? 12f : 0f);
+        sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && !cushionOpened, library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
         tvCabinetLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
-        magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable, !magazineOpened && library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
+        magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable && !magazineOpened, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
         letterLLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterBLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterULayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
@@ -115,6 +116,31 @@ public sealed class Room3LetterFlow
     public bool IsLetterLayerVisible(Room3BoardLetter letter)
     {
         return LayerForLetter(letter).IsVisible;
+    }
+
+    public Rect GetSourceLayerPixelRect(Room3LetterSource source)
+    {
+        return LayerForSource(source).PixelRect;
+    }
+
+    public Rect GetLetterLayerPixelRect(Room3BoardLetter letter)
+    {
+        return LayerForLetter(letter).PixelRect;
+    }
+
+    public float GetSourceLayerRotationZ(Room3LetterSource source)
+    {
+        return LayerForSource(source).RotationZ;
+    }
+
+    public float GetSourceLayerTargetRotationZ(Room3LetterSource source)
+    {
+        return LayerForSource(source).TargetRotationZ;
+    }
+
+    public void Update(float deltaTime)
+    {
+        pictureFrameLayer.Update(deltaTime);
     }
 
     public Sprite GetBoardSprite()
@@ -231,21 +257,39 @@ public sealed class Room3LetterFlow
         }
     }
 
-    private readonly struct LetterLayer
+    private sealed class LetterLayer
     {
         public static readonly LetterLayer Empty = new LetterLayer(null, null);
         private readonly Image image;
         private readonly Text placeholderLabel;
+        private readonly RectTransform imageRect;
+        private readonly RectTransform placeholderRect;
 
         public LetterLayer(Image image, Text placeholderLabel)
         {
             this.image = image;
             this.placeholderLabel = placeholderLabel;
+            imageRect = image != null ? image.rectTransform : null;
+            placeholderRect = placeholderLabel != null && placeholderLabel.transform.parent != null
+                ? placeholderLabel.transform.parent.GetComponent<RectTransform>()
+                : null;
         }
 
         public bool IsVisible => (image != null && image.gameObject.activeSelf) ||
             (placeholderLabel != null && placeholderLabel.transform.parent != null &&
              placeholderLabel.transform.parent.gameObject.activeSelf);
+
+        public Rect PixelRect => RectFromTransform(imageRect != null ? imageRect : placeholderRect);
+
+        private float startAngle;
+        private float targetAngle;
+        private float elapsed;
+        private float duration;
+        private bool isAnimating;
+
+        public float RotationZ => imageRect != null ? imageRect.localEulerAngles.z : 0f;
+
+        public float TargetRotationZ => targetAngle;
 
         public void SetLabel(string value)
         {
@@ -258,7 +302,7 @@ public sealed class Room3LetterFlow
             if (image == null)
                 return;
 
-            image.sprite = sprite;
+            image.sprite = sprite != null ? CropToLayerContent(sprite, image.name) : null;
             image.color = Color.white;
             image.gameObject.SetActive(visible && sprite != null);
             if (placeholderLabel != null && placeholderLabel.transform.parent != null)
@@ -267,6 +311,71 @@ public sealed class Room3LetterFlow
                 if (placeholder != null)
                     placeholder.color = placeholderColor;
                 placeholderLabel.transform.parent.gameObject.SetActive(visible && sprite == null);
+            }
+        }
+
+        public void AnimateRotationTo(float targetAngle, float durationSeconds)
+        {
+            if (imageRect == null)
+                return;
+            startAngle = imageRect.localEulerAngles.z;
+            this.targetAngle = targetAngle;
+            duration = Mathf.Max(.001f, durationSeconds);
+            elapsed = 0f;
+            isAnimating = true;
+        }
+
+        public void SetStableRotation(float targetAngle)
+        {
+            if (imageRect == null)
+                return;
+            if (isAnimating && Mathf.Approximately(this.targetAngle, targetAngle))
+                return;
+            this.targetAngle = targetAngle;
+            isAnimating = false;
+            imageRect.localRotation = Quaternion.Euler(0f, 0f, targetAngle);
+        }
+
+        public void Update(float deltaTime)
+        {
+            if (imageRect == null)
+                return;
+            if (!isAnimating)
+                return;
+            elapsed += Mathf.Max(0f, deltaTime);
+            float t = Mathf.Clamp01(elapsed / duration);
+            imageRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(startAngle, targetAngle, t));
+            if (t >= 1f)
+                isAnimating = false;
+        }
+
+        private static Rect RectFromTransform(RectTransform rect)
+        {
+            if (rect == null)
+                return Rect.zero;
+            return new Rect(rect.anchorMin.x * 1536f, (1f - rect.anchorMax.y) * 1024f,
+                (rect.anchorMax.x - rect.anchorMin.x) * 1536f, (rect.anchorMax.y - rect.anchorMin.y) * 1024f);
+        }
+
+        private static Sprite CropToLayerContent(Sprite sprite, string imageName)
+        {
+            Rect topRect = CropRectFromTopLeft(imageName, sprite.textureRect);
+            Rect textureRect = new Rect(topRect.x, sprite.texture.height - topRect.y - topRect.height, topRect.width, topRect.height);
+            return Sprite.Create(sprite.texture, textureRect, new Vector2(.5f, .5f), sprite.pixelsPerUnit);
+        }
+
+        private static Rect CropRectFromTopLeft(string imageName, Rect fallback)
+        {
+            switch (imageName)
+            {
+                case "PictureFrameLayer": return new Rect(605f, 105f, 326f, 257f);
+                case "SofaCushionLayer": return new Rect(902f, 550f, 204f, 183f);
+                case "MagazineLayer": return new Rect(1014f, 264f, 258f, 305f);
+                case "LetterLLayer": return new Rect(800f, 195f, 410f, 498f);
+                case "LetterBLayer": return new Rect(606f, 256f, 324f, 512f);
+                case "LetterULayer": return new Rect(606f, 256f, 324f, 512f);
+                case "LetterMLayer": return new Rect(574f, 256f, 388f, 512f);
+                default: return fallback;
             }
         }
     }

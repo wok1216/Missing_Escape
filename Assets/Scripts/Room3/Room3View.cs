@@ -161,6 +161,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void Update()
     {
+        letterFlow?.Update(Time.unscaledDeltaTime);
+
         if (Pointer.current == null || inventory == null)
             return;
 
@@ -237,6 +239,14 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsSourceLayerVisible(Room3LetterSource source) => letterFlow != null && letterFlow.IsSourceLayerVisible(source);
 
     public bool IsLetterLayerVisible(Room3BoardLetter letter) => letterFlow != null && letterFlow.IsLetterLayerVisible(letter);
+
+    public Rect GetSourceLayerPixelRect(Room3LetterSource source) => letterFlow != null ? letterFlow.GetSourceLayerPixelRect(source) : Rect.zero;
+
+    public Rect GetLetterLayerPixelRect(Room3BoardLetter letter) => letterFlow != null ? letterFlow.GetLetterLayerPixelRect(letter) : Rect.zero;
+
+    public float GetSourceLayerRotationZ(Room3LetterSource source) => letterFlow != null ? letterFlow.GetSourceLayerRotationZ(source) : 0f;
+
+    public float GetSourceLayerTargetRotationZ(Room3LetterSource source) => letterFlow != null ? letterFlow.GetSourceLayerTargetRotationZ(source) : 0f;
 
     public bool IsLetterBoardTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("LetterBoardDropTarget");
     public IReadOnlyList<char> CurrentCabinetLockValues => controller != null ? controller.Rules.CabinetLockValues : Array.AsReadOnly(new char[0]);
@@ -410,20 +420,21 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void CreateLetterLayers(Font font)
     {
-        pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 210f, 170f, 270f, 235f, "액자", font, out pictureFramePlaceholderLabel);
-        sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 785f, 610f, 350f, 190f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
-        tvCabinetLayer = CreateObjectLayer("TvCabinetLayer", 640f, 555f, 360f, 245f, "열린 TV장", font, out tvCabinetPlaceholderLabel);
-        magazineLayer = CreateObjectLayer("MagazineLayer", 560f, 480f, 390f, 245f, "잡지", font, out magazinePlaceholderLabel);
-        letterLLayer = CreateObjectLayer("LetterLLayer", 285f, 245f, 130f, 120f, "글자 L", font, out letterLPlaceholderLabel);
-        letterBLayer = CreateObjectLayer("LetterBLayer", 785f, 650f, 120f, 105f, "글자 B", font, out letterBPlaceholderLabel);
-        letterULayer = CreateObjectLayer("LetterULayer", 925f, 640f, 125f, 115f, "글자 U", font, out letterUPlaceholderLabel);
-        letterMLayer = CreateObjectLayer("LetterMLayer", 705f, 565f, 125f, 115f, "글자 M", font, out letterMPlaceholderLabel);
+        pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 605f, 105f, 326f, 257f, "액자", font, out pictureFramePlaceholderLabel);
+        sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 902f, 550f, 204f, 183f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
+        tvCabinetLayer = CreateObjectLayer("TvCabinetLayer", 430f, 668f, 185f, 190f, "열린 TV장", font, out tvCabinetPlaceholderLabel);
+        magazineLayer = CreateObjectLayer("MagazineLayer", 1014f, 264f, 258f, 305f, "잡지", font, out magazinePlaceholderLabel);
+        letterLLayer = CreateObjectLayer("LetterLLayer", 800f, 195f, 110f, 125f, "글자 L", font, out letterLPlaceholderLabel);
+        letterBLayer = CreateObjectLayer("LetterBLayer", 460f, 725f, 112f, 105f, "글자 B", font, out letterBPlaceholderLabel);
+        letterULayer = CreateObjectLayer("LetterULayer", 975f, 610f, 112f, 115f, "글자 U", font, out letterUPlaceholderLabel);
+        letterMLayer = CreateObjectLayer("LetterMLayer", 1082f, 338f, 112f, 104f, "글자 M", font, out letterMPlaceholderLabel);
     }
 
     private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
     {
         Image image = CreateImage(imageFrame, name, Color.white, false);
-        Stretch(image.rectTransform);
+        SetPixelRect(image.rectTransform, x, y, width, height);
+        image.preserveAspect = true;
         image.gameObject.SetActive(false);
 
         Image placeholder = CreateImage(imageFrame, name + "Placeholder", new Color(.11f, .075f, .035f, .72f), false);

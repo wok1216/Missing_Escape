@@ -34,6 +34,9 @@ public static class Room3LetterBoardBatchTest
         VerifySourcesModalAcquisitionAndNullPlaceholders();
         CleanupTransientObjects();
         EnsureEventSystem();
+        VerifyLetterGeometryAndSameSurfaceFlow();
+        CleanupTransientObjects();
+        EnsureEventSystem();
         VerifyBoardNavigationDragAndNoLossPath();
         Debug.Log("[Room3LetterBoardBatchTest] PASS - ROOM3 letter sources, modal acquisition, LetterBoard navigation, and strict inventory drag/drop verified.");
     }
@@ -96,16 +99,26 @@ public static class Room3LetterBoardBatchTest
             Require(view.RequestNavigate(surface), "Could not navigate to " + surface + ".");
         }
 
+        Room3ViewSurface sourceSurfaceBefore = view.CurrentSurface;
+        int sourceHistoryBefore = view.HistoryDepth;
         Require(view.ActivateHotspot(sourceHotspot), "Source hotspot did not open modal: " + sourceHotspot);
+        Require(view.CurrentSurface == sourceSurfaceBefore && view.HistoryDepth == sourceHistoryBefore,
+            "Source click navigated or changed history for " + sourceHotspot + ".");
         Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == actionLabel && view.GetFieldModalActionLabel(2) == "취소",
             "Source modal labels were wrong for " + sourceHotspot);
         view.InvokeFieldModalAction(1);
+        Require(view.CurrentSurface == sourceSurfaceBefore && view.HistoryDepth == sourceHistoryBefore,
+            "Source action navigated or changed history for " + sourceHotspot + ".");
         Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
             "Source action did not persist source and reveal mapped letter " + letter + ".");
         Require(view.IsLetterLayerVisible(letter), "Revealed letter layer was not visible for " + letter + ".");
         Require(!inventory.HasItem(item), "Source action auto-acquired letter " + letter + ".");
 
+        Room3ViewSurface letterSurfaceBefore = view.CurrentSurface;
+        int letterHistoryBefore = view.HistoryDepth;
         Require(view.ActivateHotspot(letterHotspot), "Letter hotspot did not open acquisition modal: " + letterHotspot);
+        Require(view.CurrentSurface == letterSurfaceBefore && view.HistoryDepth == letterHistoryBefore,
+            "Letter click navigated or changed history for " + letter + ".");
         Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
             "Letter modal labels were wrong for " + letter + ".");
         view.InvokeFieldModalAction(0);
@@ -115,8 +128,108 @@ public static class Room3LetterBoardBatchTest
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.WasLetterAcquired(letter) && inventory.HasItem(item), "Letter acquisition failed for " + letter + ".");
         Require(!view.IsLetterLayerVisible(letter), "Acquired letter content layer remained visible for " + letter + ".");
-        Require(view.IsSourceLayerVisible(source),
-            "Acquisition hid the source object layer for " + source + ".");
+        if (source == Room3LetterSource.PictureFrame)
+        {
+            Require(view.IsSourceLayerVisible(source), "Opened picture frame did not remain visible.");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - 12f) <= .5f,
+                "Opened picture frame target angle was not approximately 12 degrees.");
+            Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
+                "Picture frame presentation check changed Rules authority.");
+        }
+        else
+        {
+            Require(controller.Rules.IsSourceOpened(source),
+                "Acquisition changed source-open Rules authority for " + source + ".");
+        }
+    }
+
+    private static void VerifyLetterGeometryAndSameSurfaceFlow()
+    {
+        GameObject viewRoot = new GameObject("Room3LetterGeometry_View");
+        FakeInventory inventory = new FakeInventory();
+        Room3GameController controller = new Room3GameController(inventory);
+        Room3View view = viewRoot.AddComponent<Room3View>();
+        view.Initialize(controller, null, null);
+
+        VerifyGeometryPair(view, Room3ViewSurface.LeftWall, "PictureFrameSource", new Rect(585f, 85f, 366f, 297f),
+            Room3LetterSource.PictureFrame, new Rect(605f, 105f, 326f, 257f));
+        VerifyGeometryPair(view, Room3ViewSurface.LeftWall, "SofaCushionSource", new Rect(882f, 530f, 244f, 223f),
+            Room3LetterSource.SofaCushion, new Rect(902f, 550f, 204f, 183f));
+        VerifyGeometryPair(view, Room3ViewSurface.RightWall, "TvCabinetSource", new Rect(410f, 648f, 225f, 230f),
+            Room3LetterSource.TvCabinetCompartment, new Rect(430f, 668f, 185f, 190f));
+        VerifyGeometryPair(view, Room3ViewSurface.CoffeeTable, "MagazineSource", new Rect(994f, 244f, 298f, 345f),
+            Room3LetterSource.CoffeeTableMagazine, new Rect(1014f, 264f, 258f, 305f));
+
+        OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.LeftWall, "PictureFrameSource", "LetterLHotspot",
+            Room3LetterSource.PictureFrame, Room3BoardLetter.L, new Rect(780f, 175f, 150f, 165f), new Rect(800f, 195f, 110f, 125f));
+        OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.RightWall, "TvCabinetSource", "LetterBHotspot",
+            Room3LetterSource.TvCabinetCompartment, Room3BoardLetter.B, new Rect(440f, 705f, 152f, 145f), new Rect(460f, 725f, 112f, 105f));
+        OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.LeftWall, "SofaCushionSource", "LetterUHotspot",
+            Room3LetterSource.SofaCushion, Room3BoardLetter.U, new Rect(955f, 590f, 152f, 155f), new Rect(975f, 610f, 112f, 115f));
+        OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.CoffeeTable, "MagazineSource", "LetterMHotspot",
+            Room3LetterSource.CoffeeTableMagazine, Room3BoardLetter.M, new Rect(1062f, 318f, 152f, 144f), new Rect(1082f, 338f, 112f, 104f));
+
+        UnityEngine.Object.DestroyImmediate(viewRoot);
+    }
+
+    private static void VerifyGeometryPair(Room3View view, Room3ViewSurface surface, string hotspotId,
+        Rect expectedHotspot, Room3LetterSource source, Rect expectedLayer)
+    {
+        NavigateDirect(view, surface);
+        RequireRectClose(PixelRect(view.GetHotspotRect(hotspotId)), expectedHotspot, hotspotId + " hotspot geometry");
+        RequireRectClose(view.GetSourceLayerPixelRect(source), expectedLayer, source + " layer geometry");
+        Require(CenterInside(expectedLayer, expectedHotspot), hotspotId + " did not contain visible source center.");
+    }
+
+    private static void OpenAndVerifyLetterGeometry(Room3View view, Room3GameController controller, Room3ViewSurface surface,
+        string sourceHotspot, string letterHotspot, Room3LetterSource source, Room3BoardLetter letter, Rect expectedHotspot, Rect expectedLayer)
+    {
+        NavigateDirect(view, surface);
+        Room3ViewSurface beforeSurface = view.CurrentSurface;
+        int beforeHistory = view.HistoryDepth;
+        Require(view.ActivateHotspot(sourceHotspot), "Could not open source for geometry: " + sourceHotspot);
+        view.InvokeFieldModalAction(1);
+        Require(view.CurrentSurface == beforeSurface && view.HistoryDepth == beforeHistory,
+            "Source action changed surface/history for geometry source " + sourceHotspot + ".");
+        Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
+            "Source action did not keep Rules as letter authority for " + letter + ".");
+        RequireRectClose(PixelRect(view.GetHotspotRect(letterHotspot)), expectedHotspot, letterHotspot + " hotspot geometry");
+        RequireRectClose(view.GetLetterLayerPixelRect(letter), expectedLayer, letter + " layer geometry");
+        Require(CenterInside(expectedLayer, expectedHotspot), letterHotspot + " did not contain visible letter center.");
+        Require(view.ActivateHotspot(letterHotspot), "Could not open letter modal for geometry: " + letterHotspot);
+        Require(view.CurrentSurface == beforeSurface && view.HistoryDepth == beforeHistory,
+            "Letter modal changed surface/history for " + letter + ".");
+        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
+            "Letter modal did not expose exact three-choice same-surface actions for " + letter + ".");
+        view.InvokeFieldModalAction(2);
+    }
+
+    private static void NavigateDirect(Room3View view, Room3ViewSurface surface)
+    {
+        while (view.CurrentSurface != Room3ViewSurface.Overview && view.HistoryDepth > 0)
+            view.NavigateBack();
+        if (surface != Room3ViewSurface.Overview)
+            Require(view.RequestNavigate(surface), "Could not navigate direct to " + surface + ".");
+    }
+
+    private static Rect PixelRect(RectTransform rect)
+    {
+        if (rect == null)
+            return Rect.zero;
+        return new Rect(rect.anchorMin.x * 1536f, (1f - rect.anchorMax.y) * 1024f,
+            (rect.anchorMax.x - rect.anchorMin.x) * 1536f, (rect.anchorMax.y - rect.anchorMin.y) * 1024f);
+    }
+
+    private static void RequireRectClose(Rect actual, Rect expected, string label)
+    {
+        Require(Mathf.Abs(actual.x - expected.x) <= .5f && Mathf.Abs(actual.y - expected.y) <= .5f &&
+                Mathf.Abs(actual.width - expected.width) <= .5f && Mathf.Abs(actual.height - expected.height) <= .5f,
+            label + " expected " + expected + " but was " + actual + ".");
+    }
+
+    private static bool CenterInside(Rect inner, Rect outer)
+    {
+        return outer.Contains(new Vector2(inner.center.x, inner.center.y));
     }
 
     private static void VerifyBoardNavigationDragAndNoLossPath()
