@@ -77,7 +77,7 @@ public static class Room2ManualQaCorrectionsBatchTest
                     harness.View.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo1,
                 "First valid sink-photo drop did not open the loaded photo state.");
             Require(harness.View.ClickEnlargeButtonForTesting() == Room2ActionResult.Success &&
-                    harness.View.ActiveMappingLabel == "X=1" && harness.View.IsEnlargerMagnified,
+                    harness.View.ActiveMappingLabel == "Z=3" && harness.View.IsEnlargerMagnified,
                 "Explicit enlarge button did not reveal Photo1 mapping.");
             Require(harness.Inventory.HasItem(InventoryItemType.SinkPhoto1),
                 "Photo result flow consumed the retained sink photo.");
@@ -92,7 +92,7 @@ public static class Room2ManualQaCorrectionsBatchTest
                     harness.View.HistoryDepth == historyDepth,
                 "Result view was not a compatible single replacement target that resets to loaded Photo2.");
             Require(harness.View.ClickEnlargeButtonForTesting() == Room2ActionResult.Success &&
-                    harness.View.ActiveMappingLabel == "Y=2",
+                    harness.View.ActiveMappingLabel == "W=4",
                 "Photo2 did not reveal only after explicit enlargement.");
             Require(harness.View.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto3, replacementDrop) == ItemUseResult.Success &&
                     harness.View.ActiveMappingLabel == string.Empty && !harness.View.IsEnlargerMagnified &&

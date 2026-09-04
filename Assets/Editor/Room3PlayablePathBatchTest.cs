@@ -87,19 +87,19 @@ public static class Room3PlayablePathBatchTest
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was not explicitly acquired.");
         Require(view.ActivateHotspot("InterviewNoticeReinspect"), "Could not reinspect acquired notice.");
-        Require(view.InterviewNoticeText.Contains("작성일: 2019-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2019-05-20"),
+        Require(view.InterviewNoticeText.Contains("작성일: 2015-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2015-05-20"),
             "Notice did not distinguish creation and interview dates.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach calendar.");
-        Require(view.CurrentCalendarValue == new Room3CalendarValue(2019, 5, 17) && !controller.Rules.IsExitOpen,
+        Require(view.CurrentCalendarValue == new Room3CalendarValue(2014, 8, 3) && !controller.Rules.IsExitOpen,
             "Creation-date calendar did not remain closed.");
         view.GetCalendarNextButton(6).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
         Require(!controller.Rules.IsExitOpen, "Wrong calendar date opened exit.");
         view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue == new Room3CalendarValue(2019, 5, 20),
+        Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue == new Room3CalendarValue(2015, 5, 20),
             "Actual calendar buttons did not auto-open exit on interview date.");
 
         ReturnToOverview(view);

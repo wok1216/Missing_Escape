@@ -84,6 +84,7 @@ internal sealed class Room3CalendarExitFlow
 
     public void Refresh()
     {
+        formulaText.text = "yyyy + mm + dd";
         bool onCalendar = host.CurrentSurface == Room3ViewSurface.Calendar;
         bool onExit = host.CurrentSurface == Room3ViewSurface.ExitDoor;
         SetCalendarActive(onCalendar);
@@ -113,7 +114,6 @@ internal sealed class Room3CalendarExitFlow
         exitPanel.color = openSprite != null ? Color.white : new Color(.02f, .02f, .025f, .84f);
         exitPlaceholder.gameObject.SetActive(openSprite == null);
         exitPlaceholder.text = open ? "열린 출구" : "닫힌 출구";
-        formulaText.text = "yyyy + mm + dd";
         completionText.text = controller != null && controller.Rules.IsExitUsed ? "ROOM3 완료. ROOM4 전환 지점입니다." : string.Empty;
         if (controller != null && controller.Rules.IsExitUsed)
             completionObserved = true;
@@ -153,7 +153,7 @@ internal sealed class Room3CalendarExitFlow
         int year = digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3];
         int month = digits[4] * 10 + digits[5];
         int day = digits[6] * 10 + digits[7];
-        if (year < 2018 || year > 2020 || month < 1 || month > 12 || day < 1 || day > 31)
+        if (year < 2014 || year > 2016 || month < 1 || month > 12 || day < 1 || day > 31)
         {
             value = default(Room3CalendarValue);
             return false;

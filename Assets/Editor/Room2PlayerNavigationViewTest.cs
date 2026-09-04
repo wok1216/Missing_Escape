@@ -53,8 +53,9 @@ public static class Room2PlayerNavigationViewTest
         Require(view.CurrentSurface == Room2ViewSurface.Overview, "ROOM2 did not start at the overview image.");
         Require(overviewBase == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").overviewHookCollected,
             "Overview did not use the hook-removed image as the stable background.");
-        Require(view.IsHookLayerVisible && view.IsHookPlaceholderVisible && view.HookLayerSprite == null,
-            "Missing hook art did not render as a localized in-room placeholder layer.");
+        Require(view.IsHookLayerVisible && !view.IsHookPlaceholderVisible &&
+                view.HookLayerSprite == Resources.Load<Room2ImageLibrary>("Room2ImageLibrary").oldMetalHook,
+            "Delivered hook art did not render as the localized in-room object layer.");
         Require(SameRect(view.transform, "OldMetalHookObject", "Hotspot_Overview_FloorHook"),
             "Independent hook layer and acquisition hotspot do not share the intended object region.");
         Require(HasExactly(view.ActiveHotspotIds, "ComputerArea", "SinkArea", "DoorArea", "FloorHook"),
@@ -129,7 +130,7 @@ public static class Room2PlayerNavigationViewTest
         Require(HasExactly(view.ActiveHotspotIds, "SinkCloseup", "EnlargerCloseup"),
             "Sink area did not expose only sink and enlarger routes.");
         Require(view.ActivateHotspot("SinkCloseup"), "Sink closeup was not reachable contextually.");
-        Sprite sinkBase = view.CurrentBackgroundSprite;
+        Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
         Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget"),
             "Plugged sink exposed actions unrelated to the current image.");
         Require(view.ActivateHotspot("SinkDrainTarget") && !controller.Rules.IsSinkDrained,
@@ -139,8 +140,8 @@ public static class Room2PlayerNavigationViewTest
             "Wrong item changed sink state through the drag adapter.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.Success,
             "Player drag adapter could not drain the sink with the acquired hook.");
-        Require(view.CurrentBackgroundSprite == sinkBase && view.IsSinkDrainedLayerVisible,
-            "Drained sink changed the whole sink background instead of a localized patch.");
+        Require(view.CurrentBackgroundSprite == library.sinkCloseupDrainedWithPhotos && !view.IsSinkDrainedLayerVisible,
+            "Draining did not select the delivered full sink frame with photos.");
         Require(HasExactly(view.ActiveHotspotIds, "SinkPhotos"),
             "Drained sink did not immediately disable the completed drain target and expose photos on the same surface.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.WrongItem &&
@@ -150,8 +151,9 @@ public static class Room2PlayerNavigationViewTest
         itemCount = inventory.ItemCount;
         Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount,
             "Inspecting sink photos auto-acquired inventory.");
-        Require(view.AcquireCollection() == Room2ActionResult.Success && !Contains(view.ActiveHotspotIds, "SinkPhotos"),
-            "Sink photos were not explicitly acquired or remained interactable after acquisition.");
+        Require(view.AcquireCollection() == Room2ActionResult.Success && !Contains(view.ActiveHotspotIds, "SinkPhotos") &&
+                view.CurrentBackgroundSprite == library.sinkCloseupDrained,
+            "Sink-photo acquisition did not select the delivered drained-empty sink frame.");
 
         view.NavigateBack();
         Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
@@ -173,8 +175,7 @@ public static class Room2PlayerNavigationViewTest
             "Enlarger accepted an old-photo fragment through the drag adapter.");
         Room2SinkPhoto[] photos = { Room2SinkPhoto.Photo1, Room2SinkPhoto.Photo2, Room2SinkPhoto.Photo3, Room2SinkPhoto.Photo4 };
         InventoryItemType[] items = { InventoryItemType.SinkPhoto1, InventoryItemType.SinkPhoto2, InventoryItemType.SinkPhoto3, InventoryItemType.SinkPhoto4 };
-        string[] labels = { "X=1", "Y=2", "Z=3", "W=4" };
-        Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
+        string[] labels = { "Z=3", "W=4", "X=1", "Y=2" };
         Vector2 workspaceDrop = enlargerDrop;
         for (int i = 0; i < photos.Length; i++)
         {
@@ -184,17 +185,18 @@ public static class Room2PlayerNavigationViewTest
                     view.IsEnlargeButtonVisible && view.IsEnlargerPhotoLoaded && !view.IsEnlargerMagnified &&
                     view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceState.ForPhoto(photos[i]).Kind,
                 "Player drag did not open the typed loaded workspace without reveal for " + photos[i] + ".");
-            Require(view.CurrentBackgroundSprite == library.EnlargerLoadedPresentation() || view.IsEnlargerLoadedPlaceholderVisible,
+            Require(view.CurrentBackgroundSprite == library.EnlargerLoadedPresentation(photos[i]) || view.IsEnlargerLoadedPlaceholderVisible,
                 "Loaded photo state did not use its shared art slot or truthful localized placeholder for " + photos[i] + ".");
             Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.Success &&
-                    view.ActiveMappingLabel == labels[i] && view.IsRevealedMappingLayerVisible &&
+                    view.ActiveMappingLabel == labels[i] && !view.IsRevealedMappingLayerVisible &&
+                    view.CurrentBackgroundSprite == library.EnlargerResultFor(photos[i]) &&
                     view.IsEnlargerMagnified && !view.IsEnlargeButtonVisible,
-                "Explicit enlarge did not reveal mapping/result for " + photos[i] + ".");
+                "Explicit enlarge did not reveal the delivered photo-specific result for " + photos[i] + ".");
             Require(view.CurrentBackgroundSprite == (library.EnlargerResultFor(photos[i]) != null ? library.EnlargerResultFor(photos[i]) :
                     (library.EnlargerMagnifiedPresentation() != null ? library.EnlargerMagnifiedPresentation() : library.EnlargedEmptyFloorBase)),
                 "Magnified photo result did not use per-photo art/shared fallback/empty-base chain for " + photos[i] + ".");
-            Require(view.IsEnlargerResultUsingFallback,
-                "Missing per-photo result art was not represented as an in-room fallback over a distinct result slot.");
+            Require(!view.IsEnlargerResultUsingFallback,
+                "Delivered per-photo result art unexpectedly used the fallback presentation.");
             workspaceDrop = CenterOf(view.transform, "Hotspot_EnlargerReveal_EnlargerWorkspacePhotoTarget");
         }
         int historyDepth = HistoryDepth(view);
@@ -203,7 +205,7 @@ public static class Room2PlayerNavigationViewTest
                 !view.IsEnlargerMagnified && view.IsEnlargeButtonVisible &&
                 view.HasBackControl && Contains(view.ActiveHotspotIds, "EnlargerWorkspacePhotoTarget") && HistoryDepth(view) == historyDepth,
             "Workspace Photo2 replacement did not reset to loaded state while preserving Back/target/history.");
-        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "Y=2",
+        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "W=4",
             "Already revealed Photo2 did not deterministically re-enlarge after button click.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto3, workspaceDrop) == ItemUseResult.Success &&
                 view.ActiveMappingLabel == string.Empty && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3 &&
@@ -218,14 +220,14 @@ public static class Room2PlayerNavigationViewTest
                 view.ActiveMappingLabel == string.Empty && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo3 &&
                 !view.IsEnlargerMagnified,
             "Empty-space release fabricated or changed an enlarger result.");
-        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "Z=3",
+        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "X=1",
             "Photo3 loaded state did not reveal only through the button after invalid drops.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto2, workspaceDrop) == ItemUseResult.Success &&
                 view.ActiveMappingLabel == string.Empty && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2 &&
                 !view.IsEnlargerMagnified && view.IsEnlargeButtonVisible,
             "Re-dropping a revealed photo did not return to loaded state requiring the button.");
         view.NavigateBack();
-        Require(view.InspectRevealedPhoto(Room2SinkPhoto.Photo1) && view.ActiveMappingLabel == "X=1",
+        Require(view.InspectRevealedPhoto(Room2SinkPhoto.Photo1) && view.ActiveMappingLabel == "Z=3",
             "Previously revealed photo 1 did not reopen with hidden mark X mapping.");
         view.NavigateBack();
         Require(view.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
@@ -235,7 +237,7 @@ public static class Room2PlayerNavigationViewTest
                 view.ActiveMappingLabel == string.Empty && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo4 &&
                 view.IsEnlargeButtonVisible,
             "Photo4 did not select its distinct loaded slot.");
-        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "W=4",
+        Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.AlreadyComplete && view.ActiveMappingLabel == "Y=2",
             "Photo4 did not reveal its mapping only after enlargement.");
     }
 
@@ -299,19 +301,27 @@ public static class Room2PlayerNavigationViewTest
     {
         Require(library.overviewHookAvailable != null, "legacy overview hook-available source has no purpose.");
         Require(library.overviewHookCollected != null, "hook-removed overview must be the stable playable background.");
-        Require(library.oldMetalHook == null, "Test fixture unexpectedly has final hook art; null should exercise the localized placeholder contract.");
+        Require(library.oldMetalHook != null, "Delivered hook art is not mapped.");
         Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
         Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
         Require(library.computerCloseup != null, "computer closeup base has no purpose.");
         Require(library.sinkEnlargerArea != null, "sink/enlarger route image has no purpose.");
         Require(library.sinkEnlargerAreaCloseup != null, "enlarger closeup route image has no purpose.");
         Require(library.sinkCloseupPlugged != null, "plugged sink base has no purpose.");
+        Require(library.sinkCloseupDrained != null && library.sinkCloseupDrainedWithPhotos != null,
+            "Delivered drained-sink states are not mapped.");
+        Require(library.sinkPhoto1InventoryInspection != null &&
+                library.sinkPhoto1InventoryInspection == library.sinkPhoto2InventoryInspection &&
+                library.sinkPhoto1InventoryInspection == library.sinkPhoto3InventoryInspection &&
+                library.sinkPhoto1InventoryInspection == library.sinkPhoto4InventoryInspection,
+            "Shared pre-enlargement sink-photo inspection art is not mapped to all four photos.");
         Require(library.EnlargedEmptyFloorBase != null, "enlarged empty-floor base image has no purpose.");
-        Require(library.enlargerPhotoLoaded == null && library.enlargerPhotoMagnified == null,
-            "Test fixture unexpectedly has future shared enlarger presentation art; null should exercise localized fallback slots.");
-        Require(library.enlargedPhoto1Result == null && library.enlargedPhoto2Result == null &&
-                library.enlargedPhoto3Result == null && library.enlargedPhoto4Result == null,
-            "Test fixture unexpectedly has final enlarger result art; null should exercise localized fallback slots.");
+        Require(library.enlargerPhoto1Loaded != null && library.enlargerPhoto2Loaded != null &&
+                library.enlargerPhoto3Loaded != null && library.enlargerPhoto4Loaded != null,
+            "Photo-specific loaded enlarger states are not mapped.");
+        Require(library.enlargedPhoto1Result != null && library.enlargedPhoto2Result != null &&
+                library.enlargedPhoto3Result != null && library.enlargedPhoto4Result != null,
+            "Delivered second-stage enlargement results are not mapped.");
         Require(library.doorCloseup != null, "door closeup image has no purpose.");
         Require(library.keypadCloseup != null, "keypad closeup image has no purpose.");
     }

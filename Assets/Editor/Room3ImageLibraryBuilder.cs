@@ -54,6 +54,8 @@ public static class Room3ImageLibraryBuilder
 
         library.cabinetOpen = Load("Assets/Art/Room3/Views/CenterWall/room3_center_wall_cabinet_open.png");
         library.drawerOpen = Load("Assets/Art/Room3/Views/RightWall/room3_right_wall_drawer_open.png");
+        library.drawerCloseupWithNotice = Load("Assets/Art/Room3/Views/CenterWall/room3_center_wall_drawer_open_with_notice.png");
+        library.drawerCloseupEmpty = Load("Assets/Art/Room3/Views/CenterWall/room3_center_wall_drawer_open_empty.png");
         library.activityAlbumEmpty = Load("Assets/Art/Room3/Views/Album/room3_activity_album_cutout_empty.png");
         library.activityAlbumPhotoPlaced = Load("Assets/Art/Room3/Views/Album/room3_activity_album_photo_placed.png");
 
@@ -61,7 +63,7 @@ public static class Room3ImageLibraryBuilder
         library.tissueRawWhiteBackgroundReference = Load("Assets/Art/Room3/Items/room3_tissue_box.png");
 
         library.cleanMirror = Load("Assets/Art/Room3/Views/Mirror/room3_mirror_clean_face.png");
-        library.studentInterviewNotice = null;
+        library.studentInterviewNotice = Load("Assets/Art/Room3/Items/room3_student_interview_notice.png");
         library.openExit = null;
         library.successFeedback = null;
         library.refusalFeedback = null;

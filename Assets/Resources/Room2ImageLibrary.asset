@@ -11,22 +11,40 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2a3bf2d54a9247b8b47fc4c15995c101, type: 3}
   m_Name: Room2ImageLibrary
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier:
   overviewHookAvailable: {fileID: 21300000, guid: c500131934fc89c1a4e6e7c7763cf339, type: 3}
   overviewHookCollected: {fileID: 21300000, guid: 6e499f8d4b5daf7890c3c33be332a490, type: 3}
-  oldMetalHook: {fileID: 0}
+  oldMetalHook: {fileID: 21300000, guid: 3eaa0c184eaa4983a45058f313e07cfd, type: 3}
   computerAreaDrawerClosed: {fileID: 21300000, guid: 759d88fc64336b488afaab79a78d22ee, type: 3}
   computerAreaDrawerOpen: {fileID: 21300000, guid: 781f6f479ba8fa94fbc801138675d4f3, type: 3}
+  rightOldPhotoFragmentDrawerLayer: {fileID: 21300000, guid: 099d015aaf8042d8a92311ce4478ba82, type: 3}
+  rightOldPhotoFragmentInventoryInspection: {fileID: 21300000, guid: 869c15a776264ae3aee4cf23b628fbfa, type: 3}
   computerCloseup: {fileID: 21300000, guid: 9d2c866be7cbc0d2f1f5a40c52daa968, type: 3}
   computerCloseupUsbInserted: {fileID: 21300000, guid: 5000c55cbff7fe664fcfbe0cee3734cd, type: 3}
+  computerMemoScreenBase: {fileID: 0}
   sinkEnlargerArea: {fileID: 21300000, guid: 8680ea4e0a4ec59c696a62e5ca10f971, type: 3}
   sinkEnlargerAreaCloseup: {fileID: 21300000, guid: f4f35281e647dd175ee0b4c2fd268b04, type: 3}
   sinkCloseupPlugged: {fileID: 21300000, guid: fcbc825667b72e7c754dbd390a0512f8, type: 3}
+  sinkCloseupDrained: {fileID: 21300000, guid: 376ed3b5d6ac4948a5851be41c5e43a7, type: 3}
+  sinkCloseupDrainedWithPhotos: {fileID: 21300000, guid: 1cc29eb0b48d4224a09e1d0cd7c164ed, type: 3}
+  sinkWetPhotosLayer: {fileID: 0}
+  sinkPhoto1InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
+  sinkPhoto2InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
+  sinkPhoto3InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
+  sinkPhoto4InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
+  enlargerCloseupBeforeUse: {fileID: 0}
   enlargerReveal: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
   enlargedEmptyFloorBase: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
-  enlargedPhoto1Result: {fileID: 0}
-  enlargedPhoto2Result: {fileID: 0}
-  enlargedPhoto3Result: {fileID: 0}
-  enlargedPhoto4Result: {fileID: 0}
+  enlargerPhotoLoaded: {fileID: 0}
+  enlargerPhotoMagnified: {fileID: 0}
+  enlargerPhoto1Loaded: {fileID: 21300000, guid: 8df806b003854068bda223d47c959a2d, type: 3}
+  enlargerPhoto2Loaded: {fileID: 21300000, guid: 82d7cf0849f343569e9394f39bb69ba7, type: 3}
+  enlargerPhoto3Loaded: {fileID: 21300000, guid: f96214aa82374ce88524d61ed4be329c, type: 3}
+  enlargerPhoto4Loaded: {fileID: 21300000, guid: 35a98dd900cf414d9c2aebfd87416579, type: 3}
+  enlargedPhoto1Result: {fileID: 21300000, guid: 4d26ac6bb8074fbdb8b2ff667068d9ce, type: 3}
+  enlargedPhoto2Result: {fileID: 21300000, guid: 11fec83546b9426bb626933b380f8f7c, type: 3}
+  enlargedPhoto3Result: {fileID: 21300000, guid: 84c5430ca0ef47cca1fc059ad3938439, type: 3}
+  enlargedPhoto4Result: {fileID: 21300000, guid: 004221ce3f654dd283f2321fe3badc2d, type: 3}
   doorCloseup: {fileID: 21300000, guid: f3a3711a6e1ce22ebdcc22610dcbf2f9, type: 3}
+  doorUnlockedCloseup: {fileID: 0}
   keypadCloseup: {fileID: 21300000, guid: 82a56f071efef516ec9d95a7772a0232, type: 3}

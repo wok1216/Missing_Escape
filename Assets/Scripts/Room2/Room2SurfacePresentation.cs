@@ -28,14 +28,18 @@ public sealed class Room2SurfacePresentation
             case Room2ViewSurface.SinkArea:
                 return library.sinkEnlargerArea;
             case Room2ViewSurface.SinkCloseup:
-                return library.sinkCloseupPlugged;
+                if (!controller.Rules.IsSinkDrained)
+                    return library.sinkCloseupPlugged;
+                if (!controller.Rules.AreSinkPhotosCollected && library.sinkCloseupDrainedWithPhotos != null)
+                    return library.sinkCloseupDrainedWithPhotos;
+                return library.sinkCloseupDrained != null ? library.sinkCloseupDrained : library.sinkCloseupPlugged;
             case Room2ViewSurface.EnlargerCloseup:
                 return library.sinkEnlargerAreaCloseup;
             case Room2ViewSurface.EnlargerReveal:
                 if (controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo))
                 {
                     if (!controller.EnlargerWorkspace.IsMagnified)
-                        return library.EnlargerLoadedPresentation();
+                        return library.EnlargerLoadedPresentation(photo);
 
                     Sprite result = library.EnlargerResultFor(photo);
                     if (result != null)

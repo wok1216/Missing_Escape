@@ -170,7 +170,7 @@ public static class Room3MirrorTissueBatchTest
                 view.MirrorEvidenceText.Contains("얼굴") && view.MirrorEvidenceText.Contains("목") && view.MirrorEvidenceText.Contains("자국") &&
                 !controller.Rules.IsFaceMatchEstablished && !view.IsFaceMatchTextVisible,
             "Detailed mirror inspection did not expose exact face/neck evidence without premature match.");
-        Require(!view.MessageText.Contains("2019-05-20") && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
+        Require(!view.MessageText.Contains("2015-05-20") && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
             "Mirror branch leaked notice/calendar or direction answers.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
@@ -220,7 +220,7 @@ public static class Room3MirrorTissueBatchTest
         Require(controller.Rules.IsMirrorEvidenceInspected && controller.Rules.IsFaceMatchEstablished && view.IsFaceMatchTextVisible &&
                 inventory.ItemCount == countBeforeMirrorDetail,
             "Photo-first did not establish match only after detailed mirror evidence observation.");
-        Require(!view.MessageText.Contains("2019-05-20"), "Mirror/photo branch leaked calendar answer.");
+        Require(!view.MessageText.Contains("2015-05-20"), "Mirror/photo branch leaked calendar answer.");
         int countAfter = inventory.ItemCount;
         Require(view.ActivateHotspot("MirrorEvidenceHotspot"), "Mirror reinspection hotspot failed.");
         view.InvokeFieldModalAction(1);

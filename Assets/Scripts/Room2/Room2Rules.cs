@@ -196,16 +196,16 @@ public sealed class Room2Rules
         switch (photo)
         {
             case Room2SinkPhoto.Photo1:
-                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo1, 1, Room2HiddenMark.X);
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo1, 3, Room2HiddenMark.Z);
                 return true;
             case Room2SinkPhoto.Photo2:
-                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo2, 2, Room2HiddenMark.Y);
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo2, 4, Room2HiddenMark.W);
                 return true;
             case Room2SinkPhoto.Photo3:
-                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo3, 3, Room2HiddenMark.Z);
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo3, 1, Room2HiddenMark.X);
                 return true;
             case Room2SinkPhoto.Photo4:
-                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo4, 4, Room2HiddenMark.W);
+                reveal = new Room2PhotoReveal(Room2SinkPhoto.Photo4, 2, Room2HiddenMark.Y);
                 return true;
             default:
                 reveal = default(Room2PhotoReveal);

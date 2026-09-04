@@ -22,7 +22,9 @@ public sealed class Room2ImageLibrary : ScriptableObject
     public Sprite sinkEnlargerAreaCloseup;
     public Sprite sinkCloseupPlugged;
     public Sprite sinkCloseupDrained;
-    // Separate layer composited over the drained sink while the four numbered photos are available.
+    // Full drained-sink state shown before the four numbered photos are collected.
+    public Sprite sinkCloseupDrainedWithPhotos;
+    // Legacy optional exact-registration layer fallback.
     public Sprite sinkWetPhotosLayer;
     public Sprite sinkPhoto1InventoryInspection;
     public Sprite sinkPhoto2InventoryInspection;
@@ -32,8 +34,13 @@ public sealed class Room2ImageLibrary : ScriptableObject
     // Legacy serialized name kept as the canonical enlarged empty-floor base asset.
     public Sprite enlargerReveal;
     public Sprite enlargedEmptyFloorBase;
+    // Legacy shared fallbacks retained for older assets.
     public Sprite enlargerPhotoLoaded;
     public Sprite enlargerPhotoMagnified;
+    public Sprite enlargerPhoto1Loaded;
+    public Sprite enlargerPhoto2Loaded;
+    public Sprite enlargerPhoto3Loaded;
+    public Sprite enlargerPhoto4Loaded;
     public Sprite enlargedPhoto1Result;
     public Sprite enlargedPhoto2Result;
     public Sprite enlargedPhoto3Result;
@@ -52,19 +59,33 @@ public sealed class Room2ImageLibrary : ScriptableObject
 
     public bool IsRoom2ReplacementArtComplete => oldMetalHook != null &&
         rightOldPhotoFragmentDrawerLayer != null && rightOldPhotoFragmentInventoryInspection != null &&
-        computerMemoScreenBase != null && sinkCloseupDrained != null && sinkWetPhotosLayer != null &&
+        computerMemoScreenBase != null && sinkCloseupDrained != null && sinkCloseupDrainedWithPhotos != null &&
         sinkPhoto1InventoryInspection != null && sinkPhoto2InventoryInspection != null &&
         sinkPhoto3InventoryInspection != null && sinkPhoto4InventoryInspection != null &&
-        enlargerCloseupBeforeUse != null && enlargerPhotoLoaded != null && enlargerPhotoMagnified != null &&
+        enlargerCloseupBeforeUse != null && enlargerPhoto1Loaded != null && enlargerPhoto2Loaded != null &&
+        enlargerPhoto3Loaded != null && enlargerPhoto4Loaded != null && enlargedPhoto1Result != null &&
+        enlargedPhoto2Result != null && enlargedPhoto3Result != null && enlargedPhoto4Result != null &&
         doorUnlockedCloseup != null;
 }
 
 public static class Room2ImageLibraryExtensions
 {
 
-    public static Sprite EnlargerLoadedPresentation(this Room2ImageLibrary library)
+    public static Sprite EnlargerLoadedPresentation(this Room2ImageLibrary library, Room2SinkPhoto photo)
     {
-        return library != null ? library.enlargerPhotoLoaded : null;
+        if (library == null)
+            return null;
+
+        Sprite photoSpecific;
+        switch (photo)
+        {
+            case Room2SinkPhoto.Photo1: photoSpecific = library.enlargerPhoto1Loaded; break;
+            case Room2SinkPhoto.Photo2: photoSpecific = library.enlargerPhoto2Loaded; break;
+            case Room2SinkPhoto.Photo3: photoSpecific = library.enlargerPhoto3Loaded; break;
+            case Room2SinkPhoto.Photo4: photoSpecific = library.enlargerPhoto4Loaded; break;
+            default: photoSpecific = null; break;
+        }
+        return photoSpecific != null ? photoSpecific : library.enlargerPhotoLoaded;
     }
 
     public static Sprite EnlargerMagnifiedPresentation(this Room2ImageLibrary library)

@@ -56,12 +56,12 @@ public static class InventoryCombinationBatchTest
             "ROOM3 letter item presentations do not expose distinct letter identities.");
         Require(InventoryItemPresentationCatalog.Get(InventoryItemType.CombinedOldPhoto).DisplayName.Contains("오래된 사진"),
             "CombinedOldPhoto presentation is missing old-photo identity.");
-        Require(InventoryItemPresentationCatalog.Get(InventoryItemType.CleanTissue).DisplayName.Contains("휴지"),
+        Require(InventoryItemPresentationCatalog.Get(InventoryItemType.CleanTissue).DisplayName.Contains("티슈"),
             "CleanTissue presentation is missing tissue identity.");
         InventoryItemPresentation notice = InventoryItemPresentationCatalog.Get(InventoryItemType.StudentInterviewNotice);
         Require(notice.DisplayName == "학생 면담 통지서" && notice.DetailDescription.Contains("작성일") &&
-                notice.DetailDescription.Contains("2019-05-17") && notice.DetailDescription.Contains("실제 면담일") &&
-                notice.DetailDescription.Contains("2019-05-20") && !notice.DetailDescription.Contains("ROOM4"),
+                notice.DetailDescription.Contains("2015-05-17") && notice.DetailDescription.Contains("실제 면담일") &&
+                notice.DetailDescription.Contains("2015-05-20") && !notice.DetailDescription.Contains("ROOM4"),
             "StudentInterviewNotice presentation did not distinguish creation and actual interview dates without ROOM4 implication.");
     }
 

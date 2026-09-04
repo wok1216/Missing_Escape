@@ -210,7 +210,7 @@ Represent at least:
 - hook acquired;
 - sink drained;
 - four numbered sink photos made available, then acquired together through one sink collection interaction as four distinct item identities;
-- reveal/inspection status and result-image binding for photo 1→X, photo 2→Y, photo 3→Z, and photo 4→W;
+- reveal/inspection status and result-image binding for photo 1→Z=3, photo 2→W=4, photo 3→X=1, and photo 4→Y=2;
 - current enlarger workspace presentation: base floor or the selected photo result;
 - right old-photo piece acquired;
 - exit keypad unlocked;
@@ -228,10 +228,10 @@ Represent at least:
 8. Clicking the enlarger opens `확인한다 / 사용한다 / 취소`; inspect shows prose only, while use opens the empty-floor workspace with Back and a live drop area.
 9. Dropping any numbered photo directly on the enlarger opens the same workspace on that photo's result. Dropping in the workspace replaces the Sprite and keeps the target active for another photo.
 10. Unrelated items are refused without consumption. Each numbered photo remains owned and reinspectable, revealing:
-   - 사진 1→X, therefore X=1
-   - 사진 2→Y, therefore Y=2
-   - 사진 3→Z, therefore Z=3
-   - 사진 4→W, therefore W=4
+   - 사진 1→Z=3
+   - 사진 2→W=4
+   - 사진 3→X=1
+   - 사진 4→Y=2
 11. The right old-photo piece is available from an ordinary ROOM2 drawer with no additional puzzle prerequisite; it is collected once and remains separate and blurry.
 12. Wrong keypad code → locked, retry allowed.
 13. `3412` → keypad unlocks permanently.
@@ -286,11 +286,11 @@ Represent at least:
 8. Completed photo inspection → gaze sequence available: right, down, left, up.
 9. Wrong direction sequence → drawer locked, retry allowed.
 10. right/down/left/up → drawer unlocks permanently.
-11. Notice exposes both 2019-05-17 and actual interview date 2019-05-20 and remains reopenable.
+11. Notice exposes both 2015-05-17 and actual interview date 2015-05-20 and remains reopenable.
 12. The clean tissue is collected from the coffee table. Mirror use without tissue → refusal.
 13. Tissue used → mirror remains clean. Inspecting the clean mirror records that the face/neck evidence was seen; cleaning alone and evidence inspection remain distinguishable facts.
-14. Calendar set to 2019-05-17 or another date → exit remains closed.
-15. Calendar set to 2019-05-20 → exit opens automatically; ROOM3 completion occurs when the player uses the open exit.
+14. Calendar set to 2015-05-17 or another date → exit remains closed.
+15. Calendar set to 2015-05-20 → exit opens automatically; ROOM3 completion occurs when the player uses the open exit.
 16. Repeated completion interactions do not duplicate items or roll state backward.
 
 ### ROOM3 placeholder View
@@ -429,7 +429,7 @@ Do not mix final asset work into these commits.
 - ROOM3 cabinet requires ALBUM.
 - album requires the two correct old-photo pieces and rejects sink photos.
 - direction drawer accepts only right/down/left/up.
-- calendar opens the exit only at 2019-05-20, not 2019-05-17.
+- calendar opens the exit only at 2015-05-20, not 2015-05-17.
 - repeated interactions do not roll state backward.
 
 ### Automated integration/smoke

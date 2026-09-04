@@ -20,6 +20,7 @@ internal sealed class Room3EvidenceFlow
     private readonly Room3GameController controller;
     private readonly InventoryManager inventory;
     private readonly FieldChoiceModal fieldChoiceModal;
+    private readonly Room3ImageLibrary imageLibrary;
     private readonly IRoom3EvidenceHost host;
 
     private Text activityAlbumEarnedText;
@@ -35,11 +36,13 @@ internal sealed class Room3EvidenceFlow
         Room3GameController controller,
         InventoryManager inventory,
         FieldChoiceModal fieldChoiceModal,
+        Room3ImageLibrary imageLibrary,
         IRoom3EvidenceHost host)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.inventory = inventory;
         this.fieldChoiceModal = fieldChoiceModal ?? throw new ArgumentNullException(nameof(fieldChoiceModal));
+        this.imageLibrary = imageLibrary;
         this.host = host ?? throw new ArgumentNullException(nameof(host));
     }
 
@@ -50,7 +53,7 @@ internal sealed class Room3EvidenceFlow
     public bool IsCompletedPhotoTextVisible => completedPhotoText != null && completedPhotoText.gameObject.activeSelf;
     public bool IsGazeClueVisible => gazeClueText != null && gazeClueText.gameObject.activeSelf;
     public string GazeClueText => IsGazeClueVisible ? gazeClueText.text : string.Empty;
-    public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2019-05-20");
+    public bool IsInterviewNoticeDateTextVisible => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf && interviewNoticeText.text.Contains("실제 면담일: 2015-05-20");
     public string InterviewNoticeText => interviewNoticeText != null && interviewNoticeText.gameObject.activeSelf ? interviewNoticeText.text : string.Empty;
     public bool IsMirrorEvidenceTextVisible => mirrorEvidenceText != null && mirrorEvidenceText.gameObject.activeSelf;
     public string MirrorEvidenceText => IsMirrorEvidenceTextVisible ? mirrorEvidenceText.text : string.Empty;
@@ -104,7 +107,7 @@ internal sealed class Room3EvidenceFlow
             new InventoryItemPresentation(
                 "학생 면담 통지서",
                 "이 방에서 확인한 면담 날짜 단서 문서다.",
-                "작성일: 2019-05-17\n실제 면담일: 2019-05-20",
+                "작성일: 2015-05-17\n실제 면담일: 2015-05-20",
                 InventoryCardAction.Read));
         inventory.SetPresentationOverride(host.PresentationOwner, InventoryItemType.PhotoFragment,
             new InventoryItemPresentation(
@@ -255,8 +258,9 @@ internal sealed class Room3EvidenceFlow
 
     private void RefreshInterviewNoticeOverlay(Room3ViewSurface currentSurface)
     {
-        bool visible = currentSurface == Room3ViewSurface.InterviewNotice && controller != null && controller.Rules.IsNoticeAcquired;
-        SetOverlay(interviewNoticeText, visible, "학생 면담 통지서\n작성일: 2019-05-17\n실제 면담일: 2019-05-20");
+        bool visible = currentSurface == Room3ViewSurface.InterviewNotice && controller != null &&
+            controller.Rules.IsNoticeAcquired && (imageLibrary == null || imageLibrary.studentInterviewNotice == null);
+        SetOverlay(interviewNoticeText, visible, "학생 면담 통지서\n작성일: 2015-05-17\n실제 면담일: 2015-05-20");
     }
 
     private void RefreshMirrorOverlays(Room3ViewSurface currentSurface)

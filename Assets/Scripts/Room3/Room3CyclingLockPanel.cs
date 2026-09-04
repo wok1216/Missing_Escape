@@ -132,7 +132,7 @@ internal sealed class Room3CyclingLockPanel<TValue>
             if (valueLabels[i] != null)
             {
                 valueLabels[i].gameObject.SetActive(visible);
-                valueLabels[i].text = visible && values != null && i < values.Count ? formatValue(values[i]) : string.Empty;
+                valueLabels[i].text = values != null && i < values.Count ? formatValue(values[i]) : string.Empty;
             }
 
             RefreshButton(previousButtons[i], visible, controlActive);

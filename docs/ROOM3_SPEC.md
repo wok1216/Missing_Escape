@@ -27,12 +27,12 @@ Define the bounded ROOM3 living-room experience as two distinct cabinet-related 
 
 1. collect and place `L`, `B`, `U`, and `M` on the central room letter board, where `A` starts fixed and the completed board visibly yields the clue word `ALBUM`;
 2. use that clue on a separate five-position English combination lock on the china cabinet;
-3. after the cabinet unlocks, discover the activity-album cut-out, combine the two actual old-photo pieces in inventory, place the combined old photo into the cut-out, read the gaze clue, set the direction drawer lock, acquire the interview notice/date clue, set the calendar to `2019 / 05 / 20`, and leave for ROOM4;
+3. after the cabinet unlocks, discover the activity-album cut-out, combine the two actual old-photo pieces in inventory, place the combined old photo into the cut-out, read the gaze clue, set the direction drawer lock, acquire the interview notice/date clue, set the calendar to `2015 / 05 / 20`, and leave for ROOM4;
 4. support the independent tissue/mirror story branch without making it an exit gate.
 
 ### Player-visible success terminal
 
-ROOM3 succeeds when the wall calendar is set to `2019 / 05 / 20`, the exit door opens automatically without a separate password submission, and the open exit permits transition to ROOM4. Setting `2019 / 05 / 17` or any other date must not open the door. The student interview notice is scoped only to one-time acquisition into ROOM3 inventory and ROOM3 reinspection; ROOM3 exit is not gated by any future notice use, and later-room semantics remain outside this Spec.
+ROOM3 succeeds when the wall calendar is set to `2015 / 05 / 20`, the exit door opens automatically without a separate password submission, and the open exit permits transition to ROOM4. Setting `2015 / 05 / 17` or any other date must not open the door. The student interview notice is scoped only to one-time acquisition into ROOM3 inventory and ROOM3 reinspection; ROOM3 exit is not gated by any future notice use, and later-room semantics remain outside this Spec.
 
 ### Explicit non-goals
 
@@ -113,9 +113,9 @@ Inspect the five-person gaze arrangement clue from left to right: ↑ ↓ ← �
         ↓
 Set five-position direction drawer lock to ↑ / ↓ / ← / ↓ / →
         ↓
-Acquire/inspect 학생 면담 통지서 → actual interview date 2019-05-20
+Acquire/inspect 학생 면담 통지서 → actual interview date 2015-05-20
         ↓
-Set calendar to 2019 / 05 / 20
+Set calendar to 2015 / 05 / 20
         ↓
 Exit opens automatically → ROOM4 transition
 ```
@@ -252,8 +252,8 @@ Letter items may be collected in any order, but board placement order is strict.
 
 - The drawer contains a one-time acquired inventory item, `학생 면담 통지서`.
 - The notice states both:
-  - document creation date: `2019-05-17`;
-  - actual interview date: `2019-05-20`.
+  - document creation date: `2015-05-17`;
+  - actual interview date: `2015-05-20`.
 - It must remain in ROOM3 inventory and be inspectable/reinspectable with both dates distinguishable during ROOM3.
 - The actual interview date, not the creation date, is the final calendar clue.
 - ROOM3 exit must not be gated by any future notice use; later-room notice semantics remain outside this Spec.
@@ -274,8 +274,8 @@ Letter items may be collected in any order, but board placement order is strict.
 
 - The wall-mounted analog numeric calendar permits adjustment of year, month, and day.
 - The text above the exit reads exactly `yyyy + mm + dd`.
-- Setting the calendar to `2019 / 05 / 20` opens the exit automatically. No separate password submission is required.
-- Setting it to the creation date `2019 / 05 / 17`, or any other date, does not open the exit and allows continued adjustment.
+- Setting the calendar to `2015 / 05 / 20` opens the exit automatically. No separate password submission is required.
+- Setting it to the creation date `2015 / 05 / 17`, or any other date, does not open the exit and allows continued adjustment.
 - The player need not complete the mirror branch for the correct date to open the exit.
 - Once open, the exit remains open, permits ROOM4 transition, and repeat interaction does not relock it or trigger duplicate completion.
 
@@ -347,7 +347,7 @@ Feedback wording and audiovisual presentation are Design concerns unless exact c
 | Completed photo inspected after the mirror evidence, or mirror inspected after the completed photo | The two actual observations establish the fifth-person face match regardless of branch order |
 | Cleaned mirror revisited or cleaning repeated | Mirror remains clean and inspectable; no duplicate tissue use or story progress is required |
 | Calendar set to a wrong date | Exit remains closed; calendar remains adjustable; other progress remains intact |
-| Calendar set to `2019 / 05 / 17` | Exit remains closed, specifically guarding against the creation-date trap |
+| Calendar set to `2015 / 05 / 17` | Exit remains closed, specifically guarding against the creation-date trap |
 | Correct date set after wrong attempts | Exit opens automatically without a separate submission |
 | Advertisement/rewarded-ad hint used, if such assistance exists | It provides location-only guidance, such as `ROOM 1의 서랍을 다시 확인해보세요.`; it does not grant, spawn into inventory, fabricate, or auto-complete a USB or photo piece, and viewing it is never required for solving or recovery |
 | Open exit used repeatedly | Exit remains open; no duplicate completion/transition side effect is required; no future notice use gates ROOM3 exit |
@@ -359,7 +359,7 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 ### A. Happy path to ROOM4
 
 **Given** ROOM3 starts with both old-photo pieces carried separately
-**When** the player collects `L`, `B`, `U`, and `M`; places them on the central board in order `L → B → U → M`; observes clue word `ALBUM`; sets the separate cabinet lock to `ALBUM`; opens the cabinet and album; discovers the empty cut-out; combines the two old-photo pieces; drags the combined old photo onto the cut-out; reads `↑ ↓ ← ↓ →`; sets the directional drawer lock to `↑ / ↓ / ← / ↓ / →`; acquires/inspects the notice; and sets the calendar to `2019 / 05 / 20`
+**When** the player collects `L`, `B`, `U`, and `M`; places them on the central board in order `L → B → U → M`; observes clue word `ALBUM`; sets the separate cabinet lock to `ALBUM`; opens the cabinet and album; discovers the empty cut-out; combines the two old-photo pieces; drags the combined old photo onto the cut-out; reads `↑ ↓ ← ↓ →`; sets the directional drawer lock to `↑ / ↓ / ← / ↓ / →`; acquires/inspects the notice; and sets the calendar to `2015 / 05 / 20`
 **Then** the board clue, cabinet unlock, completed photo, drawer unlock, notice, exit opening, and ROOM4 transition occur in that dependency order.
 
 **Evidence/oracle:** direct observation of `A` initially fixed; each letter source object initially hiding its letter; source-object movement/opening persisting while a separate letter Sprite/layer/hotspot appears; separate confirmation/acquisition removing only the letter layer/hotspot; accepted board placement order; board clue `ALBUM`; separate cabinet lock state changing to `ALBUM`; activity-album cut-out discovery before old-photo combination; separate old-photo items replaced by one combined old-photo item; combined item removed only on successful cut-out placement; direction drawer lock state changing to `↑ / ↓ / ← / ↓ / →`; each locked/unlocked state; exact album title, event identity, direction clue, both notice dates, ROOM3 notice inventory/reinspection state, and `yyyy + mm + dd` text; actual open-door navigation/ROOM4 transition after the correct calendar value.
@@ -427,10 +427,10 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 
 **Given** the direction drawer is unlocked
 **When** the notice is acquired, opened, closed, and reopened after other interactions
-**Then** it is acquired once into ROOM3 inventory, remains reinspectable during ROOM3, `2019-05-17` remains identifiable as creation date, and `2019-05-20` as actual interview date.
-**When** the calendar is set to `2019 / 05 / 17` or another incorrect date
+**Then** it is acquired once into ROOM3 inventory, remains reinspectable during ROOM3, `2015-05-17` remains identifiable as creation date, and `2015-05-20` as actual interview date.
+**When** the calendar is set to `2015 / 05 / 17` or another incorrect date
 **Then** the exit remains closed and adjustment remains possible.
-**When** it is changed to `2019 / 05 / 20`
+**When** it is changed to `2015 / 05 / 20`
 **Then** the exit opens automatically without separate submission.
 
 **Evidence/oracle:** repeated notice captures with labels and dates; actual closed/open exit boundary at each calendar value.
@@ -445,7 +445,7 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **When** the cleaned mirror and completed group photo have both been inspected in either order
 **Then** the player is established as the fifth photo person, the neck mark supports only the inference that the player was also attacked, and both observations remain reinspectable without duplicate progress.
 **And given** this branch is not completed
-**When** the player satisfies the date branch and sets `2019 / 05 / 20`
+**When** the player satisfies the date branch and sets `2015 / 05 / 20`
 **Then** the exit still opens.
 
 **Evidence/oracle:** dirty/clean mirror observations; tissue ownership before and after wrong-target and successful mirror use; separate pre-comparison face/neck observation; the same face-match result after exercising both branch orders; retained cleaned state; successful exit in a run where tissue/mirror progress remains incomplete.

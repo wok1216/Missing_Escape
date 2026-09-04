@@ -55,7 +55,8 @@ public static class Room3CalendarExitBatchTest
         Require(!view.ActivateHotspot("GoExitDoor"), "Overview retained a separate exit-door navigation hotspot.");
         Require(view.ActivateHotspot("GoRightWall"), "RightWall navigation failed.");
         Require(view.CurrentSurface == Room3ViewSurface.RightWall && view.HistoryDepth == 1, "RightWall navigation/history failed.");
-        Require(view.ExitFormulaText == "yyyy + mm + dd" && !view.ExitFormulaText.Contains("2044"), "Exit formula was not exact or disclosed an answer.");
+        Require(view.ExitFormulaText == "yyyy + mm + dd" && !view.ExitFormulaText.Contains("2044"),
+            "Exit formula was not exact or disclosed an answer; actual='" + view.ExitFormulaText + "'.");
         Require(!controller.Rules.IsExitOpen && !controller.Rules.IsExitUsed, "Exit started open/used unexpectedly.");
         Require(view.ActivateHotspot("UseExitDoor"), "RightWall exit-door hotspot did not fire.");
         Require(!controller.Rules.IsExitUsed && view.MessageText.Contains("아직"), "Closed exit use did not visibly refuse without completion.");
@@ -65,22 +66,22 @@ public static class Room3CalendarExitBatchTest
         Require(view.CurrentBackgroundSprite == library.calendarBlank, "Calendar did not use calendarBlank background.");
         Require(!view.IsCalendarDevicePlaceholderVisible, "Supplied blank calendar art incorrectly showed an extra device placeholder.");
         Require(view.AreCalendarDigitsSevenSegment, "Calendar digits were not rendered as eight seven-segment digital displays.");
-        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2019, 5, 17)) && view.RenderedCalendarValue == "2019 / 05 / 17",
-            "Initial calendar rendering was not 2019 / 05 / 17.");
+        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2014, 8, 3)) && view.RenderedCalendarValue == "2014 / 08 / 03",
+            "Initial calendar rendering was not 2014 / 08 / 03.");
 
         view.GetCalendarPreviousButton(7).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Day == 16 && view.RenderedCalendarValue == "2019 / 05 / 16",
+        Require(view.CurrentCalendarValue.Day == 2 && view.RenderedCalendarValue == "2014 / 08 / 02",
             "Day-one digit previous control did not update its visible slot independently.");
         view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Day == 17, "Day-one digit did not return to the initial value.");
+        Require(view.CurrentCalendarValue.Day == 3, "Day-one digit did not return to the initial value.");
 
         view.GetCalendarPreviousButton(4).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2019, 5, 17)) && view.RenderedCalendarValue == "2019 / 95 / 17",
+        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2014, 8, 3)) && view.RenderedCalendarValue == "2014 / 98 / 03",
             "Invalid digit input mutated the last valid calendar value or failed to remain visible.");
         view.GetCalendarNextButton(4).onClick.Invoke();
-        Require(view.RenderedCalendarValue == "2019 / 05 / 17", "Month-ten digit did not wrap back to zero.");
-        Require(!controller.Rules.IsExitOpen && !view.MessageText.Contains("2019/05/20") && !view.MessageText.Contains("20"),
-            "Creation/wrong in-range date opened exit or disclosed the answer.");
+        Require(view.RenderedCalendarValue == "2014 / 08 / 03", "Month-ten digit did not wrap back to zero.");
+        Require(!controller.Rules.IsExitOpen && !view.MessageText.Contains("2015/05/20") && !view.MessageText.Contains("20"),
+            "Arbitrary/wrong in-range date opened exit or disclosed the answer.");
 
         Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.RightWall, "Back from Calendar did not return to RightWall.");
         UnityEngine.Object.DestroyImmediate(root);
@@ -104,15 +105,25 @@ public static class Room3CalendarExitBatchTest
         Require(!controller.Rules.IsNoticeAcquired && !controller.Rules.IsMirrorCleaned && !controller.Rules.IsFaceMatchEstablished,
             "Non-gating test did not start without notice/mirror evidence.");
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach Calendar through player hotspots.");
+        // Move the deterministic arbitrary start (2014/08/03) to the notice creation date before exercising the 17→29→20 boundary path.
+        view.GetCalendarNextButton(3).onClick.Invoke();
+        for (int i = 0; i < 7; i++)
+            view.GetCalendarNextButton(5).onClick.Invoke();
+        view.GetCalendarNextButton(6).onClick.Invoke();
+        for (int i = 0; i < 4; i++)
+            view.GetCalendarNextButton(7).onClick.Invoke();
+        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2015, 5, 17)),
+            "Calendar controls could not reach the notice creation date from the arbitrary initial value.");
+
         view.GetCalendarNextButton(6).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(!controller.Rules.IsExitOpen && view.CurrentCalendarValue.Equals(new Room3CalendarValue(2019, 5, 29)),
+        Require(!controller.Rules.IsExitOpen && view.CurrentCalendarValue.Equals(new Room3CalendarValue(2015, 5, 29)),
             "Wrong boundary date opened exit.");
         view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue.Equals(new Room3CalendarValue(2019, 5, 20)),
-            "Exact 2019/05/20 did not auto-open exit.");
-        Require(!view.MessageText.Contains("2019/05/20"), "Open feedback disclosed the exact answer.");
+        Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue.Equals(new Room3CalendarValue(2015, 5, 20)),
+            "Exact 2015/05/20 did not auto-open exit.");
+        Require(!view.MessageText.Contains("2015/05/20"), "Open feedback disclosed the exact answer.");
         view.GetCalendarNextButton(7).onClick.Invoke();
         Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue.Day == 21, "Later digit adjustment relocked the already-open exit.");
         Require(!view.MessageText.Contains("문이 열리는 소리"), "Later adjustment replayed one-time exit-opening feedback.");

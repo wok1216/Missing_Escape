@@ -35,22 +35,24 @@ MonoBehaviour:
   letterBoardALB: {fileID: 21300000, guid: 996d991b3ad14d1eb918e3e054f3bc9c, type: 3}
   letterBoardALBU: {fileID: 21300000, guid: 9fd1cf9376c441f3b9aae9de10747e4b, type: 3}
   letterBoardALBUM: {fileID: 21300000, guid: 43454657e67e488ea7f8ccc03978e33c, type: 3}
-  coffeeTableBoardAL: {fileID: 21300000, guid: 225b626dee362824d8083d4666ecb6a9, type: 3}
-  coffeeTableBoardALB: {fileID: 21300000, guid: e6d8c1028415d8a47bbe3adc897879bd, type: 3}
-  coffeeTableBoardALBU: {fileID: 21300000, guid: f94e6452586aa354e9b3b0575e0ba17b, type: 3}
-  coffeeTableBoardALBUM: {fileID: 21300000, guid: e7bfc0bd6a28d0a4095b83ca75b1afaf, type: 3}
+  coffeeTableBoardAL: {fileID: 9103784027179286945, guid: 225b626dee362824d8083d4666ecb6a9, type: 3}
+  coffeeTableBoardALB: {fileID: 3110200287476583214, guid: e6d8c1028415d8a47bbe3adc897879bd, type: 3}
+  coffeeTableBoardALBU: {fileID: 8975632744652774116, guid: f94e6452586aa354e9b3b0575e0ba17b, type: 3}
+  coffeeTableBoardALBUM: {fileID: 6928971402001908804, guid: e7bfc0bd6a28d0a4095b83ca75b1afaf, type: 3}
   cabinetLetterLockBlank: {fileID: 21300000, guid: 4122285dbf7a4ed188941cc99c79999f, type: 3}
   directionLockBlank: {fileID: 21300000, guid: 586f6f331c5641ff9466a05d6fd05d57, type: 3}
   calendarBlank: {fileID: 21300000, guid: 988d1f62a0b548ecadec3c2db1a0c55f, type: 3}
   calendarDeviceLayer: {fileID: 21300000, guid: 14a177860aef4ebebdcd37126203071c, type: 3}
   cabinetOpen: {fileID: 21300000, guid: 865d0f6f60db466b948f5193a920319f, type: 3}
   drawerOpen: {fileID: 21300000, guid: f135d46229874b839457f9c14fe33f7e, type: 3}
+  drawerCloseupWithNotice: {fileID: 21300000, guid: b009ba9feeb44a14ac866025a17d3da2, type: 3}
+  drawerCloseupEmpty: {fileID: 21300000, guid: 75c3fff7f33a4caaa2081b2789c32170, type: 3}
   activityAlbumEmpty: {fileID: 21300000, guid: 5ef5af5da37f45cf948f422b6c72aa68, type: 3}
   activityAlbumPhotoPlaced: {fileID: 21300000, guid: f9b3510fce5f45e890266bec0d3232c6, type: 3}
   combinedOldPhotoItem: {fileID: 21300000, guid: cc15b408e819458b8b9cd3ff613e1729, type: 3}
   tissueRawWhiteBackgroundReference: {fileID: 21300000, guid: 0df1b420a0f04757b173100bf46ad60b, type: 3}
   cleanMirror: {fileID: 21300000, guid: 40d91070df3742ef9cc0304c3eeb7158, type: 3}
-  studentInterviewNotice: {fileID: 0}
+  studentInterviewNotice: {fileID: 21300000, guid: 4982f7b8f1aa4428a1ceed77d447dfa4, type: 3}
   openExit: {fileID: 0}
   successFeedback: {fileID: 0}
   refusalFeedback: {fileID: 0}

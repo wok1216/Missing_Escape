@@ -46,7 +46,10 @@ public sealed class Room3ImageLibrary : ScriptableObject
 
     [Header("State views")]
     public Sprite cabinetOpen;
+    // Legacy center-wall drawer crop fallback retained for older libraries.
     public Sprite drawerOpen;
+    public Sprite drawerCloseupWithNotice;
+    public Sprite drawerCloseupEmpty;
     public Sprite activityAlbumEmpty;
     public Sprite activityAlbumPhotoPlaced;
 
@@ -63,6 +66,11 @@ public sealed class Room3ImageLibrary : ScriptableObject
     public Sprite refusalFeedback;
 
     public Sprite CenterWallDrawerOpen => drawerOpen;
+
+    public Sprite DrawerCloseupFor(bool noticeAcquired)
+    {
+        return noticeAcquired ? drawerCloseupEmpty : drawerCloseupWithNotice;
+    }
 
     public bool HasTissueBoxSprite => tissueRawWhiteBackgroundReference != null;
 

@@ -238,9 +238,9 @@ public static class Room3ControllerBatchTest
     private static void TestCalendarExit()
     {
         Room3GameController controller = new Room3GameController(new FakeInventory());
-        Require(controller.SetCalendar(new Room3CalendarValue(2019, 5, 17)) == Room3ActionResult.Success && !controller.Rules.IsExitOpen,
+        Require(controller.SetCalendar(new Room3CalendarValue(2015, 5, 17)) == Room3ActionResult.Success && !controller.Rules.IsExitOpen,
             "Creation date should remain closed.");
-        Require(controller.SetCalendar(new Room3CalendarValue(2019, 5, 20)) == Room3ActionResult.Success && controller.Rules.IsExitOpen,
+        Require(controller.SetCalendar(new Room3CalendarValue(2015, 5, 20)) == Room3ActionResult.Success && controller.Rules.IsExitOpen,
             "Interview date should open exit.");
         Require(controller.UseExit() == Room3ActionResult.Success && controller.Rules.IsExitUsed, "Exit use failed.");
         Require(controller.UseExit() == Room3ActionResult.AlreadyComplete, "Exit completion should be idempotent.");

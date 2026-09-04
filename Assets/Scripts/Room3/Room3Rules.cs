@@ -101,8 +101,8 @@ public sealed class Room3Rules
         new[] { Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up });
     public static readonly IReadOnlyList<Room3Direction> DirectionSolutionValues = Array.AsReadOnly(
         new[] { Room3Direction.Up, Room3Direction.Down, Room3Direction.Left, Room3Direction.Down, Room3Direction.Right });
-    public static readonly Room3CalendarValue InitialCalendarValue = new Room3CalendarValue(2019, 5, 17);
-    public static readonly Room3CalendarValue ExitCalendarValue = new Room3CalendarValue(2019, 5, 20);
+    public static readonly Room3CalendarValue InitialCalendarValue = new Room3CalendarValue(2014, 8, 3);
+    public static readonly Room3CalendarValue ExitCalendarValue = new Room3CalendarValue(2015, 5, 20);
 
     private readonly bool[] sourceOpened = new bool[4];
     private readonly bool[] letterRevealed = new bool[5];
@@ -435,7 +435,7 @@ public sealed class Room3Rules
 
     public static bool IsCalendarInRange(Room3CalendarValue value)
     {
-        return value.Year >= 2018 && value.Year <= 2020
+        return value.Year >= 2014 && value.Year <= 2016
             && value.Month >= 1 && value.Month <= 12
             && value.Day >= 1 && value.Day <= 31;
     }

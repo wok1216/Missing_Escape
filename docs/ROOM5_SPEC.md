@@ -6,7 +6,7 @@
 
 This draft is bound to the confirmed ROOM5 concept supplied for branch `room2-minju`. It uses the current draft ROOM2–ROOM4 specifications only as continuity context, especially:
 
-- ROOM3's five-person festival preparation committee, completed group photo, interview notice dated `2019-05-20`, and cleaned-mirror face evidence;
+- ROOM3's five-person festival preparation committee, completed group photo, interview notice dated `2015-05-20`, and cleaned-mirror face evidence;
 - ROOM4's four-victim tracking plan, 김민준 disciplinary record, court article, and transition to ROOM5; and
 - ROOM2's four sink photos and ROOM1's sealed-room opening as required ending references.
 
@@ -36,7 +36,7 @@ This specification does not:
 ## 3. Preconditions and continuity assumptions
 
 - The player enters from ROOM4 after its exit succeeds.
-- Prior continuity has established a five-person 2019 festival preparation committee, interview date `2019-05-20`, four victims, disciplinary/criminal records concerning 김민준, and the spaces later referenced by the ending.
+- Prior continuity has established a five-person 2015 festival preparation committee, interview date `2015-05-20`, four victims, disciplinary/criminal records concerning 김민준, and the spaces later referenced by the ending.
 - ROOM5 may rely on a shared interaction, inspection, progress, transition, and persistence contract, but no concrete API is fixed here.
 - The ending represents scenes as the player's recollection of evidence directly observed during play. Before student-ID inspection can commit the player irreversibly to the ending, every required upstream evidence beat must either have been observed or remain recoverable through an owner-approved gate/backtracking policy. The ending must not falsely present an optional, skipped surface as directly observed.
 - In particular, ROOM3's cleaned-mirror face evidence must be observed before the irreversible identity/ending handoff, or the player must retain a route to observe it before that handoff. ROOM5 does not silently fabricate or substitute this evidence.
@@ -48,7 +48,7 @@ This specification does not:
 Enter old festival preparation room
   ├─ inspect five central desks / five left-side lockers
   ├─ inspect blackboard isolation text
-  └─ inspect interview record dated 2019-05-20
+  └─ inspect interview record dated 2015-05-20
              ↓
       four statements place responsibility on 김민준
              ↓
@@ -88,7 +88,7 @@ These lines communicate isolation and resentment but must not identify the speak
 | Five central desks | Represent the five committee members; each bears one distinct desk-writing sample and can be associated one-to-one with a student through a later approved, identity-safe cue |
 | Five left-side lockers/cabinets | Spatial counterpart to the five desks; include 도윤's cabinet and 김민준's initially locked locker |
 | Blackboard | Shows the two exact lines above; remains inspectable without confirming player identity |
-| Interview record | Actual record dated `2019-05-20`; four people's statements concentrate responsibility on 김민준; contains four hidden handwriting digits and remains reinspectable |
+| Interview record | Actual record dated `2015-05-20`; four people's statements concentrate responsibility on 김민준; contains four hidden handwriting digits and remains reinspectable |
 | Cabinet clue/input | Uses the four digits plus an unambiguous, owner-approved ordering cue; exact digits, order, and input presentation are TBD |
 | 도윤's cabinet | Opens only for the valid clue result; remains open afterward |
 | Collusive note | Inside 도윤's cabinet; contains four distinct handwriting styles and indicates coordinated circumstances/statements intended to shift responsibility onto 김민준; remains reinspectable |
@@ -104,7 +104,7 @@ These lines communicate isolation and resentment but must not identify the speak
 
 ### 6.1 Interview record and cabinet clue
 
-- The record is visibly an actual interview record dated `2019-05-20`, connecting it to ROOM3's interview notice and actual interview date.
+- The record is visibly an actual interview record dated `2015-05-20`, connecting it to ROOM3's interview notice and actual interview date.
 - It presents four distinguishable people's statements that collectively concentrate responsibility on 김민준. Exact statement/question wording is content TBD.
 - Each statement/writer contributes one hidden digit through handwriting. Exact digits are TBD.
 - A later owner-approved cue must define one unambiguous read order. Spatial placement or implementation iteration order must not accidentally become the answer.
@@ -170,7 +170,7 @@ No assets are produced by this specification. Later content/Design must supply:
 - [ ] old classroom/festival-preparation-room presentation with five grouped desks and five left-side lockers/cabinets;
 - [ ] fantasy memory/reality-overlap overlays that preserve clue readability;
 - [ ] exact blackboard text;
-- [ ] interview record dated `2019-05-20` with four statement areas;
+- [ ] interview record dated `2015-05-20` with four statement areas;
 - [ ] four hidden digits and a single owner-approved ordering cue (**all exact values/content TBD**);
 - [ ] five visually distinct desk handwriting styles;
 - [ ] four note handwriting styles that canonically match exactly four desk styles;

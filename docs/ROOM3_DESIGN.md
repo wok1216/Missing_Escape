@@ -111,7 +111,7 @@ Use explicit typed state instead of stringly progress facts.
 | Collect tissue | Tissue not already acquired/consumed | Add tissue once; tissue acquired = true | Duplicate -> `AlreadyComplete` |
 | Use tissue on mirror | Owns tissue; mirror not cleaned | Remove tissue; tissue consumed = true; mirror cleaned = true | Wrong target or missing tissue -> no mutation |
 | Inspect cleaned mirror | Mirror cleaned | Mirror evidence inspected = true; if completed photo already inspected, face-match established | Dirty mirror -> no face/neck evidence |
-| Set calendar | Within allowed range | Set value; if `2019/05/20`, exit open = true | Wrong date leaves exit closed and value adjustable |
+| Set calendar | Within allowed range | Set value; if `2015/05/20`, exit open = true | Wrong date leaves exit closed and value adjustable |
 | Use exit | Exit open | Mark ROOM3 completion/transition requested; placeholder reports ROOM4 seam | Closed -> refused |
 
 ## 5. Sequential letter-board drop resolution
@@ -252,14 +252,14 @@ The candidate order is shared in the sense that every position within a lock use
 
 Use a simple analog numeric control with three independently adjustable fields.
 
-- Year range: `2018-2020`.
+- Year range: `2014-2016`.
 - Month range: `1-12`.
 - Day range: `1-31`.
-- Initial value: `2019 / 05 / 17` to make the creation-date trap visible but not successful.
+- Initial value: fixed arbitrary date `2014 / 08 / 03`, intentionally far from both dates printed on the notice. It is deterministic for reproducible play and tests.
 - Controls: previous/next buttons per field.
-- Wrap behavior: wrap within each range (`2020 -> 2018`, `1 -> 12`, `31 -> 1`) so the player is never stuck at an edge.
+- Wrap behavior: wrap within each range (`2016 -> 2014`, `1 -> 12`, `31 -> 1`) so the player is never stuck at an edge.
 - Evaluation: after every field change; no submit button.
-- Exit opens only when value equals `2019 / 05 / 20`; all other dates leave exit closed and adjustable.
+- Exit opens only when value equals `2015 / 05 / 20`; all other dates leave exit closed and adjustable.
 
 Invalid real-world dates are allowed in this first-pass numeric control; month-length validation is not part of this Design.
 
@@ -285,7 +285,7 @@ Add `StudentInterviewNotice` as an inventory item. Its default catalog entry may
 
 - Display name: `학생 면담 통지서`.
 - Short description: identifies it as a ROOM3 clue document.
-- Detail text includes both labels distinctly: creation date `2019-05-17`, actual interview date `2019-05-20`.
+- Detail text includes both labels distinctly: creation date `2015-05-17`, actual interview date `2015-05-20`.
 - Action: `Read`; it opens the ROOM3 notice surface and remains repeatable while the item is owned.
 
 Clear the override on destroy, following ROOM2's phone override pattern. Do not add ROOM4 semantics.
@@ -350,7 +350,7 @@ Add an editor smoke that starts with both actual old-photo pieces carried and ex
 6. Inspect completed photo/gaze.
 7. Solve the five-position direction lock.
 8. Acquire/reinspect notice.
-9. Set `2019/05/17` and verify closed; set `2019/05/20` and verify open/completion placeholder.
+9. Set `2015/05/17` and verify closed; set `2015/05/20` and verify open/completion placeholder.
 
 Add a separate mirror smoke for both branch orders.
 
@@ -432,7 +432,7 @@ Standalone placeholder behavior: when exit is open and used, show `ROOM3 완료.
 | §6.6 Direction lock | Second cycling-lock adapter with five positions, initial `↑↑↑↑↑`, auto-unlock/retire |
 | §6.7 Notice | `StudentInterviewNotice` one-time inventory item with ROOM3-scoped readable presentation |
 | §6.8 Mirror | Separate cleaned/evidence/photo/match facts support either branch order and non-gating exit |
-| §6.9 Calendar/exit | Year/month/day controls, `2019/05/17` trap closed, `2019/05/20` auto-opens |
+| §6.9 Calendar/exit | Year/month/day controls, `2015/05/17` trap closed, `2015/05/20` auto-opens |
 | §7 Progress facts | Stored in `Room3Rules` or queried as actual inventory ownership; no sprite truth |
 | §8 Failures/repeats | Result enums, transaction ordering, retired-target behavior, no duplication/rollback |
 | §9 Acceptance/oracles | Automated module/smoke/regression tests plus manual QA evidence list |

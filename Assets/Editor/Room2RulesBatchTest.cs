@@ -103,10 +103,10 @@ public static class Room2RulesBatchTest
                 unrevealedMapping == 0,
             "A collected but unrevealed photo exposed a mapping.");
 
-        AssertPhoto(rules, Room2SinkPhoto.Photo1, Room2HiddenMark.X, 1, "X=1");
-        AssertPhoto(rules, Room2SinkPhoto.Photo2, Room2HiddenMark.Y, 2, "Y=2");
-        AssertPhoto(rules, Room2SinkPhoto.Photo3, Room2HiddenMark.Z, 3, "Z=3");
-        AssertPhoto(rules, Room2SinkPhoto.Photo4, Room2HiddenMark.W, 4, "W=4");
+        AssertPhoto(rules, Room2SinkPhoto.Photo1, Room2HiddenMark.Z, 3, "Z=3");
+        AssertPhoto(rules, Room2SinkPhoto.Photo2, Room2HiddenMark.W, 4, "W=4");
+        AssertPhoto(rules, Room2SinkPhoto.Photo3, Room2HiddenMark.X, 1, "X=1");
+        AssertPhoto(rules, Room2SinkPhoto.Photo4, Room2HiddenMark.Y, 2, "Y=2");
 
         Room2SinkPhoto invalid = (Room2SinkPhoto)999;
         Require(!rules.IsPhotoAvailable(invalid), "Invalid photo identity appeared available.");

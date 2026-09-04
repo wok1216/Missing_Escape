@@ -441,7 +441,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         CreateDirectionLockControls(font);
         calendarExitFlow = new Room3CalendarExitFlow(imageFrame, font, this);
         fieldChoiceModal = new FieldChoiceModal(imageFrame, font);
-        evidenceFlow = new Room3EvidenceFlow(controller, inventory, fieldChoiceModal, this);
+        evidenceFlow = new Room3EvidenceFlow(controller, inventory, fieldChoiceModal, library, this);
         evidenceFlow.CreateOverlays(imageFrame, font);
     }
 
@@ -534,7 +534,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     {
         bool onLockSurface = CurrentSurface == Room3ViewSurface.DirectionLock;
         bool active = controller != null && !controller.Rules.IsDirectionLockRetired;
-        directionLockPanel?.Refresh(onLockSurface, active, controller != null ? controller.Rules.DirectionLockValues : null);
+        directionLockPanel?.Refresh(onLockSurface && active, active, controller != null ? controller.Rules.DirectionLockValues : null);
     }
 
     private void RefreshHotspots()

@@ -187,7 +187,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
                     view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo1 && view.ActiveMappingLabel == string.Empty &&
                     !view.IsEnlargerMagnified && view.IsEnlargeButtonVisible,
                 "Real slot drag of Photo1 did not enter the loaded enlarger workspace without reveal.");
-            Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.Success && view.ActiveMappingLabel == "X=1" &&
+            Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.Success && view.ActiveMappingLabel == "Z=3" &&
                     view.IsEnlargerMagnified,
                 "Photo1 mapping appeared without, or failed after, explicit enlargement.");
             SetRoomPointerGestureBlocked(view, false);
@@ -204,7 +204,7 @@ public static class Room2InventoryPolicyAndAffordanceBatchTest
                     !view.IsEnlargerMagnified && view.IsEnlargeButtonVisible &&
                     view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo2 && HistoryDepth(view) == historyDepth,
                 "Real Photo2 workspace drop did not replace the result with loaded state without pushing history.");
-            Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.Success && view.ActiveMappingLabel == "Y=2",
+            Require(view.ClickEnlargeButtonForTesting() == Room2ActionResult.Success && view.ActiveMappingLabel == "W=4",
                 "Photo2 mapping did not wait for explicit enlargement.");
             SetRoomPointerGestureBlocked(view, false);
             Require(inventory.BeginItemDragFromSlot(4, new Vector2(100f, 100f)), "Real Photo3 workspace drag did not start.");

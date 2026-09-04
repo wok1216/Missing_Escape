@@ -131,10 +131,10 @@ public static class Room2ControllerBatchTest
         Require(controller.UseItemOnTarget(InventoryItemType.PhotoFragment, Room2ItemUseTarget.Enlarger) ==
                     ItemUseResult.WrongItem,
             "Enlarger accepted an old-photo fragment.");
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto1, Room2HiddenMark.X, 1, "X=1");
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto2, Room2HiddenMark.Y, 2, "Y=2");
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto3, Room2HiddenMark.Z, 3, "Z=3");
-        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto4, Room2HiddenMark.W, 4, "W=4");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto1, Room2HiddenMark.Z, 3, "Z=3");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto2, Room2HiddenMark.W, 4, "W=4");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto3, Room2HiddenMark.X, 1, "X=1");
+        AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto4, Room2HiddenMark.Y, 2, "Y=2");
         Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto1, Room2ItemUseTarget.Enlarger) ==
                     ItemUseResult.Success && !controller.EnlargerWorkspace.IsMagnified &&
                     controller.EnlargeLoadedPhoto() == Room2ActionResult.AlreadyComplete,

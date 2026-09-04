@@ -83,7 +83,7 @@ The computer and sink-photo branches may be explored in either order. The story 
 | Computer memo | Revealed ROOM2 clue; not necessarily an inventory item | Available after USB use | Must be re-openable and show the exact four statements | Retained as accessible clue |
 | Old metal hook | Acquired from an independent darkroom-floor object | Dragged onto the sink plug target | Cannot duplicate; successful use refreshes the same sink view immediately and disables the completed drain target | Retained after use |
 | Sink drain plug | Room object | Hook removes/pulls it; hand interaction cannot | Removed/drained result remains progressed; after success, only the newly available photo interaction remains active | Not an inventory requirement |
-| Four sink photos | Acquired from sink after draining and presented as `사진 1`–`사진 4` | Each is dragged onto the enlarger object or its workspace floor, then explicitly enlarged with `확대한다` | Inventory naming and the loaded-but-not-magnified workspace do not reveal X/Y/Z/W. Only the explicit enlargement reveals `사진 1→X`, `사진 2→Y`, `사진 3→Z`, `사진 4→W`, making `X=1`, `Y=2`, `Z=3`, `W=4` inferable and reinspectable | Retained after use |
+| Four sink photos | Acquired from sink after draining and presented as `사진 1`–`사진 4` | Each is dragged onto the enlarger object or its workspace floor, then explicitly enlarged with `확대한다` | Inventory naming and the loaded-but-not-magnified workspace do not reveal X/Y/Z/W. Only the explicit enlargement reveals `사진 1→Z=3`, `사진 2→W=4`, `사진 3→X=1`, `사진 4→Y=2`, making `X=1`, `Y=2`, `Z=3`, `W=4` inferable and reinspectable | Retained after use |
 | Enlarger | Room object and reusable work surface | Click opens `확인한다 / 사용한다 / 취소`; direct photo drop loads that photo into the workspace without magnifying it | `사용한다` opens a base floor image with Back and an active drop area; each valid photo drop replaces the workspace with the shared loaded-photo state and enables `확대한다`; clicking `확대한다` switches to the magnified result/mapping while preserving continuous drag/drop | Not applicable |
 | Old-photo right piece | Acquired from a ROOM2 drawer; blurry | Preserved as a separate carried item for ROOM3 | Must not duplicate on repeat drawer interaction; remains reinspectable in its blurry state | Retained; ROOM3 owns later placement/completion behavior |
 | Exit keypad/door | Room object | Accepts code entry | Wrong codes remain locked; `3412` unlocks; onward transition obeys the owner-approved continuity gate or backtracking policy; progress does not revert on repeat interaction | Not applicable |
@@ -137,7 +137,7 @@ The ROOM2 inventory card for the carried phone does not expose its ROOM1-only `�
 - A clear `확대한다` button is visible and active only when a valid photo is loaded and not yet magnified. Clicking it is the only path that calls the Rules-owned photo inspection/reveal operation.
 - After `확대한다`, the workspace switches to the magnified presentation/result and only then displays the mapping. Result state does not disable the workspace drop area. Another photo can be dropped immediately, replacing the result with that new photo's loaded state and requiring `확대한다` again.
 - Back returns to the sink/enlarger room surface and preserves existing player-controlled context behavior. Re-entering/re-dropping even an already revealed photo returns to the loaded non-magnified state; re-enlarging reproduces the same deterministic result.
-- The four magnified result contracts are `사진 1→X`, `사진 2→Y`, `사진 3→Z`, and `사진 4→W`; together with visible item numbers, these establish `X=1`, `Y=2`, `Z=3`, `W=4`.
+- The four magnified result contracts follow the delivered source-folder order: `사진 1→Z=3`, `사진 2→W=4`, `사진 3→X=1`, and `사진 4→Y=2`. The photo numbers are inventory handles only; the magnified marks and the USB memo establish the keypad deduction.
 - All four photos remain owned after use.
 - An unrelated item or inactive-area drop does not fabricate a loaded state, magnified result, or mapping; it does not consume an item or mark a photo as processed.
 
@@ -239,7 +239,7 @@ The oracle must be the observed room state, visible content, inventory/state ins
 
 **Given** ROOM2 starts with the USB and left old-photo piece carried from ROOM1  
 **When** the player drags the USB onto the computer, acquires the independent hook, drains the sink with it, acquires `사진 1`–`사진 4`, loads each photo through direct enlarger drop and/or the continuous workspace, clicks `확대한다` for each magnified reveal, acquires the right old-photo piece, deduces the code, and submits `3412`
-**Then** the memo shows all four exact statements, the photos reveal exactly `X=1`, `Y=2`, `Z=3`, `W=4`, the exit unlocks, and the player can proceed to ROOM3 with both old-photo pieces still distinct.
+**Then** the memo shows all four exact statements, the photos reveal exactly `Z=3`, `W=4`, `X=1`, `Y=2` in photo 1–4 order, the exit unlocks, and the player can proceed to ROOM3 with both old-photo pieces still distinct.
 
 **Evidence/oracle:** direct capture/assertion of the exact memo and mappings; inventory/progress evidence for acquisitions; door collision/navigation or room-transition evidence showing the player can leave after `3412`.
 

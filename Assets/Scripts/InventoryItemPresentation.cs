@@ -118,7 +118,7 @@ public static class InventoryItemPresentationCatalog
                 return new InventoryItemPresentation(
                     "학생 면담 통지서",
                     "작성일과 실제 면담일이 적힌 학생 면담 안내문이다.",
-                    "작성일은 2019-05-17이고, 실제 면담일은 2019-05-20로 적혀 있다.",
+                    "작성일은 2015-05-17이고, 실제 면담일은 2015-05-20로 적혀 있다.",
                     InventoryCardAction.Read);
             case InventoryItemType.InterviewRecord:
                 return new InventoryItemPresentation(

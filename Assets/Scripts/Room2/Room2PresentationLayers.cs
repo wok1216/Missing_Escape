@@ -58,13 +58,19 @@ public sealed class Room2PresentationLayers
         drawerOpenPatch.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen);
         rightPhotoPatch.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
         computerMemoPatch.SetActive(surface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
-        drainedSinkPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained);
-        sinkPhotosPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
+        drainedSinkPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained &&
+            (library == null || library.sinkCloseupDrained == null));
+        sinkPhotosPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained &&
+            !controller.Rules.AreSinkPhotosCollected &&
+            (library == null || (library.sinkCloseupDrainedWithPhotos == null && library.sinkWetPhotosLayer == null)));
         keypadUnlockedPatch.SetActive(surface == Room2ViewSurface.DoorCloseup && controller.Rules.IsExitUnlocked);
+        bool hasLoadedPhoto = controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto loadedPhoto);
         enlargerLoadedPlaceholderPatch.SetActive(surface == Room2ViewSurface.EnlargerReveal &&
-            controller.EnlargerWorkspace.CanEnlarge && (library == null || library.EnlargerLoadedPresentation() == null));
+            controller.EnlargerWorkspace.CanEnlarge &&
+            (!hasLoadedPhoto || library == null || library.EnlargerLoadedPresentation(loadedPhoto) == null));
+        bool hasPhotoSpecificResult = hasLoadedPhoto && library != null && library.EnlargerResultFor(loadedPhoto) != null;
         revealedMappingPatch.SetActive(surface == Room2ViewSurface.EnlargerReveal &&
-            controller.EnlargerWorkspace.IsMagnified && !string.IsNullOrEmpty(ActiveMappingLabel));
+            controller.EnlargerWorkspace.IsMagnified && !string.IsNullOrEmpty(ActiveMappingLabel) && !hasPhotoSpecificResult);
     }
 
     public void RefreshActiveMapping()

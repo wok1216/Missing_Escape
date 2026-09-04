@@ -81,14 +81,19 @@ public static class Room3ViewBootstrapBatchTest
         Require(library.coffeeTableBoardAL != null && library.coffeeTableBoardALB != null &&
                 library.coffeeTableBoardALBU != null && library.coffeeTableBoardALBUM != null,
             "ROOM3 coffee-table board progression overlays were not bound.");
-        Require(library.cabinetOpen != null && library.drawerOpen != null && library.activityAlbumEmpty != null &&
-                library.activityAlbumPhotoPlaced != null && library.combinedOldPhotoItem != null,
+        Require(library.cabinetOpen != null && library.drawerOpen != null &&
+                library.drawerCloseupWithNotice != null && library.drawerCloseupEmpty != null &&
+                library.activityAlbumEmpty != null && library.activityAlbumPhotoPlaced != null &&
+                library.combinedOldPhotoItem != null,
             "ROOM3 state/control/item assets were not bound.");
         Require(library.tissueRawWhiteBackgroundReference != null && library.InventorySpriteFor(InventoryItemType.CleanTissue) == library.tissueRawWhiteBackgroundReference,
             "ROOM3 tissue-box sprite was not mapped into live item presentation.");
         Require(library.cleanMirror != null, "ROOM3 cleaned-mirror face art was not bound.");
-        Require(library.studentInterviewNotice == null && library.openExit == null,
-            "ROOM3 remaining missing-final-art hooks should stay null placeholders.");
+        Require(library.studentInterviewNotice != null &&
+                library.InventorySpriteFor(InventoryItemType.StudentInterviewNotice) == library.studentInterviewNotice,
+            "ROOM3 interview-notice detail/inventory art was not bound.");
+        Require(library.openExit == null,
+            "ROOM3 remaining exit-art hook should stay a null placeholder.");
 
         Sprite[] forbidden =
         {

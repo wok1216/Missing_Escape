@@ -8,7 +8,7 @@ This draft is bound to:
 
 - the confirmed ROOM4 requirements supplied for branch `room2-minju`;
 - the cross-room ownership and shared-system context in that instruction; and
-- the ROOM3 success boundary in [`ROOM3_SPEC.md`](ROOM3_SPEC.md): setting the calendar to `2019-05-20` opens the ROOM3 exit and transitions to ROOM4; and
+- the ROOM3 success boundary in [`ROOM3_SPEC.md`](ROOM3_SPEC.md): setting the calendar to `2015-05-20` opens the ROOM3 exit and transitions to ROOM4; and
 - ROOM3's established five-person festival preparation committee group, which supplies the referent for ROOM4's “among the five” finding without identifying the player as 김민준.
 
 [`ROOM2_SPEC.md`](ROOM2_SPEC.md) is continuity context only. This draft does not modify or reinterpret ROOM2 or ROOM3.
@@ -26,7 +26,7 @@ Throughout this specification:
 
 ### Purpose
 
-Define the bounded ROOM4 investigation: discover that four victims were deliberately tracked; solve two evidence-drawer clue branches; inspect documents connecting the group to a 2019 school festival preparation-room fire and documenting 김민준's punishment; complete a four-entry numbered crossword; and use its digits to leave for ROOM5.
+Define the bounded ROOM4 investigation: discover that four victims were deliberately tracked; solve two evidence-drawer clue branches; inspect documents connecting the group to a 2015 school festival preparation-room fire and documenting 김민준's punishment; complete a four-entry numbered crossword; and use its digits to leave for ROOM5.
 
 ### Player-visible success terminal
 
@@ -52,7 +52,7 @@ This specification does not:
 
 ### Confirmed preconditions
 
-- The player enters ROOM4 through ROOM3's open exit after ROOM3's calendar is set to `2019-05-20`.
+- The player enters ROOM4 through ROOM3's open exit after ROOM3's calendar is set to `2015-05-20`.
 - Prior story continuity has established a five-person festival preparation committee group. ROOM4 connects its evidence to that group but does not newly assign the player's or victims' identities.
 
 ### Integration assumptions and TBDs
@@ -136,7 +136,7 @@ The following values and text make v0 playable but may be replaced later without
 | Victim-photo composite clue | `46` |
 | Evidence-drawer code | `2746` |
 | Crossword entry 1 | clue `축제 준비위원회가 사용하던 공간`; answer `준비실`; hidden digit `5` |
-| Crossword entry 2 | clue `2019년에 발생한 사건`; answer `방화`; hidden digit `1` |
+| Crossword entry 2 | clue `2015년에 발생한 사건`; answer `방화`; hidden digit `1` |
 | Crossword entry 3 | clue `투명 필름과 겹쳐 본 것`; answer `지도`; hidden digit `7` |
 | Crossword entry 4 | clue `징계 및 형사처벌을 받은 학생`; answer `김민준`; hidden digit `3` |
 | Final exit code | `5173` |
@@ -187,7 +187,7 @@ These numbers, clue phrasings, answers, and hidden digits are product content, n
 
 The unlocked evidence storage exposes all three core documents:
 
-1. **Fire article:** in 2019, a fire occurred in the festival preparation room at `○○ High School`; the room was used by festival preparation committee students; several students were injured.
+1. **Fire article:** in 2015, a fire occurred in the festival preparation room at `○○ High School`; the room was used by festival preparation committee students; several students were injured.
 2. **School disciplinary record:** it communicates `학생명: 김민준 / 교내 방화 사건 관련 중징계 처분 / 이후 퇴학 또는 학교 이탈`.
 3. **Court article:** 김민준 was sentenced to imprisonment for arson charges.
 
@@ -197,7 +197,7 @@ Together with the tracking wall, the documents support these and only these requ
 
 - four victims were deliberately tracked;
 - the player's own tracking data is missing;
-- the 2019 fire involved the festival preparation committee space and injured multiple students; and
+- the 2015 fire involved the festival preparation committee space and injured multiple students; and
 - among the five-person group, 김민준 alone is documented as receiving major school discipline and imprisonment for arson.
 
 The documents do not establish that the player is 김민준, identify who tracked or attacked anyone, explain the absent player dossier, or establish unprovided incident details. All documents remain reinspectable after first opening.
@@ -318,7 +318,7 @@ The oracle is observed room state, exact visible content, retained item/progress
 
 **Given** prior continuity has established the five-person festival preparation committee group and evidence storage is unlocked
 **When** the player inspects all three documents and the tracking wall
-**Then** the player can establish the four required story outcomes: deliberate tracking of four victims; absent player tracking data; a 2019 fire in the committee-used festival preparation room that injured several students; and documentation that 김민준 alone among the five received major school discipline and imprisonment for arson.
+**Then** the player can establish the four required story outcomes: deliberate tracking of four victims; absent player tracking data; a 2015 fire in the committee-used festival preparation room that injured several students; and documentation that 김민준 alone among the five received major school discipline and imprisonment for arson.
 **And** the content does not identify the player as 김민준, identify a tracker/attacker, explain the missing dossier, choose unapproved `퇴학`/`학교 이탈` wording, or invent sentence length, exact dates, or article details.
 
 **Evidence/oracle:** human-reviewed capture/transcript of every player-visible ROOM4 story surface compared against the bounded claims and prohibited overclaims, including both presence and absence checks.
@@ -335,7 +335,7 @@ The oracle is observed room state, exact visible content, retained item/progress
 
 **Given** ROOM4 is integrated with shared inventory, timer, item use/combination, progress, and transitions
 **When** existing ROOM1–ROOM3 acceptance/smoke coverage and an end-to-end ROOM3→ROOM4→ROOM5 continuity check run
-**Then** prior-room puzzle and transition behavior remains passing; ROOM3 still transitions after `2019-05-20`; shared item interactions follow the owner-approved contract; the timer follows its owner-approved continuity rule; ROOM4 one-time state does not duplicate or roll back; and ROOM5 transition occurs only after the correct ROOM4 exit code.
+**Then** prior-room puzzle and transition behavior remains passing; ROOM3 still transitions after `2015-05-20`; shared item interactions follow the owner-approved contract; the timer follows its owner-approved continuity rule; ROOM4 one-time state does not duplicate or roll back; and ROOM5 transition occurs only after the correct ROOM4 exit code.
 
 **Evidence/oracle:** existing prior-room tests and observed room boundaries, supplemented by owner-approved shared-system checks. ROOM4-only success logs are insufficient evidence of non-regression.
 

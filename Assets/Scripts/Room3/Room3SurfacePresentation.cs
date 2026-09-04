@@ -108,7 +108,15 @@ internal sealed class Room3SurfacePresentation
         if (surface == Room3ViewSurface.CabinetLock && library != null)
             return library.cabinetLetterLockBlank;
         if (surface == Room3ViewSurface.DirectionLock && library != null)
+        {
+            if (controller != null && controller.Rules.IsDrawerUnlocked)
+            {
+                Sprite drawerCloseup = library.DrawerCloseupFor(controller.Rules.IsNoticeAcquired);
+                if (drawerCloseup != null)
+                    return drawerCloseup;
+            }
             return library.directionLockBlank;
+        }
         if (surface == Room3ViewSurface.InterviewNotice && library != null)
             return library.studentInterviewNotice;
         if (surface == Room3ViewSurface.Mirror && controller != null && controller.Rules.IsMirrorCleaned && library != null)
