@@ -28,9 +28,12 @@ public sealed class Room2KeypadPanel
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
 
-        root = new GameObject("KeypadEntry", typeof(RectTransform));
+        root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
         root.transform.SetParent(parent, false);
         Stretch(root.GetComponent<RectTransform>(), 0f);
+        Canvas keypadCanvas = root.GetComponent<Canvas>();
+        keypadCanvas.overrideSorting = true;
+        keypadCanvas.sortingOrder = 110;
 
         CreateDismissRegion("DismissLeft", 0f, 0f, 344f, 1122f);
         CreateDismissRegion("DismissRight", 1058f, 0f, 344f, 1122f);
@@ -49,9 +52,13 @@ public sealed class Room2KeypadPanel
         input = inputObject.GetComponent<InputField>();
         input.characterLimit = 4;
         input.contentType = InputField.ContentType.IntegerNumber;
-        Text inputText = CreateText(inputObject.GetComponent<RectTransform>(), "Text", string.Empty, 27, font);
-        Stretch(inputText.rectTransform, 6f);
+        Text inputText = CreateText(inputObject.GetComponent<RectTransform>(), "Text", string.Empty, 32, font);
+        Stretch(inputText.rectTransform, 8f);
         input.textComponent = inputText;
+        Text placeholder = CreateText(inputObject.GetComponent<RectTransform>(), "Placeholder", "----", 32, font);
+        placeholder.color = new Color(1f, .65f, .55f, .72f);
+        Stretch(placeholder.rectTransform, 8f);
+        input.placeholder = placeholder;
 
         float[] columns = { 447f, 621f, 797f };
         float[] rows = { 333f, 499f, 665f };
@@ -60,13 +67,13 @@ public sealed class Room2KeypadPanel
             for (int column = 0; column < columns.Length; column++)
             {
                 string value = digit.ToString();
-                CreateButton("Digit" + value, columns[column], rows[row], 145f, 138f, () => Append(value));
+                CreateButton("Hotspot_Keypad_Digit" + value, columns[column], rows[row], 145f, 138f, () => Append(value));
                 digit++;
             }
 
-        CreateButton("Clear", 447f, 835f, 145f, 144f, Clear);
-        CreateButton("Digit0", 621f, 835f, 145f, 144f, () => Append("0"));
-        CreateButton("Submit", 797f, 835f, 145f, 144f, () => SubmitInput());
+        CreateButton("Hotspot_Keypad_Clear", 447f, 835f, 145f, 144f, Clear);
+        CreateButton("Hotspot_Keypad_Digit0", 621f, 835f, 145f, 144f, () => Append("0"));
+        CreateButton("Hotspot_Keypad_Submit", 797f, 835f, 145f, 144f, () => SubmitInput());
         root.SetActive(false);
     }
 

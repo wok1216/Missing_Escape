@@ -140,9 +140,23 @@ public static class Room2ManualQaCorrectionsBatchTest
 
             Require(harness.View.ActivateHotspot("KeypadReopen") && harness.View.IsKeypadEntryVisible,
                 "Could not reopen keypad entry on the same closeup after outside dismissal.");
-            Transform digitThree = FindByName(harness.Root.transform, "Digit3");
-            Require(digitThree != null && digitThree.GetComponent<Button>() != null,
-                "Keypad digit 3 button was not available.");
+            Transform keypadEntry = FindByName(harness.Root.transform, "KeypadEntry");
+            Canvas keypadCanvas = keypadEntry != null ? keypadEntry.GetComponent<Canvas>() : null;
+            Require(keypadCanvas != null && keypadCanvas.overrideSorting && keypadCanvas.sortingOrder > 100,
+                "Keypad controls were not layered above the inventory canvas.");
+            Transform placeholder = FindByName(harness.Root.transform, "Placeholder");
+            Require(placeholder != null && placeholder.GetComponent<Text>()?.text == "----",
+                "Keypad input display did not expose a visible empty-state placeholder.");
+            string[] keypadHotspots =
+            {
+                "Hotspot_Keypad_Digit0", "Hotspot_Keypad_Digit1", "Hotspot_Keypad_Digit2", "Hotspot_Keypad_Digit3",
+                "Hotspot_Keypad_Digit4", "Hotspot_Keypad_Digit5", "Hotspot_Keypad_Digit6", "Hotspot_Keypad_Digit7",
+                "Hotspot_Keypad_Digit8", "Hotspot_Keypad_Digit9", "Hotspot_Keypad_Clear", "Hotspot_Keypad_Submit"
+            };
+            foreach (string hotspotName in keypadHotspots)
+                Require(FindByName(harness.Root.transform, hotspotName)?.GetComponent<Button>() != null,
+                    "Missing independent keypad hotspot: " + hotspotName);
+            Transform digitThree = FindByName(harness.Root.transform, "Hotspot_Keypad_Digit3");
             digitThree.GetComponent<Button>().onClick.Invoke();
             Require(harness.View.KeypadInputText == "3", "Clicking keypad digit 3 did not append input.");
             harness.View.SetKeypadInput("1111");
