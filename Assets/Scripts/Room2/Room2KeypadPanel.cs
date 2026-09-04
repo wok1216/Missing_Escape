@@ -17,14 +17,12 @@ public sealed class Room2KeypadPanel
         RectTransform parent,
         Font font,
         Func<string, Room2ActionResult> submitCode,
-        Func<bool> canProcessAction,
         Action<string> showMessage,
         Action refreshRoom)
     {
         if (parent == null) throw new ArgumentNullException(nameof(parent));
         if (font == null) throw new ArgumentNullException(nameof(font));
         this.submitCode = submitCode ?? throw new ArgumentNullException(nameof(submitCode));
-        _ = canProcessAction ?? throw new ArgumentNullException(nameof(canProcessAction));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
 

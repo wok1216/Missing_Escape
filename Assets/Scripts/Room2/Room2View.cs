@@ -309,7 +309,7 @@ public sealed class Room2View : MonoBehaviour
 
         presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
-            CanProcessRoomUiAction, ShowMessage, Refresh);
+            ShowMessage, Refresh);
         CreateFieldModal(font);
     }
 
