@@ -69,9 +69,9 @@ public static class InventoryItemPresentationCatalog
                     InventoryCardAction.Read);
             case InventoryItemType.PhotoFragment:
                 return new InventoryItemPresentation(
-                    "사진 조각",
-                    "다음 방까지 보관해야 할 오래된 사진 조각이다.",
-                    "오래된 단체사진의 왼쪽 조각이다. 나머지 조각을 찾을 때까지 가지고 가자.",
+                    "오래된 사진 조각 1",
+                    "오래된 단체사진의 왼쪽 조각이다.",
+                    "오래된 단체사진의 왼쪽 조각이다. 오른쪽 조각을 찾을 때까지 가지고 가자.",
                     InventoryCardAction.Inspect);
             case InventoryItemType.OldMetalHook:
                 return new InventoryItemPresentation(
@@ -89,9 +89,9 @@ public static class InventoryItemPresentationCatalog
                 return CreateSinkPhoto(4);
             case InventoryItemType.RightOldPhotoFragment:
                 return new InventoryItemPresentation(
-                    "사진 조각 (오른쪽)",
-                    "흐릿한 오래된 사진의 오른쪽 조각이다.",
-                    "한 사람이 찍힌 흐릿한 오래된 사진의 오른쪽 조각이다. 왼쪽 조각과는 별도로 보관해야 한다.",
+                    "오래된 사진 조각 2",
+                    "흐릿한 오래된 단체사진의 오른쪽 조각이다.",
+                    "한 사람이 찍힌 흐릿한 오래된 단체사진의 오른쪽 조각이다. 왼쪽 조각과는 별도로 보관해야 한다.",
                     InventoryCardAction.Inspect);
             case InventoryItemType.Room3LetterL:
                 return CreateRoom3Letter("L");

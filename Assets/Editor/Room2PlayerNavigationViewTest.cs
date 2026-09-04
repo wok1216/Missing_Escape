@@ -155,20 +155,10 @@ public static class Room2PlayerNavigationViewTest
 
         view.NavigateBack();
         Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
-        Require(HasExactly(view.ActiveHotspotIds, "EnlargerObjectChoice", "EnlargerPhotoTarget"),
-            "Enlarger closeup did not expose both object choice and direct photo target.");
-        Require(view.ActivateHotspot("EnlargerObjectChoice"), "Clicking the enlarger object did not open its contextual choice.");
-        Require(view.InspectCollection() == Room2ActionResult.Success && view.CurrentSurface == Room2ViewSurface.EnlargerCloseup &&
-                view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Closed,
-            "Enlarger inspect choice entered workspace or fabricated a photo result.");
-        view.CancelCollection();
-        Require(!view.IsFieldModalOpen && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Closed,
-            "Enlarger cancel choice changed workspace state.");
-        Require(view.ActivateHotspot("EnlargerObjectChoice") && view.ConfirmCollection() == Room2ActionResult.Success &&
-                view.CurrentSurface == Room2ViewSurface.EnlargerReveal && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.BaseFloor &&
-                view.HasBackControl && Contains(view.ActiveHotspotIds, "EnlargerWorkspacePhotoTarget"),
-            "Enlarger use choice did not enter the base floor workspace with Back and a live drop target.");
-        view.NavigateBack();
+        Require(HasExactly(view.ActiveHotspotIds, "EnlargerPhotoTarget"),
+            "Enlarger closeup did not expose exactly one coherent direct photo target.");
+        Require(!view.ActivateHotspot("EnlargerObjectChoice") && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Closed,
+            "Removed enlarger object-choice path was still clickable or opened a base floor workspace.");
         Vector2 inactiveComputerDrop = CenterOf(view.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, inactiveComputerDrop) == ItemUseResult.WrongItem,
             "Inactive/wrong-surface drop reached a ROOM2 target request.");
@@ -243,10 +233,10 @@ public static class Room2PlayerNavigationViewTest
         Require(view.SubmitKeypadInput() == Room2ActionResult.IncorrectInput && !controller.Rules.IsExitUnlocked && string.IsNullOrEmpty(view.KeypadInputText),
             "Wrong keypad entry unlocked the door or failed to preserve retry behavior.");
         view.SetKeypadInput("3412");
-        Require(view.SubmitKeypadInput() == Room2ActionResult.Success && controller.Rules.IsExitUnlocked,
-            "3412 did not unlock through the player keypad UI.");
-        view.NavigateBack();
-        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
+        Require(view.SubmitKeypadInput() == Room2ActionResult.Success && controller.Rules.IsExitUnlocked &&
+                view.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(view.KeypadInputText),
+            "3412 did not unlock, clear, and automatically dismiss to the door closeup.");
+        Require(view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
             "Unlocked exit did not precisely report the missing ROOM1 left fragment.");
         FakeInventoryAccess inventory = (FakeInventoryAccess)typeof(Room2GameController)
             .GetField("inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

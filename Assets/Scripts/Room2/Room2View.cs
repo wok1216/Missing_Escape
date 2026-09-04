@@ -24,8 +24,7 @@ public enum Room2FieldChoice
     None,
     Hook,
     RightOldPhotoPiece,
-    SinkPhotos,
-    EnlargerObject
+    SinkPhotos
 }
 
 public sealed class Room2View : MonoBehaviour
@@ -51,6 +50,7 @@ public sealed class Room2View : MonoBehaviour
     private Room2KeypadPanel keypadPanel;
     private Room2PresentationLayers presentationLayers;
     private Room2SurfacePresentation surfacePresentation;
+    private Action transitionToRoom3;
     private bool roomPointerGestureBlocked;
     private bool ownsPhonePresentationOverride;
 
@@ -82,12 +82,18 @@ public sealed class Room2View : MonoBehaviour
 
     public void Initialize(Room2GameController roomController, InventoryManager inventoryManager, Room2ImageLibrary imageLibrary)
     {
+        Initialize(roomController, inventoryManager, imageLibrary, null);
+    }
+
+    public void Initialize(Room2GameController roomController, InventoryManager inventoryManager, Room2ImageLibrary imageLibrary, Action transitionToRoom3)
+    {
         controller = roomController ?? throw new ArgumentNullException(nameof(roomController));
+        this.transitionToRoom3 = transitionToRoom3;
         inventory = inventoryManager;
         library = imageLibrary;
         surfacePresentation = new Room2SurfacePresentation(controller, library);
         CreateUi();
-        fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh, Navigate);
+        fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh);
         inventoryDropFlow = new Room2InventoryDropFlow(
             controller,
             () => CurrentSurface,
@@ -246,6 +252,11 @@ public sealed class Room2View : MonoBehaviour
         keypadPanel?.SetInput(code);
     }
 
+    public void DismissKeypadForTesting()
+    {
+        keypadPanel?.Dismiss();
+    }
+
     private void CreateUi()
     {
         EnsureEventSystem();
@@ -296,7 +307,8 @@ public sealed class Room2View : MonoBehaviour
 
         presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
-            CanProcessRoomUiAction, ShowMessage, Refresh);
+            CanProcessRoomUiAction, ShowMessage, Refresh,
+            GoBack);
         CreateFieldModal(font);
     }
 
@@ -308,13 +320,16 @@ public sealed class Room2View : MonoBehaviour
     private void RegisterHotspots()
     {
         Room2HotspotMap hotspotMap = new Room2HotspotMap(
-            controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel);
+            controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel, transitionToRoom3);
         hotspotMap.RegisterAll(navigationSurface.Register);
     }
 
     private void Navigate(Room2ViewSurface surface, bool remember)
     {
         CloseFieldModal();
+        ClearMessage();
+        if (CurrentSurface == Room2ViewSurface.Keypad && surface != Room2ViewSurface.Keypad)
+            keypadPanel?.ClearInput();
         navigationSurface.Navigate(surface, remember);
         Refresh();
     }
@@ -323,6 +338,9 @@ public sealed class Room2View : MonoBehaviour
     {
         if (navigationSurface == null || !navigationSurface.CanGoBack)
             return;
+        ClearMessage();
+        if (CurrentSurface == Room2ViewSurface.Keypad)
+            keypadPanel?.ClearInput();
         bool leavingWorkspace = CurrentSurface == Room2ViewSurface.EnlargerReveal;
         navigationSurface.GoBack();
         if (leavingWorkspace)
@@ -408,6 +426,11 @@ public sealed class Room2View : MonoBehaviour
     {
         if (message != null)
             message.text = value ?? string.Empty;
+    }
+
+    private void ClearMessage()
+    {
+        ShowMessage(string.Empty);
     }
 
     private void ClearHotspotHighlights()

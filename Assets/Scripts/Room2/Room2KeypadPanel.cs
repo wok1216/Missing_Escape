@@ -8,7 +8,9 @@ public sealed class Room2KeypadPanel
     private readonly Func<bool> canProcessAction;
     private readonly Action<string> showMessage;
     private readonly Action refreshRoom;
+    private readonly Action dismissToDoorCloseup;
     private readonly GameObject root;
+    private readonly GameObject panel;
     private readonly InputField input;
     private readonly Text status;
 
@@ -18,7 +20,8 @@ public sealed class Room2KeypadPanel
         Func<string, Room2ActionResult> submitCode,
         Func<bool> canProcessAction,
         Action<string> showMessage,
-        Action refreshRoom)
+        Action refreshRoom,
+        Action dismissToDoorCloseup)
     {
         if (parent == null) throw new ArgumentNullException(nameof(parent));
         if (font == null) throw new ArgumentNullException(nameof(font));
@@ -26,17 +29,30 @@ public sealed class Room2KeypadPanel
         this.canProcessAction = canProcessAction ?? throw new ArgumentNullException(nameof(canProcessAction));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
+        this.dismissToDoorCloseup = dismissToDoorCloseup ?? throw new ArgumentNullException(nameof(dismissToDoorCloseup));
 
-        root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Image));
+        root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Image), typeof(Button));
         root.transform.SetParent(parent, false);
-        SetPixelRect(root.GetComponent<RectTransform>(), 870f, 290f, 360f, 465f);
-        root.GetComponent<Image>().color = new Color(.018f, .014f, .012f, .9f);
+        Stretch(root.GetComponent<RectTransform>(), 0f);
+        Image overlay = root.GetComponent<Image>();
+        overlay.color = new Color(0f, 0f, 0f, .01f);
+        overlay.raycastTarget = true;
+        Button outsideButton = root.GetComponent<Button>();
+        outsideButton.targetGraphic = overlay;
+        outsideButton.onClick.AddListener(() => { if (canProcessAction()) Dismiss(); });
 
-        status = CreateText(root.transform as RectTransform, "Status", string.Empty, 22, font);
+        panel = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(Button));
+        panel.transform.SetParent(root.transform, false);
+        SetPixelRect(panel.GetComponent<RectTransform>(), 870f, 290f, 360f, 465f);
+        Image panelImage = panel.GetComponent<Image>();
+        panelImage.color = new Color(.018f, .014f, .012f, .9f);
+        panel.GetComponent<Button>().targetGraphic = panelImage;
+
+        status = CreateText(panel.transform as RectTransform, "Status", string.Empty, 22, font);
         SetAnchored(status.rectTransform, new Vector2(.5f, .9f), new Vector2(300f, 42f));
 
         GameObject inputObject = new GameObject("CodeInput", typeof(RectTransform), typeof(Image), typeof(InputField));
-        inputObject.transform.SetParent(root.transform, false);
+        inputObject.transform.SetParent(panel.transform, false);
         SetAnchored(inputObject.GetComponent<RectTransform>(), new Vector2(.5f, .78f), new Vector2(250f, 52f));
         inputObject.GetComponent<Image>().color = Color.black;
         input = inputObject.GetComponent<InputField>();
@@ -89,7 +105,9 @@ public sealed class Room2KeypadPanel
     public Room2ActionResult SubmitInput()
     {
         Room2ActionResult result = Submit(InputText);
-        if (result != Room2ActionResult.Success)
+        if (result == Room2ActionResult.Success)
+            Dismiss();
+        else
             Clear();
         return result;
     }
@@ -100,6 +118,18 @@ public sealed class Room2KeypadPanel
             input.text += value;
     }
 
+    public void ClearInput()
+    {
+        Clear();
+    }
+
+    public void Dismiss()
+    {
+        Clear();
+        showMessage(string.Empty);
+        dismissToDoorCloseup();
+    }
+
     private void Clear()
     {
         input.text = string.Empty;
@@ -108,7 +138,7 @@ public sealed class Room2KeypadPanel
     private void CreateButton(string name, string label, Vector2 position, Action action, Font font)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-        go.transform.SetParent(root.transform, false);
+        go.transform.SetParent(panel.transform, false);
         RectTransform rect = go.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
         rect.pivot = new Vector2(.5f, .5f);

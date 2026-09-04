@@ -43,6 +43,8 @@ public sealed class Room2HotspotMap
     private readonly Action<string> showMessage;
     private readonly Action refresh;
     private readonly Func<string> activeMappingLabel;
+    private readonly Action transitionToRoom3;
+    private bool onwardTransitionDispatched;
 
     public Room2HotspotMap(
         Room2GameController controller,
@@ -50,7 +52,8 @@ public sealed class Room2HotspotMap
         Action<Room2FieldChoice> beginChoice,
         Action<string> showMessage,
         Action refresh,
-        Func<string> activeMappingLabel)
+        Func<string> activeMappingLabel,
+        Action transitionToRoom3)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.navigate = navigate ?? throw new ArgumentNullException(nameof(navigate));
@@ -58,6 +61,7 @@ public sealed class Room2HotspotMap
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refresh = refresh ?? throw new ArgumentNullException(nameof(refresh));
         this.activeMappingLabel = activeMappingLabel ?? throw new ArgumentNullException(nameof(activeMappingLabel));
+        this.transitionToRoom3 = transitionToRoom3;
     }
 
     public void RegisterAll(Action<Room2HotspotDefinition> register)
@@ -81,11 +85,10 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => showMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
         Register(register, Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => beginChoice(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
-        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerObjectChoice", 905f, 355f, 380f, 245f, "확대기를 확인하거나 사용한다", () => beginChoice(Room2FieldChoice.EnlargerObject));
-        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 635f, 380f, 250f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => beginChoice(Room2FieldChoice.EnlargerObject));
-        Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 이 바닥에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);
+        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 355f, 380f, 530f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => showMessage("인벤토리의 젖은 사진을 확대기에 끌어 놓자."));
+        Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 같은 확대기 대상에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);
 
-        Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad));
+        Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad), () => !controller.Rules.IsExitUnlocked);
         Register(register, Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
     }
 
@@ -97,8 +100,7 @@ public sealed class Room2HotspotMap
 
     private void ShowWorkspaceMessage()
     {
-        string mapping = activeMappingLabel();
-        showMessage(string.IsNullOrEmpty(mapping) ? "사진을 올릴 빈 바닥이다." : mapping);
+        showMessage(activeMappingLabel());
     }
 
     private void ShowComputerMemo()
@@ -120,10 +122,16 @@ public sealed class Room2HotspotMap
         else if (eligibility == Room2OnwardResult.MissingRightPiece)
             showMessage("문은 열렸지만 서랍의 오른쪽 사진 조각을 챙겨야 한다.");
         else
-            showMessage("ROOM2 완료. 두 사진 조각을 가지고 ROOM3로 진행할 준비가 되었다.");
+        {
+            if (onwardTransitionDispatched)
+                return;
+            onwardTransitionDispatched = true;
+            showMessage("ROOM2 완료. 두 사진 조각을 가지고 ROOM3로 진행한다.");
+            transitionToRoom3?.Invoke();
+        }
     }
 
-    private static void Register(
+    private void Register(
         Action<Room2HotspotDefinition> register,
         Room2ViewSurface surface,
         string id,
@@ -135,6 +143,6 @@ public sealed class Room2HotspotMap
         Action action,
         Func<bool> enabled = null)
     {
-        register(new Room2HotspotDefinition(surface, id, x, y, width, height, hint, action, enabled));
+        register(new Room2HotspotDefinition(surface, id, x, y, width, height, hint, () => { showMessage(string.Empty); action(); }, enabled));
     }
 }

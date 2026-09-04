@@ -49,7 +49,7 @@ public sealed class Room2Bootstrap : MonoBehaviour
         Controller = new Room2GameController(inventory);
         Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
         View = gameObject.AddComponent<Room2View>();
-        View.Initialize(Controller, inventory, library);
+        View.Initialize(Controller, inventory, library, () => SceneManager.LoadScene("Room3"));
     }
 
     private static void EnsureRenderingCamera()
