@@ -31,14 +31,19 @@ public static class InventoryCombinationBatchTest
 
     private static void TestNewItemIdentitiesAndPresentation()
     {
-        Require((int)InventoryItemType.RightOldPhotoFragment == 12, "Existing right old-photo value was renumbered.");
-        Require((int)InventoryItemType.Room3LetterL == 13, "Room3LetterL was not appended after existing values.");
-        Require((int)InventoryItemType.Room3LetterB == 14, "Room3LetterB value changed.");
-        Require((int)InventoryItemType.Room3LetterU == 15, "Room3LetterU value changed.");
-        Require((int)InventoryItemType.Room3LetterM == 16, "Room3LetterM value changed.");
-        Require((int)InventoryItemType.CombinedOldPhoto == 17, "CombinedOldPhoto value changed.");
-        Require((int)InventoryItemType.CleanTissue == 18, "CleanTissue value changed.");
-        Require((int)InventoryItemType.StudentInterviewNotice == 19, "StudentInterviewNotice value changed.");
+        Require((int)InventoryItemType.InterviewRecord == 7 &&
+                (int)InventoryItemType.BetrayalNote == 8 &&
+                (int)InventoryItemType.StudentId == 9,
+            "ROOM1 baseline item identities changed.");
+        Require((int)InventoryItemType.OldMetalHook == 10, "ROOM2/3 item identities must follow the ROOM1 baseline range.");
+        Require((int)InventoryItemType.RightOldPhotoFragment == 15, "Right old-photo value changed.");
+        Require((int)InventoryItemType.Room3LetterL == 16, "Room3LetterL value changed.");
+        Require((int)InventoryItemType.Room3LetterB == 17, "Room3LetterB value changed.");
+        Require((int)InventoryItemType.Room3LetterU == 18, "Room3LetterU value changed.");
+        Require((int)InventoryItemType.Room3LetterM == 19, "Room3LetterM value changed.");
+        Require((int)InventoryItemType.CombinedOldPhoto == 20, "CombinedOldPhoto value changed.");
+        Require((int)InventoryItemType.CleanTissue == 21, "CleanTissue value changed.");
+        Require((int)InventoryItemType.StudentInterviewNotice == 22, "StudentInterviewNotice value changed.");
 
         Require(InventoryItemPresentationCatalog.Get(InventoryItemType.PhotoFragment).DetailDescription.Contains("왼쪽"),
             "PhotoFragment no longer presents as the left old-photo fragment.");

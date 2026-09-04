@@ -41,8 +41,13 @@ public static class Room1BatchSmokeTest
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
-            Require(InventoryManager.Instance.IsBottomAnchored && InventoryManager.Instance.SlotCapacity > 0,
-                "Shared fixed inventory surface was not created.");
+            Require(InventoryManager.Instance.SlotColumns == 7 && InventoryManager.Instance.SlotRows == 9 &&
+                    InventoryManager.Instance.SlotCapacity == 63,
+                "ROOM1 baseline 7x9 / 63-slot inventory surface was not created.");
+            Require(InventoryManager.Instance.HasDraggableHeader && InventoryManager.Instance.HasCloseButton,
+                "ROOM1 baseline draggable header and close button were not created.");
+            Require(!InventoryManager.Instance.IsBottomAnchored,
+                "Inventory window should use the centered movable ROOM1 baseline layout, not bottom anchoring.");
             InventoryManager.Instance.OpenInventory();
             Require(InventoryManager.Instance.IsOpen,
                 "Inventory window could not be opened.");
