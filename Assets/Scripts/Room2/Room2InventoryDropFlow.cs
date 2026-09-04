@@ -13,7 +13,6 @@ public sealed class Room2InventoryDropFlow
     private readonly Action refreshActiveMapping;
     private readonly Action refresh;
     private readonly Action<Room2ViewSurface, bool> navigate;
-    private readonly Func<string> activeMappingLabel;
     private readonly InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget> resolver =
         new InventoryDragTargetResolver<InventoryItemType, RectTransform, Room2ItemUseTarget>();
 
@@ -26,8 +25,7 @@ public sealed class Room2InventoryDropFlow
         Action<string> showMessage,
         Action refreshActiveMapping,
         Action refresh,
-        Action<Room2ViewSurface, bool> navigate,
-        Func<string> activeMappingLabel)
+        Action<Room2ViewSurface, bool> navigate)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.currentSurface = currentSurface ?? throw new ArgumentNullException(nameof(currentSurface));
@@ -38,7 +36,6 @@ public sealed class Room2InventoryDropFlow
         this.refreshActiveMapping = refreshActiveMapping ?? throw new ArgumentNullException(nameof(refreshActiveMapping));
         this.refresh = refresh ?? throw new ArgumentNullException(nameof(refresh));
         this.navigate = navigate ?? throw new ArgumentNullException(nameof(navigate));
-        this.activeMappingLabel = activeMappingLabel ?? throw new ArgumentNullException(nameof(activeMappingLabel));
     }
 
     public void RegisterTarget(string hotspotId, Room2ViewSurface surface, RectTransform bounds, Func<bool> enabled)
@@ -155,7 +152,7 @@ public sealed class Room2InventoryDropFlow
                 showMessage(result == ItemUseResult.AlreadyComplete ? "싱크대 물은 이미 빠져 있다." : "갈고리로 마개를 당기자 물이 빠졌다.");
                 break;
             case Room2ItemUseTarget.Enlarger:
-                showMessage(!string.IsNullOrEmpty(activeMappingLabel()) ? activeMappingLabel() : "사진의 숫자 대응이 드러났다.");
+                showMessage("사진을 확대기에 올렸다. 확대한다를 누르자.");
                 break;
         }
     }

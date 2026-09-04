@@ -100,7 +100,7 @@ public sealed class Room3Rules
     public static readonly IReadOnlyList<Room3Direction> DirectionInitialValues = Array.AsReadOnly(
         new[] { Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up });
     public static readonly IReadOnlyList<Room3Direction> DirectionSolutionValues = Array.AsReadOnly(
-        new[] { Room3Direction.Left, Room3Direction.Up, Room3Direction.Down, Room3Direction.Right, Room3Direction.Left });
+        new[] { Room3Direction.Up, Room3Direction.Down, Room3Direction.Left, Room3Direction.Down, Room3Direction.Right });
     public static readonly Room3CalendarValue InitialCalendarValue = new Room3CalendarValue(2019, 5, 17);
     public static readonly Room3CalendarValue ExitCalendarValue = new Room3CalendarValue(2019, 5, 20);
 

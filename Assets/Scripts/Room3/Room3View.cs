@@ -90,6 +90,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     void IRoom3HotspotMapHost.OpenTissueModal() => evidenceFlow?.OpenTissueModal();
     void IRoom3HotspotMapHost.OpenActivityAlbumModal() => evidenceFlow?.OpenActivityAlbumModal();
     void IRoom3HotspotMapHost.OpenCompletedPhotoModal() => evidenceFlow?.OpenCompletedPhotoModal();
+    void IRoom3HotspotMapHost.OpenActivityAlbumCutoutModal() => evidenceFlow?.OpenActivityAlbumCutoutModal();
     void IRoom3HotspotMapHost.OpenMirrorModal() => evidenceFlow?.OpenMirrorModal();
     void IRoom3HotspotMapHost.OpenExitDoorUse() => calendarExitFlow?.UseExitDoor();
     void IRoom3CalendarExitHost.ShowMessage(string value) => ShowMessage(value);
@@ -101,6 +102,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsFieldModalOpen => fieldChoiceModal != null && fieldChoiceModal.IsOpen;
     public bool FieldModalBlocksRaycasts => fieldChoiceModal != null && fieldChoiceModal.BlocksRaycasts;
     public string MessageText => message != null ? message.text : string.Empty;
+    public string ContextHintText => hintText != null ? hintText.text : string.Empty;
     public string StatusText => MessageText;
     public ItemUseResult LastDragReleaseResult { get; private set; }
     public Room3ItemUseTarget? LastResolvedDragTarget { get; private set; }
@@ -297,7 +299,10 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsInterviewNoticeDateTextVisible => evidenceFlow != null && evidenceFlow.IsInterviewNoticeDateTextVisible;
     public string InterviewNoticeText => evidenceFlow != null ? evidenceFlow.InterviewNoticeText : string.Empty;
     public bool IsTissueFieldLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsTissueFieldVisible;
-    public bool IsTissueUsingUnsuitableRawSprite => sceneObjectLayers != null && sceneObjectLayers.IsTissueUsingUnsuitableRawSprite;
+    public bool IsTissueUsingMappedSprite => sceneObjectLayers != null && sceneObjectLayers.IsTissueUsingMappedSprite;
+    public bool IsCenterWallCabinetOpenLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsCenterWallCabinetOpenLayerVisible;
+    public bool IsCenterWallDrawerOpenLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsCenterWallDrawerOpenLayerVisible;
+    public bool IsCoffeeTableBoardProgressLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsCoffeeTableBoardProgressLayerVisible;
     public bool IsMirrorDirtyPlaceholderVisible => sceneObjectLayers != null && sceneObjectLayers.IsMirrorDirtyPlaceholderVisible;
     public bool IsMirrorCleanedPlaceholderVisible => sceneObjectLayers != null && sceneObjectLayers.IsMirrorCleanedPlaceholderVisible;
     public bool IsMirrorTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("MirrorCleaningDropTarget");
@@ -315,6 +320,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public Room3CalendarValue CurrentCalendarValue => calendarExitFlow != null ? calendarExitFlow.CurrentCalendarValue : Room3Rules.InitialCalendarValue;
     public string RenderedCalendarValue => calendarExitFlow != null ? calendarExitFlow.RenderedCalendarValue : string.Empty;
     public bool IsCalendarDevicePlaceholderVisible => calendarExitFlow != null && calendarExitFlow.IsCalendarDevicePlaceholderVisible;
+    public bool AreCalendarDigitsSevenSegment => calendarExitFlow != null && calendarExitFlow.AreDigitsSevenSegment;
     public Button GetCalendarPreviousButton(int fieldIndex) => calendarExitFlow != null ? calendarExitFlow.GetCalendarPreviousButton(fieldIndex) : null;
     public Button GetCalendarNextButton(int fieldIndex) => calendarExitFlow != null ? calendarExitFlow.GetCalendarNextButton(fieldIndex) : null;
     public Button GetExitUseButton() => calendarExitFlow != null ? calendarExitFlow.GetExitUseButton() : null;
@@ -444,11 +450,11 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 605f, 105f, 326f, 257f, "액자", font, out pictureFramePlaceholderLabel);
         sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 902f, 550f, 204f, 183f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
         tvCabinetLayer = CreateObjectLayer("TvCabinetLayer", 430f, 668f, 185f, 190f, "열린 TV장", font, out tvCabinetPlaceholderLabel);
-        magazineLayer = CreateObjectLayer("MagazineLayer", 1014f, 264f, 258f, 305f, "잡지", font, out magazinePlaceholderLabel);
+        magazineLayer = CreateObjectLayer("MagazineLayer", 1135f, 575f, 258f, 305f, "잡지", font, out magazinePlaceholderLabel);
         letterLLayer = CreateObjectLayer("LetterLLayer", 800f, 195f, 110f, 125f, "글자 L", font, out letterLPlaceholderLabel);
         letterBLayer = CreateObjectLayer("LetterBLayer", 460f, 725f, 112f, 105f, "글자 B", font, out letterBPlaceholderLabel);
         letterULayer = CreateObjectLayer("LetterULayer", 975f, 610f, 112f, 115f, "글자 U", font, out letterUPlaceholderLabel);
-        letterMLayer = CreateObjectLayer("LetterMLayer", 1082f, 338f, 112f, 104f, "글자 M", font, out letterMPlaceholderLabel);
+        letterMLayer = CreateObjectLayer("LetterMLayer", 1208f, 650f, 112f, 104f, "글자 M", font, out letterMPlaceholderLabel);
     }
 
     private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
@@ -475,6 +481,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             "CabinetLock",
             "CabinetReleaseFeedback",
             "장식장 자물쇠가 풀렸다.",
+            Room3CyclingLockLayout.CabinetLetterLock(),
             Room3CabinetLockPresentation.Format,
             CycleCabinetLockFromButton);
     }
@@ -487,6 +494,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             "DirectionLock",
             "DrawerReleaseFeedback",
             "서랍 자물쇠가 풀렸다.",
+            Room3CyclingLockLayout.DirectionLock(),
             Room3DirectionLockPresentation.Format,
             CycleDirectionLockFromButton);
     }

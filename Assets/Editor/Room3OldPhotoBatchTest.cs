@@ -226,7 +226,7 @@ public static class Room3OldPhotoBatchTest
         Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Completed-photo hotspot did not reopen for detailed inspection.");
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsCompletedPhotoInspected && controller.Rules.IsGazeAvailable && view.IsGazeClueVisible &&
-                view.GazeClueText.Contains("다섯 사람") && view.GazeClueText.Contains("왼쪽부터") && view.GazeClueText.Contains("← ↑ ↓ → ←"),
+                view.GazeClueText.Contains("다섯 사람") && view.GazeClueText.Contains("왼쪽부터") && view.GazeClueText.Contains("↑ ↓ ← ↓ →"),
             "Detailed inspection did not reveal the exact earned five-person left-to-right gaze clue.");
         Require(inventory.ItemCount == countAfterPlacement && !controller.Rules.IsFaceMatchEstablished,
             "Detailed inspection changed inventory or established face match without mirror evidence.");

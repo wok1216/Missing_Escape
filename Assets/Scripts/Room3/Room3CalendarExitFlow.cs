@@ -19,12 +19,11 @@ internal sealed class Room3CalendarExitFlow
     private readonly Image deviceLayer;
     private readonly Text devicePlaceholder;
     private readonly Text valueText;
-    private readonly Button yearPrevious;
-    private readonly Button yearNext;
-    private readonly Button monthPrevious;
-    private readonly Button monthNext;
-    private readonly Button dayPrevious;
-    private readonly Button dayNext;
+    private readonly SevenSegmentDigit[] digitDisplays = new SevenSegmentDigit[8];
+    private readonly Button[] digitPreviousButtons = new Button[8];
+    private readonly Button[] digitNextButtons = new Button[8];
+    private readonly int[] digits = new int[8];
+    private bool hasLocalDigitInput;
     private readonly Image exitPanel;
     private readonly Text exitPlaceholder;
     private readonly Text formulaText;
@@ -42,14 +41,21 @@ internal sealed class Room3CalendarExitFlow
         SetPixelRect(deviceLayer.rectTransform, 360f, 150f, 816f, 640f);
         devicePlaceholder = CreateText(imageFrame, "CalendarDevicePlaceholder", "달력 장치", 30, TextAnchor.MiddleCenter, new Color(.98f, .86f, .46f, 1f), font);
         SetPixelRect(devicePlaceholder.rectTransform, 390f, 180f, 756f, 92f);
-        valueText = CreateText(imageFrame, "CalendarValue", string.Empty, 54, TextAnchor.MiddleCenter, Color.white, font);
-        SetPixelRect(valueText.rectTransform, 435f, 342f, 666f, 84f);
-        yearPrevious = CreateButton(imageFrame, font, "CalendarYearPrev", "◀", 362f, 462f, 96f, 70f, () => AdjustYear(-1));
-        yearNext = CreateButton(imageFrame, font, "CalendarYearNext", "▶", 552f, 462f, 96f, 70f, () => AdjustYear(1));
-        monthPrevious = CreateButton(imageFrame, font, "CalendarMonthPrev", "◀", 662f, 462f, 96f, 70f, () => AdjustMonth(-1));
-        monthNext = CreateButton(imageFrame, font, "CalendarMonthNext", "▶", 852f, 462f, 96f, 70f, () => AdjustMonth(1));
-        dayPrevious = CreateButton(imageFrame, font, "CalendarDayPrev", "◀", 962f, 462f, 96f, 70f, () => AdjustDay(-1));
-        dayNext = CreateButton(imageFrame, font, "CalendarDayNext", "▶", 1152f, 462f, 96f, 70f, () => AdjustDay(1));
+        valueText = CreateText(imageFrame, "CalendarValue", string.Empty, 1, TextAnchor.MiddleCenter, Color.clear, font);
+        SetPixelRect(valueText.rectTransform, 0f, 0f, 1f, 1f);
+
+        float[] digitX = { 500f, 620f, 740f, 860f, 500f, 620f, 820f, 940f };
+        float[] digitY = { 330f, 330f, 330f, 330f, 555f, 555f, 555f, 555f };
+        for (int i = 0; i < digits.Length; i++)
+        {
+            int index = i;
+            digitDisplays[i] = SevenSegmentDigit.Create(imageFrame, "CalendarDigitValue" + i, digitX[i], digitY[i], 110f, 160f);
+            float previousY = i < 4 ? 292f : 524f;
+            float nextY = i < 4 ? 492f : 720f;
+            digitPreviousButtons[i] = CreateButton(imageFrame, font, "CalendarDigitPrev" + i, "▲", digitX[i] + 18f, previousY, 74f, 30f, () => AdjustDigit(index, -1));
+            digitNextButtons[i] = CreateButton(imageFrame, font, "CalendarDigitNext" + i, "▼", digitX[i] + 18f, nextY, 74f, 30f, () => AdjustDigit(index, 1));
+        }
+        SyncDigits(CurrentCalendarValue);
 
         exitPanel = CreateImage(imageFrame, "ExitDoorPresentation", new Color(.02f, .02f, .025f, .84f), false);
         SetPixelRect(exitPanel.rectTransform, 438f, 118f, 660f, 640f);
@@ -67,11 +73,12 @@ internal sealed class Room3CalendarExitFlow
     public string RenderedCalendarValue => valueText != null ? valueText.text : string.Empty;
     public string ExitFormulaText => formulaText != null ? formulaText.text : string.Empty;
     public bool IsCalendarDevicePlaceholderVisible => devicePlaceholder != null && devicePlaceholder.gameObject.activeSelf;
+    public bool AreDigitsSevenSegment => Array.TrueForAll(digitDisplays, display => display != null && display.SegmentCount == 7);
     public bool IsExitPlaceholderVisible => exitPlaceholder != null && exitPlaceholder.gameObject.activeSelf;
     public Sprite ExitPresentationSprite => exitPanel != null ? exitPanel.sprite : null;
     public bool WasCompletionObserved => completionObserved;
-    public Button GetCalendarPreviousButton(int fieldIndex) => GetCalendarButton(fieldIndex, yearPrevious, monthPrevious, dayPrevious);
-    public Button GetCalendarNextButton(int fieldIndex) => GetCalendarButton(fieldIndex, yearNext, monthNext, dayNext);
+    public Button GetCalendarPreviousButton(int digitIndex) => GetCalendarButton(digitPreviousButtons, digitIndex);
+    public Button GetCalendarNextButton(int digitIndex) => GetCalendarButton(digitNextButtons, digitIndex);
     public Button GetExitUseButton() => exitUseButton;
     public void UseExitDoor() => UseExit();
 
@@ -88,11 +95,13 @@ internal sealed class Room3CalendarExitFlow
     private void RefreshCalendar()
     {
         Room3ImageLibrary library = host.Library;
-        Sprite layer = library != null ? library.calendarDeviceLayer : null;
-        deviceLayer.sprite = layer;
-        deviceLayer.color = layer != null ? Color.white : new Color(.11f, .075f, .035f, .72f);
-        devicePlaceholder.gameObject.SetActive(layer == null);
-        valueText.text = CurrentCalendarValue.ToString().Replace("/", " / ");
+        bool hasBlankCalendarArt = library != null && library.calendarBlank != null;
+        deviceLayer.sprite = null;
+        deviceLayer.color = Color.clear;
+        devicePlaceholder.gameObject.SetActive(!hasBlankCalendarArt);
+        if (!hasLocalDigitInput)
+            SyncDigits(CurrentCalendarValue);
+        RenderDigits();
     }
 
     private void RefreshExit()
@@ -110,22 +119,48 @@ internal sealed class Room3CalendarExitFlow
             completionObserved = true;
     }
 
-    private void AdjustYear(int delta)
+    private void AdjustDigit(int index, int delta)
     {
-        Room3CalendarValue value = CurrentCalendarValue;
-        SetCalendar(new Room3CalendarValue(Wrap(value.Year + delta, 2018, 2020), value.Month, value.Day));
+        if (index < 0 || index >= digits.Length)
+            return;
+
+        digits[index] = Wrap(digits[index] + delta, 0, 9);
+        hasLocalDigitInput = true;
+        RenderDigits();
+        if (TryBuildCalendarValue(out Room3CalendarValue value))
+            SetCalendar(value);
+        else
+            host.ShowMessage("유효한 날짜가 되도록 숫자를 맞추자.");
     }
 
-    private void AdjustMonth(int delta)
+    private void SyncDigits(Room3CalendarValue value)
     {
-        Room3CalendarValue value = CurrentCalendarValue;
-        SetCalendar(new Room3CalendarValue(value.Year, Wrap(value.Month + delta, 1, 12), value.Day));
+        string compact = value.Year.ToString("0000") + value.Month.ToString("00") + value.Day.ToString("00");
+        for (int i = 0; i < digits.Length; i++)
+            digits[i] = compact[i] - '0';
+        RenderDigits();
     }
 
-    private void AdjustDay(int delta)
+    private void RenderDigits()
     {
-        Room3CalendarValue value = CurrentCalendarValue;
-        SetCalendar(new Room3CalendarValue(value.Year, value.Month, Wrap(value.Day + delta, 1, 31)));
+        for (int i = 0; i < digits.Length; i++)
+            digitDisplays[i].SetValue(digits[i]);
+        valueText.text = $"{digits[0]}{digits[1]}{digits[2]}{digits[3]} / {digits[4]}{digits[5]} / {digits[6]}{digits[7]}";
+    }
+
+    private bool TryBuildCalendarValue(out Room3CalendarValue value)
+    {
+        int year = digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3];
+        int month = digits[4] * 10 + digits[5];
+        int day = digits[6] * 10 + digits[7];
+        if (year < 2018 || year > 2020 || month < 1 || month > 12 || day < 1 || day > 31)
+        {
+            value = default(Room3CalendarValue);
+            return false;
+        }
+
+        value = new Room3CalendarValue(year, month, day);
+        return true;
     }
 
     private void SetCalendar(Room3CalendarValue value)
@@ -164,28 +199,24 @@ internal sealed class Room3CalendarExitFlow
         return value;
     }
 
-    private static Button GetCalendarButton(int fieldIndex, Button year, Button month, Button day)
+    private static Button GetCalendarButton(Button[] buttons, int digitIndex)
     {
-        switch (fieldIndex)
-        {
-            case 0: return year;
-            case 1: return month;
-            case 2: return day;
-            default: throw new ArgumentOutOfRangeException(nameof(fieldIndex));
-        }
+        if (digitIndex < 0 || digitIndex >= buttons.Length)
+            throw new ArgumentOutOfRangeException(nameof(digitIndex));
+        return buttons[digitIndex];
     }
 
     private void SetCalendarActive(bool active)
     {
-        deviceLayer.gameObject.SetActive(active);
-        devicePlaceholder.gameObject.SetActive(active && deviceLayer.sprite == null);
-        valueText.gameObject.SetActive(active);
-        yearPrevious.gameObject.SetActive(active);
-        yearNext.gameObject.SetActive(active);
-        monthPrevious.gameObject.SetActive(active);
-        monthNext.gameObject.SetActive(active);
-        dayPrevious.gameObject.SetActive(active);
-        dayNext.gameObject.SetActive(active);
+        deviceLayer.gameObject.SetActive(false);
+        devicePlaceholder.gameObject.SetActive(active && (host.Library == null || host.Library.calendarBlank == null));
+        valueText.gameObject.SetActive(false);
+        for (int i = 0; i < digits.Length; i++)
+        {
+            digitDisplays[i].SetActive(active);
+            digitPreviousButtons[i].gameObject.SetActive(active);
+            digitNextButtons[i].gameObject.SetActive(active);
+        }
     }
 
     private void SetExitActive(bool active)
@@ -195,6 +226,66 @@ internal sealed class Room3CalendarExitFlow
         formulaText.gameObject.SetActive(active);
         exitUseButton.gameObject.SetActive(active);
         completionText.gameObject.SetActive(active);
+    }
+
+    private sealed class SevenSegmentDigit
+    {
+        private static readonly int[] Masks = { 0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f };
+        private static readonly Color Lit = new Color(1f, .2f, .08f, 1f);
+        private static readonly Color Unlit = new Color(.16f, .035f, .02f, .38f);
+        private readonly GameObject root;
+        private readonly Image[] segments;
+
+        private SevenSegmentDigit(GameObject root, Image[] segments)
+        {
+            this.root = root;
+            this.segments = segments;
+        }
+
+        public int SegmentCount => segments.Length;
+
+        public static SevenSegmentDigit Create(RectTransform parent, string name, float x, float y, float width, float height)
+        {
+            GameObject root = new GameObject(name, typeof(RectTransform));
+            root.transform.SetParent(parent, false);
+            SetPixelRect(root.GetComponent<RectTransform>(), x, y, width, height);
+            Image[] segments = new Image[7];
+            segments[0] = CreateSegment(root.transform, "A", .18f, .86f, .82f, .96f);
+            segments[1] = CreateSegment(root.transform, "B", .80f, .52f, .92f, .86f);
+            segments[2] = CreateSegment(root.transform, "C", .80f, .14f, .92f, .48f);
+            segments[3] = CreateSegment(root.transform, "D", .18f, .04f, .82f, .14f);
+            segments[4] = CreateSegment(root.transform, "E", .08f, .14f, .20f, .48f);
+            segments[5] = CreateSegment(root.transform, "F", .08f, .52f, .20f, .86f);
+            segments[6] = CreateSegment(root.transform, "G", .18f, .45f, .82f, .55f);
+            return new SevenSegmentDigit(root, segments);
+        }
+
+        public void SetValue(int value)
+        {
+            int mask = value >= 0 && value < Masks.Length ? Masks[value] : 0;
+            for (int i = 0; i < segments.Length; i++)
+                segments[i].color = (mask & (1 << i)) != 0 ? Lit : Unlit;
+        }
+
+        public void SetActive(bool active)
+        {
+            root.SetActive(active);
+        }
+
+        private static Image CreateSegment(Transform parent, string name, float minX, float minY, float maxX, float maxY)
+        {
+            GameObject go = new GameObject("Segment" + name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(minX, minY);
+            rect.anchorMax = new Vector2(maxX, maxY);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            Image image = go.GetComponent<Image>();
+            image.raycastTarget = false;
+            image.color = Unlit;
+            return image;
+        }
     }
 
     private static Button CreateButton(RectTransform parent, Font font, string name, string label, float x, float y, float width, float height, Action action)

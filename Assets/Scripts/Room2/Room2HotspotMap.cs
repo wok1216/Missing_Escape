@@ -108,7 +108,8 @@ public sealed class Room2HotspotMap
 
     private void ShowWorkspaceMessage()
     {
-        showMessage(activeMappingLabel());
+        string mapping = activeMappingLabel();
+        showMessage(string.IsNullOrEmpty(mapping) ? "사진은 올려져 있지만 아직 확대하지 않았다." : mapping);
     }
 
     private void ShowComputerMemo()

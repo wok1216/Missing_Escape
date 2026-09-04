@@ -47,6 +47,7 @@ public sealed class Room2View : MonoBehaviour
     private Text hintText;
     private Text message;
     private RectTransform backButton;
+    private RectTransform enlargeButton;
     private FieldChoiceModal fieldChoiceModal;
     private Room2KeypadPanel keypadPanel;
     private Room2PresentationLayers presentationLayers;
@@ -67,14 +68,18 @@ public sealed class Room2View : MonoBehaviour
     public bool IsComputerMemoLayerVisible => presentationLayers != null && presentationLayers.IsComputerMemoLayerVisible;
     public bool IsSinkDrainedLayerVisible => presentationLayers != null && presentationLayers.IsSinkDrainedLayerVisible;
     public bool IsRevealedMappingLayerVisible => presentationLayers != null && presentationLayers.IsRevealedMappingLayerVisible;
+    public bool IsEnlargerLoadedPlaceholderVisible => presentationLayers != null && presentationLayers.IsEnlargerLoadedPlaceholderVisible;
     public bool IsFieldModalOpen => fieldChoiceFlow != null && fieldChoiceFlow.IsOpen;
     public bool FieldModalBlocksRaycasts => fieldChoiceFlow != null && fieldChoiceFlow.BlocksRaycasts;
     public Sprite CurrentBackgroundSprite => background != null ? background.sprite : null;
     public string ActiveMappingLabel => presentationLayers != null ? presentationLayers.ActiveMappingLabel : string.Empty;
     public Room2EnlargerWorkspaceKind ActiveEnlargerWorkspaceKind => controller != null ? controller.EnlargerWorkspace.Kind : Room2EnlargerWorkspaceKind.Closed;
     public bool IsEnlargerWorkspaceOpen => controller != null && controller.EnlargerWorkspace.IsOpen;
-    public bool IsEnlargerResultUsingFallback => controller != null && controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
-        library != null && library.EnlargerResultFor(photo) == null;
+    public bool IsEnlargerPhotoLoaded => controller != null && controller.EnlargerWorkspace.IsPhotoLoaded;
+    public bool IsEnlargerMagnified => controller != null && controller.EnlargerWorkspace.IsMagnified;
+    public bool IsEnlargeButtonVisible => enlargeButton != null && enlargeButton.gameObject.activeInHierarchy;
+    public bool IsEnlargerResultUsingFallback => controller != null && controller.EnlargerWorkspace.IsMagnified &&
+        controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) && library != null && library.EnlargerResultFor(photo) == null;
     public string MessageText => message != null ? message.text : string.Empty;
     public string KeypadInputText => keypadPanel != null ? keypadPanel.InputText : string.Empty;
     public bool IsKeypadEntryVisible => keypadPanel != null && keypadPanel.IsVisible;
@@ -105,8 +110,7 @@ public sealed class Room2View : MonoBehaviour
             ShowMessage,
             presentationLayers.RefreshActiveMapping,
             Refresh,
-            Navigate,
-            () => ActiveMappingLabel);
+            Navigate);
         navigationSurface = new Room2NavigationSurface(
             imageFrame,
             hintText,
@@ -239,6 +243,11 @@ public sealed class Room2View : MonoBehaviour
         return shown;
     }
 
+    public Room2ActionResult ClickEnlargeButtonForTesting()
+    {
+        return EnlargeLoadedPhoto();
+    }
+
     public Room2ActionResult SubmitKeypad(string code)
     {
         return keypadPanel != null ? keypadPanel.Submit(code) : Room2ActionResult.IncorrectInput;
@@ -307,6 +316,15 @@ public sealed class Room2View : MonoBehaviour
         Text backText = CreateText(backButton, "Label", "← 뒤로", 24, TextAnchor.MiddleCenter, Color.white, font);
         Stretch(backText.rectTransform, 8f);
 
+        Image enlarge = CreateImage(imageFrame, "EnlargeButton", new Color(.08f, .055f, .02f, .88f), true);
+        enlargeButton = enlarge.rectTransform;
+        SetPixelRect(enlargeButton, 565f, 815f, 270f, 76f);
+        Button enlargeComponent = enlarge.gameObject.AddComponent<Button>();
+        enlargeComponent.targetGraphic = enlarge;
+        enlargeComponent.onClick.AddListener(() => { if (CanProcessRoomUiAction()) EnlargeLoadedPhoto(); });
+        Text enlargeText = CreateText(enlargeButton, "Label", "확대한다", 28, TextAnchor.MiddleCenter, Color.white, font);
+        Stretch(enlargeText.rectTransform, 8f);
+
         presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
             ShowMessage, Refresh);
@@ -357,6 +375,9 @@ public sealed class Room2View : MonoBehaviour
     {
         navigationSurface?.Refresh();
         backButton.gameObject.SetActive(navigationSurface != null && navigationSurface.CanGoBack && !IsFieldModalOpen);
+        if (enlargeButton != null)
+            enlargeButton.gameObject.SetActive(CurrentSurface == Room2ViewSurface.EnlargerReveal &&
+                controller != null && controller.EnlargerWorkspace.CanEnlarge && !IsFieldModalOpen);
     }
 
     private bool CanProcessRoomUiAction()
@@ -430,6 +451,23 @@ public sealed class Room2View : MonoBehaviour
     {
         if (message != null)
             message.text = value ?? string.Empty;
+    }
+
+    private Room2ActionResult EnlargeLoadedPhoto()
+    {
+        if (controller == null || !controller.EnlargerWorkspace.CanEnlarge)
+        {
+            ShowMessage("확대할 사진을 먼저 올려야 한다.");
+            return Room2ActionResult.MissingPrerequisite;
+        }
+
+        Room2ActionResult result = controller.EnlargeLoadedPhoto();
+        Refresh();
+        if (result == Room2ActionResult.Success || result == Room2ActionResult.AlreadyComplete)
+            ShowMessage(presentationLayers != null ? presentationLayers.ActiveMappingLabel : string.Empty);
+        else
+            ShowMessage("아직 확대할 수 없다.");
+        return result;
     }
 
     private void ClearMessage()

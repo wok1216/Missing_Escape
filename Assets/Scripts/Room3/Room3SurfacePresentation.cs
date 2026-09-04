@@ -77,33 +77,12 @@ internal sealed class Room3SurfacePresentation
 
     public string GetDefaultHint(Room3ViewSurface surface)
     {
-        switch (surface)
-        {
-            case Room3ViewSurface.Overview: return "살펴볼 곳을 고르자.";
-            case Room3ViewSurface.LeftWall: return "액자와 소파가 놓인 벽이다.";
-            case Room3ViewSurface.CenterWall: return "글자판과 잠긴 장식장이 보인다.";
-            case Room3ViewSurface.RightWall: return "TV장과 서랍, 달력이 보인다.";
-            case Room3ViewSurface.CoffeeTable: return "잡지와 작은 물건들이 놓여 있다.";
-            case Room3ViewSurface.LetterBoard: return "고정된 A 뒤의 빈칸을 알맞은 순서로 채우자.";
-            case Room3ViewSurface.CabinetLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
-            case Room3ViewSurface.ActivityAlbum: return "장식장 안에서 꺼낸 낡은 활동 앨범이다.";
-            case Room3ViewSurface.DirectionLock: return "다섯 칸을 각각 앞뒤 버튼으로 돌릴 수 있다.";
-            case Room3ViewSurface.InterviewNotice: return "작성일과 실제 면담일이 구분되어 적혀 있다.";
-            case Room3ViewSurface.Mirror:
-                return controller != null && controller.Rules.IsMirrorCleaned
-                    ? "닦인 거울 표면을 자세히 확인할 수 있다."
-                    : "거울은 먼지와 얼룩에 가려져 있다.";
-            case Room3ViewSurface.Calendar: return "연/월/일을 각각 조정할 수 있다.";
-            case Room3ViewSurface.ExitDoor: return "문에는 날짜를 이용한 공식만 적혀 있다.";
-            default: return string.Empty;
-        }
+        return string.Empty;
     }
 
     public bool IsCenterWallUsingUnlockedCabinetArt(Room3ViewSurface surface)
     {
-        Room3ImageLibrary library = Library;
-        return surface == Room3ViewSurface.CenterWall && controller != null && controller.Rules.IsCabinetUnlocked &&
-            library != null && library.cabinetOpen != null && CurrentBackgroundSprite == library.cabinetOpen;
+        return false;
     }
 
     public bool IsActivityAlbumUsingPhotoPlacedArt(Room3ViewSurface surface)
@@ -115,23 +94,17 @@ internal sealed class Room3SurfacePresentation
 
     public bool IsRightWallUsingDrawerOpenArt(Room3ViewSurface surface)
     {
-        Room3ImageLibrary library = Library;
-        return surface == Room3ViewSurface.RightWall && controller != null && controller.Rules.IsDrawerUnlocked &&
-            library != null && library.drawerOpen != null && CurrentBackgroundSprite == library.drawerOpen;
+        return false;
     }
 
     private string GetContextHint(Room3ViewSurface surface)
     {
-        return surface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected
-            ? "확인한 활동 기록과 빈 사진 자리를 다시 살펴볼 수 있다."
-            : GetDefaultHint(surface);
+        return string.Empty;
     }
 
     private Sprite SelectBackground(Room3ViewSurface surface)
     {
         Room3ImageLibrary library = Library;
-        if (surface == Room3ViewSurface.CenterWall && controller != null && controller.Rules.IsCabinetUnlocked && library != null)
-            return library.cabinetOpen;
         if (surface == Room3ViewSurface.CabinetLock && library != null)
             return library.cabinetLetterLockBlank;
         if (surface == Room3ViewSurface.DirectionLock && library != null)
@@ -144,9 +117,6 @@ internal sealed class Room3SurfacePresentation
             return controller != null && controller.Rules.IsCombinedPhotoPlaced ? library.activityAlbumPhotoPlaced : library.activityAlbumEmpty;
         if (surface == Room3ViewSurface.LeftWall && library != null && library.leftWallWithoutInteractables != null)
             return library.leftWallWithoutInteractables;
-        if (surface == Room3ViewSurface.RightWall && controller != null && library != null &&
-            controller.Rules.IsDrawerUnlocked && library.drawerOpen != null)
-            return library.drawerOpen;
         if (surface == Room3ViewSurface.RightWall && controller != null && library != null &&
             controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) && library.rightWallTvCabinetOpen != null)
             return library.rightWallTvCabinetOpen;

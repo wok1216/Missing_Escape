@@ -2,7 +2,8 @@ public enum InventoryCardAction
 {
     Inspect,
     Read,
-    Use
+    Use,
+    Combine
 }
 
 public readonly struct InventoryItemPresentation
@@ -109,9 +110,9 @@ public static class InventoryItemPresentationCatalog
                     InventoryCardAction.Inspect);
             case InventoryItemType.CleanTissue:
                 return new InventoryItemPresentation(
-                    "깨끗한 휴지",
-                    "아직 쓰지 않은 깨끗한 휴지다.",
-                    "먼지나 얼룩을 닦아낼 수 있을 것 같은 깨끗한 휴지다.",
+                    "각티슈",
+                    "아직 쓰지 않은 각티슈다.",
+                    "거울의 먼지나 얼룩을 닦아낼 수 있을 것 같은 각티슈다.",
                     InventoryCardAction.Inspect);
             case InventoryItemType.StudentInterviewNotice:
                 return new InventoryItemPresentation(

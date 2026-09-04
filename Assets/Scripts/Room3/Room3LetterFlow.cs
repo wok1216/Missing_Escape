@@ -107,12 +107,12 @@ public sealed class Room3LetterFlow
         magazineLayer.SetLabel(magazineOpened ? "옮겨진 잡지" : "잡지");
 
         pictureFrameLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
-        pictureFrameLayer.SetStableRotation(frameOpened ? 12f : 0f);
+        pictureFrameLayer.SetStablePose(frameOpened ? -280f : 0f, frameOpened ? 40f : 0f, frameOpened ? -8f : 0f);
         sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
-        sofaCushionLayer.SetStablePose(cushionOpened ? -150f : 0f, 0f, cushionOpened ? -8f : 0f);
+        sofaCushionLayer.SetStablePose(cushionOpened ? -320f : 0f, cushionOpened ? 100f : 0f, cushionOpened ? -8f : 0f);
         tvCabinetLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
         magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
-        magazineLayer.SetStablePose(0f, magazineOpened ? 170f : 0f, magazineOpened ? 8f : 0f);
+        magazineLayer.SetStablePose(magazineOpened ? -1015f : 0f, magazineOpened ? 80f : 0f, magazineOpened ? -8f : 0f);
         letterLLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterBLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterULayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
@@ -200,13 +200,13 @@ public sealed class Room3LetterFlow
         switch (source)
         {
             case Room3LetterSource.PictureFrame:
-                pictureFrameLayer.AnimatePoseTo(0f, 0f, 12f, .2f);
+                pictureFrameLayer.AnimatePoseTo(-280f, 40f, -8f, .2f);
                 break;
             case Room3LetterSource.SofaCushion:
-                sofaCushionLayer.AnimatePoseTo(-150f, 0f, -8f, .2f);
+                sofaCushionLayer.AnimatePoseTo(-320f, 100f, -8f, .2f);
                 break;
             case Room3LetterSource.CoffeeTableMagazine:
-                magazineLayer.AnimatePoseTo(0f, 170f, 8f, .2f);
+                magazineLayer.AnimatePoseTo(-1015f, 80f, -8f, .2f);
                 break;
         }
     }

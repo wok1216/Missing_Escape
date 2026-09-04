@@ -32,6 +32,8 @@ public sealed class Room2ImageLibrary : ScriptableObject
     // Legacy serialized name kept as the canonical enlarged empty-floor base asset.
     public Sprite enlargerReveal;
     public Sprite enlargedEmptyFloorBase;
+    public Sprite enlargerPhotoLoaded;
+    public Sprite enlargerPhotoMagnified;
     public Sprite enlargedPhoto1Result;
     public Sprite enlargedPhoto2Result;
     public Sprite enlargedPhoto3Result;
@@ -53,13 +55,22 @@ public sealed class Room2ImageLibrary : ScriptableObject
         computerMemoScreenBase != null && sinkCloseupDrained != null && sinkWetPhotosLayer != null &&
         sinkPhoto1InventoryInspection != null && sinkPhoto2InventoryInspection != null &&
         sinkPhoto3InventoryInspection != null && sinkPhoto4InventoryInspection != null &&
-        enlargerCloseupBeforeUse != null && enlargedPhoto1Result != null &&
-        enlargedPhoto2Result != null && enlargedPhoto3Result != null && enlargedPhoto4Result != null &&
+        enlargerCloseupBeforeUse != null && enlargerPhotoLoaded != null && enlargerPhotoMagnified != null &&
         doorUnlockedCloseup != null;
 }
 
 public static class Room2ImageLibraryExtensions
 {
+
+    public static Sprite EnlargerLoadedPresentation(this Room2ImageLibrary library)
+    {
+        return library != null ? library.enlargerPhotoLoaded : null;
+    }
+
+    public static Sprite EnlargerMagnifiedPresentation(this Room2ImageLibrary library)
+    {
+        return library != null ? library.enlargerPhotoMagnified : null;
+    }
 
     public static Sprite EnlargerResultFor(this Room2ImageLibrary library, Room2SinkPhoto photo)
     {

@@ -46,7 +46,7 @@ public static class Room3MirrorTissueBatchTest
     private static void VerifyTissueAcquisitionAndPresentation()
     {
         Room3ImageLibrary library = ScriptableObject.CreateInstance<Room3ImageLibrary>();
-        library.tissueRawWhiteBackgroundReference = MakeSprite("raw-unsuitable-tissue", Color.white);
+        library.tissueRawWhiteBackgroundReference = MakeSprite("tissue-box", Color.white);
         library.coffeeTable = MakeSprite("coffee-table", Color.gray);
 
         GameObject inventoryRoot = new GameObject("Room3Mirror_TissueInventory");
@@ -58,9 +58,9 @@ public static class Room3MirrorTissueBatchTest
         view.Initialize(controller, inventory, library);
 
         view.Navigate(Room3ViewSurface.CoffeeTable);
-        Require(view.IsTissueFieldLayerVisible, "Tissue field placeholder was not visible on the coffee table.");
-        Require(!view.IsTissueUsingUnsuitableRawSprite && library.InventorySpriteFor(InventoryItemType.CleanTissue) == null,
-            "Unsuitable raw tissue reference was used for live field/inventory rendering.");
+        Require(view.IsTissueFieldLayerVisible, "Tissue-box field layer was not visible on the coffee table.");
+        Require(view.IsTissueUsingMappedSprite && library.InventorySpriteFor(InventoryItemType.CleanTissue) == library.tissueRawWhiteBackgroundReference,
+            "Mapped tissue-box sprite was not used for live field/inventory rendering.");
         Require(!controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine) && !view.IsLetterLayerVisible(Room3BoardLetter.M),
             "Initial magazine/M state was unexpectedly advanced.");
 
@@ -82,9 +82,9 @@ public static class Room3MirrorTissueBatchTest
             "Tissue acquisition did not add exactly one CleanTissue.");
         Require(!view.IsTissueFieldLayerVisible && !view.IsLetterLayerVisible(Room3BoardLetter.M) && !controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine),
             "Tissue acquisition hid/changed more than the tissue field content.");
-        Require(inventory.GetSlotDisplayName(InventoryItemType.CleanTissue).Contains("휴지"), "CleanTissue inventory label is missing.");
-        Require(!HasVisibleSprite(inventoryRoot.transform, library.tissueRawWhiteBackgroundReference),
-            "Raw tissue reference appeared in the inventory UI.");
+        Require(inventory.GetSlotDisplayName(InventoryItemType.CleanTissue) == "각티슈", "CleanTissue inventory label is not 각티슈.");
+        Require(HasVisibleSprite(inventoryRoot.transform, library.tissueRawWhiteBackgroundReference),
+            "Mapped tissue-box sprite did not appear in the inventory UI.");
         Require(!view.ActivateHotspot("TissueHotspot"), "Tissue hotspot stayed active after acquisition.");
         Require(controller.AcquireTissue() == Room3ControllerActionResult.AlreadyComplete && addedEvents == 1,
             "Repeat tissue acquisition duplicated inventory/progress.");
@@ -170,7 +170,7 @@ public static class Room3MirrorTissueBatchTest
                 view.MirrorEvidenceText.Contains("얼굴") && view.MirrorEvidenceText.Contains("목") && view.MirrorEvidenceText.Contains("자국") &&
                 !controller.Rules.IsFaceMatchEstablished && !view.IsFaceMatchTextVisible,
             "Detailed mirror inspection did not expose exact face/neck evidence without premature match.");
-        Require(!view.MessageText.Contains("2019-05-20") && !view.MessageText.Contains("← ↑ ↓ → ←"),
+        Require(!view.MessageText.Contains("2019-05-20") && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
             "Mirror branch leaked notice/calendar or direction answers.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);

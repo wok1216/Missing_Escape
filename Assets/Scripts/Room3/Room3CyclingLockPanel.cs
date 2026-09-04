@@ -23,6 +23,42 @@ internal static class Room3DirectionLockPresentation
     }
 }
 
+internal readonly struct Room3CyclingLockLayout
+{
+    public Room3CyclingLockLayout(Rect[] valueRects, Rect[] previousRects, Rect[] nextRects, Rect feedbackRect)
+    {
+        ValueRects = valueRects ?? throw new ArgumentNullException(nameof(valueRects));
+        PreviousRects = previousRects ?? throw new ArgumentNullException(nameof(previousRects));
+        NextRects = nextRects ?? throw new ArgumentNullException(nameof(nextRects));
+        FeedbackRect = feedbackRect;
+        if (ValueRects.Length != 5 || PreviousRects.Length != 5 || NextRects.Length != 5)
+            throw new ArgumentException("Room3 lock layouts require five value, previous, and next rectangles.");
+    }
+
+    public Rect[] ValueRects { get; }
+    public Rect[] PreviousRects { get; }
+    public Rect[] NextRects { get; }
+    public Rect FeedbackRect { get; }
+
+    public static Room3CyclingLockLayout CabinetLetterLock()
+    {
+        return new Room3CyclingLockLayout(
+            new[] { new Rect(580f, 562f, 64f, 166f), new Rect(657f, 562f, 64f, 166f), new Rect(733f, 562f, 64f, 166f), new Rect(809f, 562f, 64f, 166f), new Rect(883f, 562f, 64f, 166f) },
+            new[] { new Rect(580f, 496f, 64f, 54f), new Rect(657f, 496f, 64f, 54f), new Rect(733f, 496f, 64f, 54f), new Rect(809f, 496f, 64f, 54f), new Rect(883f, 496f, 64f, 54f) },
+            new[] { new Rect(580f, 740f, 64f, 54f), new Rect(657f, 740f, 64f, 54f), new Rect(733f, 740f, 64f, 54f), new Rect(809f, 740f, 64f, 54f), new Rect(883f, 740f, 64f, 54f) },
+            new Rect(344f, 665f, 848f, 58f));
+    }
+
+    public static Room3CyclingLockLayout DirectionLock()
+    {
+        return new Room3CyclingLockLayout(
+            new[] { new Rect(548f, 480f, 74f, 91f), new Rect(639f, 480f, 74f, 91f), new Rect(728f, 480f, 74f, 91f), new Rect(816f, 480f, 74f, 91f), new Rect(905f, 480f, 74f, 91f) },
+            new[] { new Rect(548f, 407f, 74f, 54f), new Rect(639f, 407f, 74f, 54f), new Rect(728f, 407f, 74f, 54f), new Rect(816f, 407f, 74f, 54f), new Rect(905f, 407f, 74f, 54f) },
+            new[] { new Rect(548f, 590f, 74f, 54f), new Rect(639f, 590f, 74f, 54f), new Rect(728f, 590f, 74f, 54f), new Rect(816f, 590f, 74f, 54f), new Rect(905f, 590f, 74f, 54f) },
+            new Rect(344f, 665f, 848f, 58f));
+    }
+}
+
 internal sealed class Room3CyclingLockPanel<TValue>
 {
     private const int ControlCount = 5;
@@ -46,6 +82,7 @@ internal sealed class Room3CyclingLockPanel<TValue>
         string controlNamePrefix,
         string releaseFeedbackName,
         string releaseFeedbackText,
+        Room3CyclingLockLayout layout,
         Func<TValue, string> formatValue,
         Action<int, int> cycleRequested)
     {
@@ -60,24 +97,23 @@ internal sealed class Room3CyclingLockPanel<TValue>
 
         for (int i = 0; i < ControlCount; i++)
         {
-            float x = 440f + i * 135f;
             int index = i;
-            previousButtons[i] = CreateSmallButton(parent, controlNamePrefix + "Prev" + i, x, 290f, "▲", font);
+            previousButtons[i] = CreateSmallButton(parent, controlNamePrefix + "Prev" + i, layout.PreviousRects[i], "▲", font);
             previousButtons[i].onClick.AddListener(() => this.cycleRequested(index, -1));
 
             Text value = CreateText(parent, controlNamePrefix + "Value" + i, string.Empty, 54, TextAnchor.MiddleCenter,
                 new Color(.98f, .93f, .75f, 1f), font);
-            SetPixelRect(value.rectTransform, x, 370f, 96f, 100f);
+            SetPixelRect(value.rectTransform, layout.ValueRects[i]);
             value.gameObject.SetActive(false);
             valueLabels[i] = value;
 
-            nextButtons[i] = CreateSmallButton(parent, controlNamePrefix + "Next" + i, x, 505f, "▼", font);
+            nextButtons[i] = CreateSmallButton(parent, controlNamePrefix + "Next" + i, layout.NextRects[i], "▼", font);
             nextButtons[i].onClick.AddListener(() => this.cycleRequested(index, 1));
         }
 
         releaseFeedback = CreateText(parent, releaseFeedbackName, string.Empty, 27, TextAnchor.MiddleCenter,
             new Color(.68f, 1f, .68f, 1f), font);
-        SetPixelRect(releaseFeedback.rectTransform, 344f, 665f, 848f, 58f);
+        SetPixelRect(releaseFeedback.rectTransform, layout.FeedbackRect);
         releaseFeedback.gameObject.SetActive(false);
     }
 
@@ -134,10 +170,10 @@ internal sealed class Room3CyclingLockPanel<TValue>
         button.interactable = active;
     }
 
-    private static Button CreateSmallButton(RectTransform parent, string name, float x, float y, string label, Font font)
+    private static Button CreateSmallButton(RectTransform parent, string name, Rect rect, string label, Font font)
     {
         Image image = CreateImage(parent, name, new Color(.045f, .04f, .035f, .92f), true);
-        SetPixelRect(image.rectTransform, x, y, 96f, 56f);
+        SetPixelRect(image.rectTransform, rect);
         Button button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         Text text = CreateText(image.rectTransform, "Label", label, 26, TextAnchor.MiddleCenter, Color.white, font);
@@ -170,6 +206,11 @@ internal sealed class Room3CyclingLockPanel<TValue>
         text.verticalOverflow = VerticalWrapMode.Overflow;
         text.raycastTarget = false;
         return text;
+    }
+
+    private static void SetPixelRect(RectTransform rect, Rect pixelRect)
+    {
+        SetPixelRect(rect, pixelRect.x, pixelRect.y, pixelRect.width, pixelRect.height);
     }
 
     private static void SetPixelRect(RectTransform rect, float x, float y, float width, float height)

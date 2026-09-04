@@ -14,6 +14,7 @@ public sealed class Room2PresentationLayers
     private readonly GameObject drainedSinkPatch;
     private readonly GameObject sinkPhotosPatch;
     private readonly GameObject keypadUnlockedPatch;
+    private readonly GameObject enlargerLoadedPlaceholderPatch;
     private readonly GameObject revealedMappingPatch;
     private readonly Text revealedMappingLabel;
 
@@ -35,6 +36,7 @@ public sealed class Room2PresentationLayers
         drainedSinkPatch = CreatePatch(imageFrame, "DrainedSinkPatch", 325f, 730f, 360f, 82f, "물이 빠진 싱크대", font);
         sinkPhotosPatch = CreatePatch(imageFrame, "SinkPhotosPatch", 350f, 700f, 270f, 70f, "젖은 사진 네 장", font);
         keypadUnlockedPatch = CreatePatch(imageFrame, "KeypadUnlockedPatch", 760f, 382f, 190f, 52f, "해제됨", font);
+        enlargerLoadedPlaceholderPatch = CreatePatch(imageFrame, "EnlargerLoadedPlaceholderPatch", 420f, 420f, 560f, 150f, "확대기에 사진을 올렸다\n아직 확대하지 않았다", font);
         revealedMappingPatch = CreatePatch(imageFrame, "RevealedMappingPatch", 515f, 470f, 370f, 120f, string.Empty, font);
         revealedMappingLabel = revealedMappingPatch.GetComponentInChildren<Text>();
     }
@@ -47,6 +49,7 @@ public sealed class Room2PresentationLayers
     public bool IsComputerMemoLayerVisible => computerMemoPatch.activeSelf;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch.activeSelf;
     public bool IsRevealedMappingLayerVisible => revealedMappingPatch.activeSelf;
+    public bool IsEnlargerLoadedPlaceholderVisible => enlargerLoadedPlaceholderPatch.activeSelf;
 
     public void Refresh(Room2ViewSurface surface)
     {
@@ -58,12 +61,16 @@ public sealed class Room2PresentationLayers
         drainedSinkPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained);
         sinkPhotosPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
         keypadUnlockedPatch.SetActive(surface == Room2ViewSurface.DoorCloseup && controller.Rules.IsExitUnlocked);
-        revealedMappingPatch.SetActive(surface == Room2ViewSurface.EnlargerReveal && !string.IsNullOrEmpty(ActiveMappingLabel));
+        enlargerLoadedPlaceholderPatch.SetActive(surface == Room2ViewSurface.EnlargerReveal &&
+            controller.EnlargerWorkspace.CanEnlarge && (library == null || library.EnlargerLoadedPresentation() == null));
+        revealedMappingPatch.SetActive(surface == Room2ViewSurface.EnlargerReveal &&
+            controller.EnlargerWorkspace.IsMagnified && !string.IsNullOrEmpty(ActiveMappingLabel));
     }
 
     public void RefreshActiveMapping()
     {
-        if (controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
+        if (controller.EnlargerWorkspace.IsMagnified &&
+            controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo) &&
             controller.Rules.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal))
             ActiveMappingLabel = reveal.HiddenMark + "=" + reveal.VisibleNumber;
         else

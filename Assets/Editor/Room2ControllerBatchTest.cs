@@ -136,8 +136,9 @@ public static class Room2ControllerBatchTest
         AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto3, Room2HiddenMark.Z, 3, "Z=3");
         AssertPhotoMapping(controller, inventory, InventoryItemType.SinkPhoto4, Room2HiddenMark.W, 4, "W=4");
         Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto1, Room2ItemUseTarget.Enlarger) ==
-                    ItemUseResult.AlreadyComplete,
-            "Repeated photo 1 use did not preserve hidden mark X mapping state.");
+                    ItemUseResult.Success && !controller.EnlargerWorkspace.IsMagnified &&
+                    controller.EnlargeLoadedPhoto() == Room2ActionResult.AlreadyComplete,
+            "Repeated photo 1 insertion did not reset presentation while preserving idempotent reveal truth.");
         Require(controller.CollectRightOldPhotoPiece() == Room2ActionResult.Success &&
                     inventory.HasItem(InventoryItemType.RightOldPhotoFragment),
             "Right old-photo fragment was not added.");
@@ -167,16 +168,23 @@ public static class Room2ControllerBatchTest
             "Setup could not drain sink.");
         Require(controller.CollectSinkPhotos() == Room2ActionResult.Success, "Setup could not collect numbered photos.");
         Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto2, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success &&
-                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2,
-            "Direct photo drop did not open the matching controller-owned photo result workspace.");
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2 &&
+                controller.EnlargerWorkspace.IsPhotoLoaded && !controller.EnlargerWorkspace.IsMagnified &&
+                !controller.Rules.IsPhotoRevealed(Room2SinkPhoto.Photo2),
+            "Direct photo drop did not open the matching controller-owned loaded photo workspace without reveal.");
+        Require(!controller.TryGetPhotoMapping(InventoryItemType.SinkPhoto2, out _),
+            "Photo mapping leaked before the explicit enlarge action.");
+        Require(controller.EnlargeLoadedPhoto() == Room2ActionResult.Success &&
+                controller.EnlargerWorkspace.IsMagnified && controller.Rules.IsPhotoRevealed(Room2SinkPhoto.Photo2),
+            "Explicit enlarge did not reveal the loaded photo through Rules.");
         Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto3, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success &&
-                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo3,
-            "Workspace replacement did not update the controller-owned photo result without leaving the subsystem.");
-        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto2, Room2ItemUseTarget.Enlarger) == ItemUseResult.AlreadyComplete &&
-                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2,
-            "Re-drop/reinspection was not deterministic for already revealed numbered photos.");
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo3 && !controller.EnlargerWorkspace.IsMagnified,
+            "Workspace replacement did not reset to the controller-owned loaded photo state.");
+        Require(controller.UseItemOnTarget(InventoryItemType.SinkPhoto2, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success &&
+                controller.EnlargerWorkspace.Kind == Room2EnlargerWorkspaceKind.Photo2 && !controller.EnlargerWorkspace.IsMagnified,
+            "Re-dropping an already revealed numbered photo did not require enlargement again.");
         Require(controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto active) && active == Room2SinkPhoto.Photo2,
-            "Typed enlarger workspace state did not expose its numbered photo result.");
+            "Typed enlarger workspace state did not expose its numbered loaded photo.");
     }
 
     private static void TestKeypadAndOnwardEligibility()
@@ -207,8 +215,12 @@ public static class Room2ControllerBatchTest
         string expectedLabel)
     {
         Require(controller.UseItemOnTarget(photo, Room2ItemUseTarget.Enlarger) == ItemUseResult.Success,
-            "Enlarger did not reveal carried photo " + photo + ".");
+            "Enlarger did not load carried photo " + photo + ".");
         Require(inventory.HasItem(photo), "Enlarger consumed photo " + photo + ".");
+        Require(!controller.TryGetPhotoMapping(photo, out _),
+            "Enlarger revealed mapping before explicit enlargement for " + photo + ".");
+        Require(controller.EnlargeLoadedPhoto() == Room2ActionResult.Success,
+            "Explicit enlarge did not reveal carried photo " + photo + ".");
         Require(controller.TryGetPhotoMapping(photo, out int mapping) && mapping == expectedMapping,
             "Revealed visible number was unavailable for reinspection on " + photo + ".");
         Require(controller.TryGetPhotoReveal(photo, out Room2PhotoReveal reveal) &&

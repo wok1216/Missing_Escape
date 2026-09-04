@@ -29,7 +29,7 @@ internal sealed class Room3EvidenceFlow
     private Text interviewNoticeText;
     private Text mirrorEvidenceText;
     private Text faceMatchText;
-    private bool ownsNoticePresentationOverride;
+    private bool ownsInventoryPresentationOverrides;
 
     public Room3EvidenceFlow(
         Room3GameController controller,
@@ -106,7 +106,19 @@ internal sealed class Room3EvidenceFlow
                 "이 방에서 확인한 면담 날짜 단서 문서다.",
                 "작성일: 2019-05-17\n실제 면담일: 2019-05-20",
                 InventoryCardAction.Read));
-        ownsNoticePresentationOverride = true;
+        inventory.SetPresentationOverride(host.PresentationOwner, InventoryItemType.PhotoFragment,
+            new InventoryItemPresentation(
+                "오래된 사진 조각 1",
+                "오래된 단체사진의 왼쪽 조각이다.",
+                "오른쪽 사진 조각과 조합할 수 있다.",
+                InventoryCardAction.Combine));
+        inventory.SetPresentationOverride(host.PresentationOwner, InventoryItemType.RightOldPhotoFragment,
+            new InventoryItemPresentation(
+                "오래된 사진 조각 2",
+                "오래된 단체사진의 오른쪽 조각이다.",
+                "왼쪽 사진 조각과 조합할 수 있다.",
+                InventoryCardAction.Combine));
+        ownsInventoryPresentationOverrides = true;
     }
 
     public void HandleInventoryItemUsed(InventoryItemType itemType)
@@ -120,12 +132,16 @@ internal sealed class Room3EvidenceFlow
 
     public void ClearInventoryPresentationPolicy()
     {
-        if (!ownsNoticePresentationOverride)
+        if (!ownsInventoryPresentationOverrides)
             return;
 
         if (inventory != null)
+        {
             inventory.ClearPresentationOverride(host.PresentationOwner, InventoryItemType.StudentInterviewNotice);
-        ownsNoticePresentationOverride = false;
+            inventory.ClearPresentationOverride(host.PresentationOwner, InventoryItemType.PhotoFragment);
+            inventory.ClearPresentationOverride(host.PresentationOwner, InventoryItemType.RightOldPhotoFragment);
+        }
+        ownsInventoryPresentationOverrides = false;
     }
 
     public void Refresh(Room3ViewSurface currentSurface)
@@ -137,8 +153,8 @@ internal sealed class Room3EvidenceFlow
 
     public void OpenTissueModal()
     {
-        fieldChoiceModal.Bind("깨끗한 휴지", "커피 테이블 위에 깨끗한 휴지가 놓여 있다.",
-            "확인한다", () => { host.ShowMessage("거울을 닦는 데 쓸 수 있을 만큼 깨끗한 휴지다."); host.CloseFieldModal(); },
+        fieldChoiceModal.Bind("각티슈", "커피 테이블 위에 각티슈가 놓여 있다.",
+            "확인한다", () => { host.ShowMessage("거울을 닦는 데 쓸 수 있는 각티슈다."); host.CloseFieldModal(); },
             "획득한다", () => { Room3ControllerActionResult result = controller.AcquireTissue(); ShowTissueAcquireResult(result); host.CloseFieldModal(); host.RefreshView(); },
             "취소", host.CloseFieldModal);
         fieldChoiceModal.Open();
@@ -191,6 +207,29 @@ internal sealed class Room3EvidenceFlow
         host.RefreshHotspots();
     }
 
+    public void OpenActivityAlbumCutoutModal()
+    {
+        if (controller == null || !controller.Rules.IsCutOutDiscovered)
+        {
+            host.ShowMessage("앨범을 더 조사해야 빈 사진 자리를 확인할 수 있다.");
+            return;
+        }
+
+        string description = "사진이 있어야 할 빈 자리가 드러나 있다.";
+        if (controller.Rules.IsCombinedPhotoPlaced)
+            description = "빈 자리에 이미 완성된 사진이 맞춰져 있다.";
+        else if (controller.Rules.IsCombinedPhotoCreated || controller.HasCombinedOldPhoto)
+            description = "완성한 오래된 사진을 이 빈 자리에 끌어 놓으면 될 것 같다.";
+        else if (!controller.HasItem(InventoryItemType.PhotoFragment) || !controller.HasItem(InventoryItemType.RightOldPhotoFragment))
+            description = "사진이 있어야 할 빈 자리다. 맞는 오래된 사진 조각 두 장이 모두 필요하다.";
+
+        fieldChoiceModal.BindTwoActions("앨범의 빈 사진 자리", description,
+            "확인한다", () => { ShowAlbumCutoutInspectMessage(); host.CloseFieldModal(); },
+            "취소", host.CloseFieldModal);
+        fieldChoiceModal.Open();
+        host.RefreshHotspots();
+    }
+
     public void OpenMirrorModal()
     {
         bool cleaned = controller != null && controller.Rules.IsMirrorCleaned;
@@ -210,7 +249,7 @@ internal sealed class Room3EvidenceFlow
         SetOverlay(activityAlbumEarnedText, albumVisible, "2014 축제 준비위원회\n행사일 2014.09.21");
         SetOverlay(activityAlbumCutoutText, albumVisible && !placed, "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다.");
         SetOverlay(completedPhotoText, placed, "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.");
-        SetOverlay(gazeClueText, inspected, "다섯 사람의 시선(왼쪽부터): ← ↑ ↓ → ←");
+        SetOverlay(gazeClueText, inspected, "다섯 사람의 시선(왼쪽부터): ↑ ↓ ← ↓ →");
         RefreshFaceMatchOverlay(currentSurface);
     }
 
@@ -237,9 +276,9 @@ internal sealed class Room3EvidenceFlow
     private void ShowTissueAcquireResult(Room3ControllerActionResult result)
     {
         if (result == Room3ControllerActionResult.Success)
-            host.ShowMessage("깨끗한 휴지를 획득했다.");
+            host.ShowMessage("각티슈를 획득했다.");
         else if (result == Room3ControllerActionResult.AlreadyComplete)
-            host.ShowMessage("이미 챙긴 휴지다.");
+            host.ShowMessage("이미 챙긴 각티슈다.");
         else if (result == Room3ControllerActionResult.InventoryRejected)
             host.ShowMessage("지금은 인벤토리에 넣을 수 없다.");
         else
@@ -268,12 +307,26 @@ internal sealed class Room3EvidenceFlow
             host.ShowMessage("지금은 앨범을 조사할 수 없다.");
     }
 
+    private void ShowAlbumCutoutInspectMessage()
+    {
+        if (controller == null)
+            host.ShowMessage("지금은 빈 사진 자리를 확인할 수 없다.");
+        else if (controller.Rules.IsCombinedPhotoPlaced)
+            host.ShowMessage("이미 완성된 사진이 끼워져 있다.");
+        else if (controller.Rules.IsCombinedPhotoCreated || controller.HasCombinedOldPhoto)
+            host.ShowMessage("완성한 오래된 사진을 빈 자리에 끌어 놓자.");
+        else if (!controller.HasItem(InventoryItemType.PhotoFragment) || !controller.HasItem(InventoryItemType.RightOldPhotoFragment))
+            host.ShowMessage("맞는 오래된 사진 조각 두 장이 모두 필요하다.");
+        else
+            host.ShowMessage("두 사진 조각을 이 자리에서 조합할 수 있을 것 같다.");
+    }
+
     private void ShowCompletedPhotoInspectResult(Room3ActionResult result)
     {
         if (result == Room3ActionResult.Success)
             host.ShowMessage(controller != null && controller.Rules.IsFaceMatchEstablished
-                ? "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ← ↑ ↓ → ← 거울 속 얼굴과 사진 속 다섯 번째 인물이 일치한다."
-                : "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ← ↑ ↓ → ←");
+                ? "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ↑ ↓ ← ↓ → 거울 속 얼굴과 사진 속 다섯 번째 인물이 일치한다."
+                : "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ↑ ↓ ← ↓ →");
         else if (result == Room3ActionResult.MissingPrerequisite)
             host.ShowMessage("아직 완성된 사진이 없다.");
         else

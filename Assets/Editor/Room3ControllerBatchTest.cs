@@ -341,10 +341,10 @@ public static class Room3ControllerBatchTest
 
     private static void SolveDirection(Room3GameController controller)
     {
-        controller.CycleDirectionLock(0, -1);
-        controller.CycleDirectionLock(2, 2);
-        controller.CycleDirectionLock(3, 1);
-        CyclingLockStepResult result = controller.CycleDirectionLock(4, -1);
+        controller.CycleDirectionLock(1, 2);
+        controller.CycleDirectionLock(2, -1);
+        controller.CycleDirectionLock(3, 2);
+        CyclingLockStepResult result = controller.CycleDirectionLock(4, 1);
         Require(result.UnlockedNow || controller.Rules.IsDrawerUnlocked, "Direction fixture did not unlock.");
     }
 

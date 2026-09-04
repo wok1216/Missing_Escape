@@ -142,14 +142,14 @@ public static class Room3RulesBatchTest
         CyclingLockStepResult wrong = rules.CycleDirectionLock(1, 1);
         Require(wrong.Status == CyclingLockStepStatus.Changed && !rules.IsDrawerUnlocked, "Wrong direction value should remain adjustable and locked.");
         Require(rules.CycleDirectionLock(1, -1).Status == CyclingLockStepStatus.Changed, "Wrong direction value should be adjustable back.");
-        Require(rules.CycleDirectionLock(0, -1).Status == CyclingLockStepStatus.Changed, "Direction position 0 should cycle Up to Left.");
-        Require(rules.CycleDirectionLock(2, 2).Status == CyclingLockStepStatus.Changed, "Direction position 2 should cycle Up to Down.");
-        Require(rules.CycleDirectionLock(3, 1).Status == CyclingLockStepStatus.Changed, "Direction position 3 should cycle Up to Right.");
-        CyclingLockStepResult unlock = rules.CycleDirectionLock(4, -1);
-        Require(unlock.Status == CyclingLockStepStatus.UnlockedNow && rules.IsDrawerUnlocked && rules.IsDirectionLockRetired, "Left/Up/Down/Right/Left must unlock and retire drawer once.");
-        RequireSequence(rules.DirectionLockValues, new[] { Room3Direction.Left, Room3Direction.Up, Room3Direction.Down, Room3Direction.Right, Room3Direction.Left }, "Direction solution values changed.");
+        Require(rules.CycleDirectionLock(1, 2).Status == CyclingLockStepStatus.Changed, "Direction position 1 should cycle Up to Down.");
+        Require(rules.CycleDirectionLock(2, -1).Status == CyclingLockStepStatus.Changed, "Direction position 2 should cycle Up to Left.");
+        Require(rules.CycleDirectionLock(3, 2).Status == CyclingLockStepStatus.Changed, "Direction position 3 should cycle Up to Down.");
+        CyclingLockStepResult unlock = rules.CycleDirectionLock(4, 1);
+        Require(unlock.Status == CyclingLockStepStatus.UnlockedNow && rules.IsDrawerUnlocked && rules.IsDirectionLockRetired, "Up/Down/Left/Down/Right must unlock and retire drawer once.");
+        RequireSequence(rules.DirectionLockValues, new[] { Room3Direction.Up, Room3Direction.Down, Room3Direction.Left, Room3Direction.Down, Room3Direction.Right }, "Direction solution values changed.");
         Require(rules.CycleDirectionLock(0, 1).Status == CyclingLockStepStatus.Retired, "Retired drawer should refuse repeats.");
-        RequireSequence(rules.DirectionLockValues, new[] { Room3Direction.Left, Room3Direction.Up, Room3Direction.Down, Room3Direction.Right, Room3Direction.Left }, "Retired drawer relocked or mutated.");
+        RequireSequence(rules.DirectionLockValues, new[] { Room3Direction.Up, Room3Direction.Down, Room3Direction.Left, Room3Direction.Down, Room3Direction.Right }, "Retired drawer relocked or mutated.");
     }
 
     private static void TestNoticeAcquisitionAndReinspection()
@@ -253,10 +253,10 @@ public static class Room3RulesBatchTest
 
     private static void SolveDirectionLock(Room3Rules rules)
     {
-        rules.CycleDirectionLock(0, -1);
-        rules.CycleDirectionLock(2, 2);
-        rules.CycleDirectionLock(3, 1);
-        rules.CycleDirectionLock(4, -1);
+        rules.CycleDirectionLock(1, 2);
+        rules.CycleDirectionLock(2, -1);
+        rules.CycleDirectionLock(3, 2);
+        rules.CycleDirectionLock(4, 1);
     }
 
     private static void RequireSequence<T>(System.Collections.Generic.IReadOnlyList<T> actual, T[] expected, string message)

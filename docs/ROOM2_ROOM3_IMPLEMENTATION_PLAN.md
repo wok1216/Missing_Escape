@@ -2,7 +2,7 @@
 
 **Status:** Historical execution plan for ROOM2. Its ROOM3 details are superseded by the approved [`ROOM3_SPEC.md`](ROOM3_SPEC.md) and [`ROOM3_DESIGN.md`](ROOM3_DESIGN.md).
 
-**ROOM3 authority rule:** do not implement ROOM3 puzzle values, source locations, asset bindings, or phase order from this document. Use `ROOM3_SPEC.md` for product behavior and `ROOM3_DESIGN.md` for implementation. In particular, the approved asset-aligned flow uses `L=액자`, `B=TV장`, `U=쿠션`, `M=잡지`, a five-position direction lock `← ↑ ↓ → ←`, and the `2014 축제 준비위원회` album. Missing final art is rough-rendered first and requested after the functional pass.
+**ROOM3 authority rule:** do not implement ROOM3 puzzle values, source locations, asset bindings, or phase order from this document. Use `ROOM3_SPEC.md` for product behavior and `ROOM3_DESIGN.md` for implementation. In particular, the approved asset-aligned flow uses `L=액자`, `B=TV장`, `U=쿠션`, `M=잡지`, a five-position direction lock `↑ ↓ ← ↓ →`, and the `2014 축제 준비위원회` album. Missing final art is rough-rendered first and requested after the functional pass.
 
 ## 1. Bound inputs
 

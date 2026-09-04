@@ -37,8 +37,8 @@ public static class Room3DirectionNoticeBatchTest
     private static void VerifyDirectionLockAndNoticePath()
     {
         Room3ImageLibrary library = ScriptableObject.CreateInstance<Room3ImageLibrary>();
-        library.rightWall = MakeSprite("right-wall-locked", Color.blue);
-        library.drawerOpen = MakeSprite("right-wall-drawer-open", Color.green);
+        library.centerWall = MakeSprite("center-wall", Color.blue);
+        library.drawerOpen = MakeSprite("center-wall-drawer-open", Color.green);
         library.directionLockBlank = MakeSprite("direction-lock-blank", Color.gray);
 
         GameObject inventoryRoot = new GameObject("Room3DirectionNotice_Inventory");
@@ -54,7 +54,7 @@ public static class Room3DirectionNoticeBatchTest
         Require(overridePresentation.Action == InventoryCardAction.Read && overridePresentation.DetailDescription.Contains("실제 면담일: 2019-05-20"),
             "ROOM3 notice presentation override was not installed with a Read action and date detail.");
 
-        Require(view.ActivateHotspot("GoRightWall"), "RightWall navigation failed.");
+        Require(view.ActivateHotspot("GoCenterWall"), "CenterWall navigation failed.");
         Require(!view.IsDirectionNoticeHotspotAvailable, "Notice hotspot was active before drawer unlock.");
         Require(view.ActivateHotspot("GoDirectionLock"), "Direction lock hotspot was not inspectable before its clue was earned.");
         Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && view.HistoryDepth == 2, "DirectionLock navigation/history failed.");
@@ -66,7 +66,7 @@ public static class Room3DirectionNoticeBatchTest
         view.GetDirectionLockNextButton(0).onClick.Invoke();
         Require(RenderedDirectionLock(view) == "→↑↑↑↑" && !controller.Rules.IsDrawerUnlocked,
             "Next button did not cycle direction position 0 independently.");
-        Require(!view.IsDrawerReleaseFeedbackVisible && !view.MessageText.Contains("← ↑ ↓ → ←") && !view.MessageText.Contains("실제 면담일"),
+        Require(!view.IsDrawerReleaseFeedbackVisible && !view.MessageText.Contains("↑ ↓ ← ↓ →") && !view.MessageText.Contains("실제 면담일"),
             "Wrong early direction attempt showed success, solution, or date leakage.");
         view.GetDirectionLockPreviousButton(0).onClick.Invoke();
         Require(RenderedDirectionLock(view) == "↑↑↑↑↑", "Previous button did not return position 0 independently.");
@@ -95,7 +95,7 @@ public static class Room3DirectionNoticeBatchTest
         SolveDirectionWithActualButtons(view);
         Require(controller.Rules.IsDrawerUnlocked && controller.Rules.IsDirectionLockRetired, "Actual direction buttons did not auto-unlock and retire.");
         Require(view.IsDrawerReleaseFeedbackVisible && view.MessageText.Contains("풀렸다"), "Drawer unlock feedback was not observable.");
-        Require(RenderedDirectionLock(view) == "←↑↓→←", "Solved direction lock did not render exact final arrows.");
+        Require(RenderedDirectionLock(view) == "↑↓←↓→", "Solved direction lock did not render exact final arrows.");
         for (int i = 0; i < 5; i++)
             Require(!view.IsDirectionLockPositionControlActive(i), "Retired direction controls remained active at position " + i + ".");
 
@@ -106,9 +106,9 @@ public static class Room3DirectionNoticeBatchTest
 
         Require(controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) == false,
             "Drawer art/domain check setup unexpectedly mutated TV-letter source state.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.RightWall, "Back did not return DirectionLock to RightWall.");
-        Require(view.CurrentBackgroundSprite == library.drawerOpen && view.IsRightWallUsingDrawerOpenArt,
-            "RightWall did not switch to drawerOpen art based on Rules.IsDrawerUnlocked.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back did not return DirectionLock to CenterWall.");
+        Require(view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallDrawerOpenLayerVisible,
+            "CenterWall did not retain its base while showing the drawer-open layer.");
         Require(!view.ActivateHotspot("GoDirectionLock"), "Retired direction lock hotspot remained manipulable.");
         Require(view.IsDirectionNoticeHotspotAvailable, "Notice field hotspot was not active after drawer unlock.");
         Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was acquired before choosing acquire.");
@@ -139,8 +139,9 @@ public static class Room3DirectionNoticeBatchTest
         Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount >= 1,
             "Acquire did not add exactly the owned StudentInterviewNotice state.");
         Require(!view.IsDirectionNoticeHotspotAvailable, "Notice field content hotspot did not hide after acquisition.");
-        Require(controller.Rules.IsDrawerUnlocked && view.CurrentSurface == Room3ViewSurface.RightWall && view.CurrentBackgroundSprite == library.drawerOpen,
-            "Drawer did not remain open after notice acquisition.");
+        Require(controller.Rules.IsDrawerUnlocked && view.CurrentSurface == Room3ViewSurface.CenterWall &&
+                view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallDrawerOpenLayerVisible,
+            "Drawer did not remain visibly open on CenterWall after notice acquisition.");
         int countAfterAcquire = inventory.ItemCount;
         Require(controller.AcquireNotice() == Room3ControllerActionResult.AlreadyComplete && inventory.ItemCount == countAfterAcquire,
             "Repeat notice acquire duplicated inventory or state.");
@@ -151,12 +152,12 @@ public static class Room3DirectionNoticeBatchTest
         Require(view.IsInterviewNoticeDateTextVisible && view.InterviewNoticeText.Contains("작성일: 2019-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2019-05-20"),
             "InterviewNotice surface did not show exact distinct creation/interview dates.");
         Require(!view.InterviewNoticeText.Contains("ROOM4"), "Notice surface introduced forbidden ROOM4 implication.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.RightWall, "Back from notice surface failed.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back from notice surface failed.");
 
         Require(inventory.AddItemOnce(InventoryItemType.WholeNewspaper, null), "Could not add unrelated read item.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.WholeNewspaper), "Could not open unrelated item card.");
         inventory.ConfirmCard();
-        Require(unrelatedItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.RightWall,
+        Require(unrelatedItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.CenterWall,
             "Unrelated ItemUsed was not normal or affected ROOM3 notice surface.");
 
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open owned notice inventory card.");
@@ -167,7 +168,7 @@ public static class Room3DirectionNoticeBatchTest
         Require(noticeItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice),
             "Notice inventory Read did not emit ItemUsed, open surface, or preserve ownership.");
         Require(view.IsInterviewNoticeDateTextVisible, "Notice inventory Read opened without date text.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.RightWall, "Back after inventory notice read failed.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back after inventory notice read failed.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not reopen notice card for repeated read.");
         inventory.ConfirmCard();
         Require(noticeItemUsedCount == 2 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount == countAfterAcquire + 1,
@@ -196,9 +197,12 @@ public static class Room3DirectionNoticeBatchTest
 
     private static void SolveDirectionWithActualButtons(Room3View view)
     {
-        view.GetDirectionLockPreviousButton(0).onClick.Invoke();
+        view.GetDirectionLockNextButton(1).onClick.Invoke();
+        view.GetDirectionLockNextButton(1).onClick.Invoke();
+        view.GetDirectionLockNextButton(2).onClick.Invoke();
         view.GetDirectionLockNextButton(3).onClick.Invoke();
-        view.GetDirectionLockPreviousButton(4).onClick.Invoke();
+        view.GetDirectionLockNextButton(3).onClick.Invoke();
+        view.GetDirectionLockNextButton(4).onClick.Invoke();
     }
 
     private static string RenderedDirectionLock(Room3View view)

@@ -47,13 +47,16 @@ public static class Room3PlayablePathBatchTest
         AcquireLetter(view, "GoCoffeeTable", "MagazineSource", "LetterMHotspot", InventoryItemType.Room3LetterM);
 
         ReturnToOverview(view);
-        Require(view.ActivateHotspot("GoCoffeeTable") && view.ActivateHotspot("GoLetterBoard"), "Could not reach letter board through hotspots.");
-        Vector2 boardDrop = CenterOf(viewRoot.transform, "Hotspot_LetterBoard_LetterBoardDropTarget");
+        Require(view.ActivateHotspot("GoCoffeeTable") && view.CurrentSurface == Room3ViewSurface.CoffeeTable,
+            "Could not reach the stable coffee-table puzzle surface.");
+        Vector2 boardDrop = CenterOf(viewRoot.transform, "Hotspot_CoffeeTable_LetterBoardDropTarget");
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterL, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterB, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterU, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterM, boardDrop);
         Require(controller.Rules.IsBoardComplete && view.BoardProgressText == "ALBUM", "Actual ordered letter drops did not complete ALBUM.");
+        Require(view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.IsCoffeeTableBoardProgressLayerVisible,
+            "Completed puzzle-board overlay was not reflected on the stable coffee table.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoCenterWall"), "Could not reach center wall for cabinet lock.");
@@ -65,18 +68,19 @@ public static class Room3PlayablePathBatchTest
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsCutOutDiscovered, "Album investigation did not discover cut-out.");
 
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.PhotoFragment), "Could not open left old-photo card.");
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.RightOldPhotoFragment), "Could not combine old-photo cards.");
-        Require(inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Old-photo pieces were not replaced by combined photo.");
+        Require(inventory.OpenCardForOwnedItem(InventoryItemType.PhotoFragment), "Could not open an old-photo fragment card.");
+        Require(inventory.CurrentCardPresentation.Action == InventoryCardAction.Combine, "Old-photo fragment card did not expose the inventory combine action.");
+        inventory.UseCardItem();
+        Require(inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Explicit inventory action did not replace both old-photo pieces with the combined photo.");
         Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumCutoutDropTarget");
         DropInventoryItem(view, inventory, InventoryItemType.CombinedOldPhoto, cutoutDrop);
         Require(controller.Rules.IsCombinedPhotoPlaced && !inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Combined photo was not consumed into cut-out.");
         Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Could not inspect completed photo.");
         view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsGazeAvailable && view.GazeClueText.Contains("← ↑ ↓ → ←"), "Detailed photo inspection did not reveal gaze clue.");
+        Require(controller.Rules.IsGazeAvailable && view.GazeClueText.Contains("↑ ↓ ← ↓ →"), "Detailed photo inspection did not reveal gaze clue.");
 
         ReturnToOverview(view);
-        Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoDirectionLock"), "Could not reach direction lock.");
+        Require(view.ActivateHotspot("GoCenterWall") && view.ActivateHotspot("GoDirectionLock"), "Could not reach direction lock on the center-wall drawer.");
         SolveDirection(view);
         Require(controller.Rules.IsDrawerUnlocked, "Actual direction buttons did not unlock drawer.");
         Require(view.NavigateBack() && view.ActivateHotspot("DirectionNoticeHotspot"), "Could not open earned notice.");
@@ -90,15 +94,16 @@ public static class Room3PlayablePathBatchTest
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach calendar.");
         Require(view.CurrentCalendarValue == new Room3CalendarValue(2019, 5, 17) && !controller.Rules.IsExitOpen,
             "Creation-date calendar did not remain closed.");
-        view.GetCalendarNextButton(2).onClick.Invoke();
-        view.GetCalendarNextButton(2).onClick.Invoke();
+        view.GetCalendarNextButton(6).onClick.Invoke();
+        view.GetCalendarNextButton(7).onClick.Invoke();
+        view.GetCalendarNextButton(7).onClick.Invoke();
         Require(!controller.Rules.IsExitOpen, "Wrong calendar date opened exit.");
-        view.GetCalendarNextButton(2).onClick.Invoke();
+        view.GetCalendarNextButton(7).onClick.Invoke();
         Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue == new Room3CalendarValue(2019, 5, 20),
             "Actual calendar buttons did not auto-open exit on interview date.");
 
         ReturnToOverview(view);
-        Require(view.ActivateHotspot("GoExitDoor") && view.ActivateHotspot("UseExitDoor"), "Could not use open exit through hotspots.");
+        Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("UseExitDoor"), "Could not use the open exit directly on RightWall.");
         Require(controller.Rules.IsExitUsed && view.WasExitCompletionObserved && view.MessageText == "ROOM3 완료. ROOM4 전환 지점입니다.",
             "Playable path did not end at the ROOM4 transition placeholder.");
         int itemCountAfterCompletion = inventory.ItemCount;
@@ -134,11 +139,12 @@ public static class Room3PlayablePathBatchTest
 
     private static void SolveDirection(Room3View view)
     {
-        view.GetDirectionLockPreviousButton(0).onClick.Invoke();
-        view.GetDirectionLockNextButton(2).onClick.Invoke();
-        view.GetDirectionLockNextButton(2).onClick.Invoke();
+        view.GetDirectionLockNextButton(1).onClick.Invoke();
+        view.GetDirectionLockNextButton(1).onClick.Invoke();
+        view.GetDirectionLockPreviousButton(2).onClick.Invoke();
         view.GetDirectionLockNextButton(3).onClick.Invoke();
-        view.GetDirectionLockPreviousButton(4).onClick.Invoke();
+        view.GetDirectionLockNextButton(3).onClick.Invoke();
+        view.GetDirectionLockNextButton(4).onClick.Invoke();
     }
 
     private static void ReturnToOverview(Room3View view)

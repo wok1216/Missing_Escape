@@ -530,14 +530,48 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
 
     public void UseCardItem()
     {
-        if (!IsCardOpen || !HasValidCardIndex ||
-            CurrentCardPresentation.Action != InventoryCardAction.Use ||
-            CurrentCardType != InventoryItemType.Phone)
+        if (!IsCardOpen || !HasValidCardIndex)
             return;
 
+        InventoryItemPresentation presentation = CurrentCardPresentation;
         InventoryItemType type = CurrentCardType;
+        if (presentation.Action == InventoryCardAction.Combine && TryGetPhotoFragmentCounterpart(type, out InventoryItemType counterpart))
+        {
+            InventoryCombinationResult result = TryApplyCombinationPolicies(type, counterpart);
+            if (result.IsSuccess)
+            {
+                Debug.Log($"인벤토리에서 아이템을 조합했습니다: {result.ReplacementType}", this);
+                ItemCombined?.Invoke(result.ReplacementType);
+            }
+            else if (cardDescription != null)
+            {
+                cardDescription.text = "다른 사진 조각을 소지하고 앨범의 빈 사진 자리를 먼저 확인해야 한다.";
+            }
+            return;
+        }
+
+        if (presentation.Action != InventoryCardAction.Use || type != InventoryItemType.Phone)
+            return;
+
         Close();
         ItemUsed?.Invoke(type);
+    }
+
+    private static bool TryGetPhotoFragmentCounterpart(InventoryItemType type, out InventoryItemType counterpart)
+    {
+        if (type == InventoryItemType.PhotoFragment)
+        {
+            counterpart = InventoryItemType.RightOldPhotoFragment;
+            return true;
+        }
+        if (type == InventoryItemType.RightOldPhotoFragment)
+        {
+            counterpart = InventoryItemType.PhotoFragment;
+            return true;
+        }
+
+        counterpart = default(InventoryItemType);
+        return false;
     }
 
     public void CancelCard()
@@ -1051,7 +1085,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         cardDetail.text = presentation.DetailDescription;
         cardDetail.gameObject.SetActive(detailOpen);
         confirmButtonRect.gameObject.SetActive(cardOpen);
-        useButtonRect.gameObject.SetActive(cardOpen && presentation.Action == InventoryCardAction.Use);
+        bool showSecondaryAction = cardOpen &&
+            (presentation.Action == InventoryCardAction.Use || presentation.Action == InventoryCardAction.Combine);
+        useButtonRect.gameObject.SetActive(showSecondaryAction);
+        Text secondaryActionLabel = useButtonRect.GetComponentInChildren<Text>();
+        if (secondaryActionLabel != null)
+            secondaryActionLabel.text = presentation.Action == InventoryCardAction.Combine ? "조합" : "사용";
         cancelButtonRect.gameObject.SetActive(cardOpen);
         backButtonRect.gameObject.SetActive(detailOpen);
     }

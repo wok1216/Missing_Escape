@@ -38,6 +38,8 @@ public static class Room2ImageLibraryBuilder
         library.enlargerCloseupBeforeUse = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_closeup_before_use.png");
         library.enlargerReveal = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_reveal.png");
         library.enlargedEmptyFloorBase = library.enlargerReveal;
+        library.enlargerPhotoLoaded = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo_loaded.png");
+        library.enlargerPhotoMagnified = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo_magnified.png");
         library.enlargedPhoto1Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo1_result.png");
         library.enlargedPhoto2Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo2_result.png");
         library.enlargedPhoto3Result = Load("Assets/Art/Room2/Views/Sink/room2_enlarger_photo3_result.png");

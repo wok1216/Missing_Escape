@@ -32,6 +32,12 @@ public sealed class Room3ImageLibrary : ScriptableObject
     public Sprite letterBoardALBU;
     public Sprite letterBoardALBUM;
 
+    [Header("Coffee-table board progression layers")]
+    public Sprite coffeeTableBoardAL;
+    public Sprite coffeeTableBoardALB;
+    public Sprite coffeeTableBoardALBU;
+    public Sprite coffeeTableBoardALBUM;
+
     [Header("Blank controls")]
     public Sprite cabinetLetterLockBlank;
     public Sprite directionLockBlank;
@@ -56,7 +62,9 @@ public sealed class Room3ImageLibrary : ScriptableObject
     public Sprite successFeedback;
     public Sprite refusalFeedback;
 
-    public bool IsTissueRawReferenceUnsuitableForLiveItemRendering => tissueRawWhiteBackgroundReference != null;
+    public Sprite CenterWallDrawerOpen => drawerOpen;
+
+    public bool HasTissueBoxSprite => tissueRawWhiteBackgroundReference != null;
 
     public bool HasSuppliedBaseSurfaces => overview != null && leftWall != null && centerWall != null &&
         rightWall != null && coffeeTable != null;
@@ -86,7 +94,7 @@ public sealed class Room3ImageLibrary : ScriptableObject
             case InventoryItemType.Room3LetterU: return letterULayer;
             case InventoryItemType.Room3LetterM: return letterMLayer;
             case InventoryItemType.CombinedOldPhoto: return combinedOldPhotoItem;
-            case InventoryItemType.CleanTissue: return null;
+            case InventoryItemType.CleanTissue: return tissueRawWhiteBackgroundReference;
             case InventoryItemType.StudentInterviewNotice: return studentInterviewNotice;
             default: return null;
         }

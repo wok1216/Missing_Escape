@@ -85,8 +85,8 @@ public static class Room3CabinetAlbumBatchTest
         Require(!controller.Rules.IsBoardComplete && controller.Rules.IsCabinetUnlocked, "Board completion and cabinet unlock were not separate facts.");
 
         Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back did not return CabinetLock to CenterWall.");
-        Require(view.CurrentBackgroundSprite == library.cabinetOpen && view.IsCenterWallUsingUnlockedCabinetArt,
-            "CenterWall did not switch to unlocked cabinet art from Rules.IsCabinetUnlocked.");
+        Require(view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallCabinetOpenLayerVisible,
+            "CenterWall did not retain its base while showing the cabinet-open layer.");
         Require(!view.ActivateHotspot("GoCabinetLock"), "Retired cabinet lock hotspot remained manipulable.");
         Require(view.IsAlbumHotspotAvailable, "Album hotspot was not active after cabinet unlock.");
 

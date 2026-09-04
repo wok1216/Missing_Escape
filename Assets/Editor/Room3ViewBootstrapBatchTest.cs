@@ -78,13 +78,17 @@ public static class Room3ViewBootstrapBatchTest
         Require(library.letterBoardA != null && library.letterBoardAL != null && library.letterBoardALB != null &&
                 library.letterBoardALBU != null && library.letterBoardALBUM != null,
             "ROOM3 LetterBoard progression art was not bound.");
+        Require(library.coffeeTableBoardAL != null && library.coffeeTableBoardALB != null &&
+                library.coffeeTableBoardALBU != null && library.coffeeTableBoardALBUM != null,
+            "ROOM3 coffee-table board progression overlays were not bound.");
         Require(library.cabinetOpen != null && library.drawerOpen != null && library.activityAlbumEmpty != null &&
                 library.activityAlbumPhotoPlaced != null && library.combinedOldPhotoItem != null,
             "ROOM3 state/control/item assets were not bound.");
-        Require(library.tissueRawWhiteBackgroundReference != null && library.InventorySpriteFor(InventoryItemType.CleanTissue) == null,
-            "ROOM3 tissue raw reference must be stored but not used as live item art.");
-        Require(library.cleanMirror == null && library.studentInterviewNotice == null && library.openExit == null,
-            "ROOM3 missing-final-art hooks should remain null placeholders.");
+        Require(library.tissueRawWhiteBackgroundReference != null && library.InventorySpriteFor(InventoryItemType.CleanTissue) == library.tissueRawWhiteBackgroundReference,
+            "ROOM3 tissue-box sprite was not mapped into live item presentation.");
+        Require(library.cleanMirror != null, "ROOM3 cleaned-mirror face art was not bound.");
+        Require(library.studentInterviewNotice == null && library.openExit == null,
+            "ROOM3 remaining missing-final-art hooks should stay null placeholders.");
 
         Sprite[] forbidden =
         {
@@ -121,6 +125,7 @@ public static class Room3ViewBootstrapBatchTest
         Require(view.CurrentSurface == expectedSurface && view.HistoryDepth == 1,
             "Hotspot callback did not navigate to " + expectedSurface);
         Require(view.CurrentBackgroundSprite == expectedSprite, "Background did not switch for " + expectedSurface);
+        Require(string.IsNullOrEmpty(view.ContextHintText), "Persistent context sentence remained on " + expectedSurface + ".");
         Button back = view.GetBackButton();
         Require(back != null && back.gameObject.activeInHierarchy, "Back button was not active after detail navigation.");
         back.onClick.Invoke();
@@ -154,14 +159,12 @@ public static class Room3ViewBootstrapBatchTest
             "Back button did not restore Overview after repaired mirror path.");
 
         Require(view.ActivateHotspot("GoCoffeeTable"), "Could not navigate to CoffeeTable for repaired hotspots.");
-        RequireRectClose(PixelRect(view.GetHotspotRect("GoLetterBoard")), new Rect(455f, 300f, 520f, 430f), "GoLetterBoard CoffeeTable geometry");
+        RequireRectClose(PixelRect(view.GetHotspotRect("LetterBoardDropTarget")), new Rect(436f, 256f, 664f, 512f), "LetterBoardDropTarget CoffeeTable geometry");
         RequireRectClose(PixelRect(view.GetHotspotRect("TissueHotspot")), new Rect(230f, 285f, 190f, 290f), "TissueHotspot CoffeeTable geometry");
-        Require(view.ActivateHotspot("GoLetterBoard") && view.CurrentSurface == Room3ViewSurface.LetterBoard && view.HistoryDepth == 2,
-            "CoffeeTable letter board hotspot did not navigate with history.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.HistoryDepth == 1,
-            "Back button did not restore CoffeeTable from LetterBoard.");
+        Require(!ContainsHotspot(view.ActiveHotspotIds, "GoLetterBoard") && view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.HistoryDepth == 1,
+            "CoffeeTable retained obsolete LetterBoard navigation instead of the stable puzzle surface.");
         Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.Overview && view.HistoryDepth == 0,
-            "Back button did not restore Overview after repaired board path.");
+            "Back button did not restore Overview after the coffee-table puzzle surface.");
     }
 
     private static void VerifyNoRemovedReturnHotspots(Room3View view, IEnumerable<string> removedIds)

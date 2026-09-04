@@ -106,7 +106,7 @@ Use explicit typed state instead of stringly progress facts.
 | Place combined photo | Cut-out discovered; combined carried | Remove combined item; placed = true; completed photo available | Separate piece/wrong item/wrong target -> no mutation |
 | Inspect completed photo | Combined photo placed | Completed photo inspected = true; gaze clue inspectable; if mirror evidence already inspected, face-match established | Before placed -> no gaze solution |
 | Change direction lock | Drawer not unlocked and target not retired | Shared `CyclingLock` advances/reverses one position; auto-evaluates | Retired/unlocked -> ignored/refused without relock |
-| Direction lock reaches `←↑↓→←` | Exact five-position value | Drawer unlocked = true; direction target retired = true; unlock feedback event | Any other value remains adjustable |
+| Direction lock reaches `↑↓←↓→` | Exact five-position value | Drawer unlocked = true; direction target retired = true; unlock feedback event | Any other value remains adjustable |
 | Collect notice | Drawer unlocked; not already acquired | Add notice once; notice acquired = true | Locked -> `MissingPrerequisite`; duplicate -> `AlreadyComplete` |
 | Collect tissue | Tissue not already acquired/consumed | Add tissue once; tissue acquired = true | Duplicate -> `AlreadyComplete` |
 | Use tissue on mirror | Owns tissue; mirror not cleaned | Remove tissue; tissue consumed = true; mirror cleaned = true | Wrong target or missing tissue -> no mutation |
@@ -241,7 +241,7 @@ Design-owned concrete choices:
 Design-owned concrete choices:
 
 - Candidate pool/order: use the same directional order everywhere: `Up, Right, Down, Left`.
-- Five-position solution: `Left, Up, Down, Right, Left` (`← ↑ ↓ → ←`), matching the supplied five-slot lock and the five-person left-to-right gaze clue.
+- Five-position solution: `Up, Down, Left, Down, Right` (`↑ ↓ ← ↓ →`), matching the supplied five-slot lock and the five-person left-to-right gaze clue.
 - Initial value: `Up, Up, Up, Up, Up` (deterministic and not solution).
 - Controls: the same vertical drag/swipe plus upper/lower click fallback as the cabinet lock.
 - Evaluation, feedback, and retired behavior match the cabinet adapter but report `DrawerUnlockedNow`.
@@ -296,7 +296,7 @@ Clear the override on destroy, following ROOM2's phone override pattern. Do not 
 
 Bind supplied art from `Assets/Art/Room3/` where available:
 
-- Stable surfaces and state views: `Views/Overview`, `LeftWall`, `CenterWall`, `RightWall`, `CoffeeTable`, `LetterBoard`, `Album`, and `Locks`.
+- Stable surfaces and state views: `Views/Overview`, `LeftWall`, `CenterWall`, `RightWall`, `CoffeeTable`, `Album`, and `Locks`. Letter placement is performed directly on the stable `CoffeeTable` base; `LetterBoard` is retained only as a compatibility enum/source-art grouping, not a player navigation surface.
 - Source state views: frame→`L` and cushion→`U` under `LeftWall`; TV compartment→`B` under `RightWall`; magazine→`M` under `CoffeeTable`.
 - Board progression: supplied `A`, `AL`, `ALB`, `ALBU`, and `ALBUM` whole-surface variants.
 - Runtime controls use the blank five-position cabinet lock, blank five-position direction lock, and blank calendar backgrounds; glyphs remain Controller/View-owned overlays.
@@ -325,7 +325,7 @@ Refusals must be observable but not revealing. Use stable message categories:
 - Locked object: `잠겨 있다.`
 - Calendar wrong date: no success feedback; optionally `아직 문은 열리지 않는다.`
 
-Do not show hidden answer strings before the player has earned them. `ALBUM`, `← ↑ ↓ → ←`, and the actual interview date may appear only through their earned surfaces/items or controls set by the player.
+Do not show hidden answer strings before the player has earned them. `ALBUM`, `↑ ↓ ← ↓ →`, and the actual interview date may appear only through their earned surfaces/items or controls set by the player.
 
 ## 15. Test strategy
 
@@ -377,7 +377,7 @@ Manual QA should capture visible evidence, not success logs alone:
 - Cabinet lock has exactly nine candidates per position, initial `CDERC`, and no full alphabet.
 - Album title/page/cut-out identity, post-discovery photo combination, and sink-photo refusal.
 - Direction clue absent before completed photo and present after completed photo inspection.
-- The five-position direction lock reaches `←↑↓→←`, auto-unlocks, and retires.
+- The five-position direction lock reaches `↑↓←↓→`, auto-unlocks, and retires.
 - Notice dates are labeled distinctly and reinspectable.
 - Mirror branch works in both orders and does not gate exit.
 - Calendar creation date stays closed; actual date opens exit automatically.
@@ -428,7 +428,7 @@ Standalone placeholder behavior: when exit is open and used, show `ROOM3 완료.
 | §6.2 Cabinet lock | Shared cycling lock, nine candidates, decoys `C/D/E/R`, initial `CDERC`, auto-unlock/retire |
 | §6.3 Album discovery | Cabinet-unlocked album surface sets cut-out discovered and reinspection facts |
 | §6.4 Old photos | ROOM3-owned combination policy gated by cut-out discovery; sink photos rejected; placement consumes combined item only |
-| §6.5 Gaze clue | Completed-photo inspection exposes the five-person left-to-right sequence `← ↑ ↓ → ←` and remains reinspectable |
+| §6.5 Gaze clue | Completed-photo inspection exposes the five-person left-to-right sequence `↑ ↓ ← ↓ →` and remains reinspectable |
 | §6.6 Direction lock | Second cycling-lock adapter with five positions, initial `↑↑↑↑↑`, auto-unlock/retire |
 | §6.7 Notice | `StudentInterviewNotice` one-time inventory item with ROOM3-scoped readable presentation |
 | §6.8 Mirror | Separate cleaned/evidence/photo/match facts support either branch order and non-gating exit |

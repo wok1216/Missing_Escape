@@ -20,7 +20,7 @@ public static class Room3ImageLibraryBuilder
         library.leftWall = Load("Assets/Art/Room3/Views/LeftWall/room3_left_wall_default.png");
         library.centerWall = Load("Assets/Art/Room3/Views/CenterWall/room3_center_wall_default.png");
         library.rightWall = Load("Assets/Art/Room3/Views/RightWall/room3_right_wall_default.png");
-        library.coffeeTable = Load("Assets/Art/Room3/Views/CoffeeTable/room3_coffee_table_with_props.png");
+        library.coffeeTable = Load("Assets/Art/Room3/Views/CoffeeTable/room3_coffee_table_default.png");
 
         library.leftWallWithoutInteractables = Load("Assets/Art/Room3/Views/LeftWall/room3_left_wall_without_interactables.png");
         library.leftWallLRevealed = Load("Assets/Art/Room3/Views/LeftWall/room3_left_wall_l_revealed.png");
@@ -42,6 +42,11 @@ public static class Room3ImageLibraryBuilder
         library.letterBoardALBU = Load("Assets/Art/Room3/Views/LetterBoard/room3_letter_board_albu.png");
         library.letterBoardALBUM = Load("Assets/Art/Room3/Views/LetterBoard/room3_letter_board_album.png");
 
+        library.coffeeTableBoardAL = Load("Assets/Art/Room3/Layers/CoffeeTable/room3_coffee_table_board_al.png");
+        library.coffeeTableBoardALB = Load("Assets/Art/Room3/Layers/CoffeeTable/room3_coffee_table_board_alb.png");
+        library.coffeeTableBoardALBU = Load("Assets/Art/Room3/Layers/CoffeeTable/room3_coffee_table_board_albu.png");
+        library.coffeeTableBoardALBUM = Load("Assets/Art/Room3/Layers/CoffeeTable/room3_coffee_table_board_album.png");
+
         library.cabinetLetterLockBlank = Load("Assets/Art/Room3/Views/Locks/room3_cabinet_letter_lock_blank.png");
         library.directionLockBlank = Load("Assets/Art/Room3/Views/Locks/room3_direction_lock_blank.png");
         library.calendarBlank = Load("Assets/Art/Room3/Views/Locks/room3_calendar_blank.png");
@@ -53,9 +58,9 @@ public static class Room3ImageLibraryBuilder
         library.activityAlbumPhotoPlaced = Load("Assets/Art/Room3/Views/Album/room3_activity_album_photo_placed.png");
 
         library.combinedOldPhotoItem = Load("Assets/Art/Room3/Items/room3_combined_old_photo.png");
-        library.tissueRawWhiteBackgroundReference = Load("Assets/Art/Room3/Items/room3_tissue_raw_white_background.png");
+        library.tissueRawWhiteBackgroundReference = Load("Assets/Art/Room3/Items/room3_tissue_box.png");
 
-        library.cleanMirror = null;
+        library.cleanMirror = Load("Assets/Art/Room3/Views/Mirror/room3_mirror_clean_face.png");
         library.studentInterviewNotice = null;
         library.openExit = null;
         library.successFeedback = null;
