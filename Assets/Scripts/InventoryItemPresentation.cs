@@ -120,6 +120,24 @@ public static class InventoryItemPresentationCatalog
                     "작성일과 실제 면담일이 적힌 학생 면담 안내문이다.",
                     "작성일은 2019-05-17이고, 실제 면담일은 2019-05-20로 적혀 있다.",
                     InventoryCardAction.Read);
+            case InventoryItemType.InterviewRecord:
+                return new InventoryItemPresentation(
+                    "면담 기록",
+                    "5번 방에서 발견한 학생 면담 기록이다.",
+                    "학생들의 면담 내용과 사물함 단서를 대조할 수 있는 기록이다.",
+                    InventoryCardAction.Inspect);
+            case InventoryItemType.BetrayalNote:
+                return new InventoryItemPresentation(
+                    "구겨진 쪽지",
+                    "도윤의 사물함에서 발견한 쪽지다.",
+                    "민준에게 죄를 뒤집어씌우려 한 정황이 적혀 있다.",
+                    InventoryCardAction.Inspect);
+            case InventoryItemType.StudentId:
+                return new InventoryItemPresentation(
+                    "김민준 학생증",
+                    "민준의 사물함에서 발견한 학생증이다.",
+                    "사진과 이름을 다른 단서와 대조할 수 있다.",
+                    InventoryCardAction.Inspect);
             default:
                 string fallbackName = type.ToString();
                 return new InventoryItemPresentation(

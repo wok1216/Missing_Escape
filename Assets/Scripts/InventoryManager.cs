@@ -25,7 +25,10 @@ public enum InventoryItemType
     Room3LetterM,
     CombinedOldPhoto,
     CleanTissue,
-    StudentInterviewNotice
+    StudentInterviewNotice,
+    InterviewRecord,
+    BetrayalNote,
+    StudentId
 }
 
 // Inventory must claim pointer-down before room views evaluate the same frame.
@@ -55,6 +58,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
     public event Action<InventoryItemType> ItemAdded;
     public event Action<InventoryItemType> ItemCombined;
     public event Action<InventoryItemType> ItemUsed;
+    // ROOM1/5 compatibility name. Both event surfaces intentionally share one activation stream.
+    public event Action<InventoryItemType> ItemActivated
+    {
+        add => ItemUsed += value;
+        remove => ItemUsed -= value;
+    }
     public event Action<InventoryItemType, Vector2> ItemDragReleased;
 
     [Header("완성 신문 설정 (비워두면 이름으로 자동 탐색)")]
@@ -106,6 +115,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
     public bool IsCardOpen => IsOpen && cardOpen && !detailOpen;
     public bool IsDetailOpen => IsOpen && detailOpen;
+    public bool IsItemPreviewOpen => IsCardOpen || IsDetailOpen;
     public bool IsHoverVisible => IsOpen && hoverVisible;
     public bool ConsumedPointerDownThisFrame => consumedPointerDownFrame == Time.frameCount;
     public bool IsDraggingItem => itemDragActive;
@@ -498,6 +508,27 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         DismissTransientPresentation();
     }
 
+    public void OpenInventory() => Open();
+
+    public void CloseInventory() => Close();
+
+    public bool PreviewItem(InventoryItemType type) => OpenCardForOwnedItem(type);
+
+    public bool OpenItem(InventoryItemType type)
+    {
+        if (!OpenCardForOwnedItem(type))
+            return false;
+
+        InventoryItemPresentation presentation = CurrentCardPresentation;
+        if (presentation.Action == InventoryCardAction.Use)
+            UseCardItem();
+        else
+            ConfirmCard();
+        return true;
+    }
+
+    public void CloseItemPreview() => CancelCard();
+
     public bool OpenCardForOwnedItem(InventoryItemType type)
     {
         int index = items.FindIndex(entry => entry.type == type);
@@ -662,6 +693,8 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             return false;
         return AddItem(type, sprite);
     }
+
+    public bool RemoveItem(InventoryItemType type) => TryRemoveItem(type);
 
     public bool TryRemoveItem(InventoryItemType type)
     {

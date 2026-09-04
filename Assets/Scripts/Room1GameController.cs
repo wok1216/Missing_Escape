@@ -6,14 +6,7 @@ public class Room1GameController : MonoBehaviour
     public static Room1GameController Instance { get; private set; }
 
     public bool NewspaperRead { get; private set; }
-    public bool LeftDrawerOpen { get; private set; }
-    public bool RightDrawerOpen { get; private set; }
-
-    /// <summary>
-    /// Compatibility state for the right drawer that contains the USB.
-    /// This is not a shared state for both Desk drawers.
-    /// </summary>
-    public bool DrawerOpened => RightDrawerOpen;
+    public bool DrawerOpened { get; private set; }
     public bool PhoneUnlocked { get; private set; }
     public bool DoorUnlocked { get; private set; }
     public bool RoomCleared { get; private set; }
@@ -22,11 +15,14 @@ public class Room1GameController : MonoBehaviour
     public bool NewspaperCollected => inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
     public bool PhotoFragmentCollected => inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
 
-    private const string PhonePassword = "0004";
+    private const string PhonePassword = "5711";
+    private const string DoorPassword = "736";
+    private const float RoomDurationSeconds = 12f * 60f;
 
     private InventoryManager inventory;
     private IRoom1View roomUI;
     private Room1ImageLibrary imageLibrary;
+    private RoomCountdownTimer countdownTimer;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInHorrorRoom()
@@ -56,7 +52,7 @@ public class Room1GameController : MonoBehaviour
     {
         inventory = InventoryManager.GetOrCreate();
         inventory.ItemCombined += HandleItemCombined;
-        inventory.ItemUsed += HandleItemUsed;
+        inventory.ItemActivated += HandleItemActivated;
 
         HideOriginalWorldItem("Torn_newspaper");
         HideOriginalWorldItem("Torn_piece");
@@ -79,6 +75,9 @@ public class Room1GameController : MonoBehaviour
             Debug.LogWarning("1번 방 이미지 라이브러리가 없어 기존 도형 프로토타입을 표시합니다.", this);
         }
 
+        countdownTimer = gameObject.AddComponent<RoomCountdownTimer>();
+        countdownTimer.Initialize(RoomDurationSeconds, HandleTimeExpired, RestartRoom);
+
         Debug.Log("1번 방 시작: 신문과 휴대전화 단서를 확인하고 USB를 챙겨 출구를 해결하세요.", this);
     }
 
@@ -87,7 +86,7 @@ public class Room1GameController : MonoBehaviour
         if (inventory != null)
         {
             inventory.ItemCombined -= HandleItemCombined;
-            inventory.ItemUsed -= HandleItemUsed;
+            inventory.ItemActivated -= HandleItemActivated;
         }
 
         if (Instance == this)
@@ -122,96 +121,56 @@ public class Room1GameController : MonoBehaviour
 
     public void InspectDesk()
     {
-        ShowMessage(RightDrawerOpen
-            ? "열린 오른쪽 서랍 안에서 USB가 보인다."
-            : "낡은 책상이다. 양쪽 첫 번째 서랍을 살펴볼 수 있다.");
+        ShowMessage(DrawerOpened
+            ? "열린 서랍 안에서 휴대전화가 보인다."
+            : "낡은 책상이다. 가운데 서랍이 잠겨 있다.");
     }
 
-    /// <summary>
-    /// Opens the right/USB drawer for compatibility with existing ROOM1 callers.
-    /// </summary>
     public void OpenDrawer()
     {
-        if (RightDrawerOpen)
+        if (DrawerOpened)
         {
-            ShowMessage("오른쪽 서랍은 이미 열려 있다.");
+            ShowMessage("서랍은 이미 열려 있다.");
             return;
         }
 
-        RightDrawerOpen = true;
+        DrawerOpened = true;
         roomUI.SetDrawerOpened(true);
-        ShowMessage("오른쪽 서랍을 열었다. 안에 USB가 있다.");
-        Debug.Log("1번 방 진행: 오른쪽 서랍 열림", this);
-    }
-
-    public void ToggleLeftDrawer()
-    {
-        LeftDrawerOpen = !LeftDrawerOpen;
-        ShowMessage(LeftDrawerOpen ? "왼쪽 서랍을 열었다." : "왼쪽 서랍을 닫았다.");
-    }
-
-    public void ToggleRightDrawer()
-    {
-        RightDrawerOpen = !RightDrawerOpen;
-        roomUI.SetDrawerOpened(RightDrawerOpen);
-        ShowMessage(RightDrawerOpen ? "오른쪽 서랍을 열었다." : "오른쪽 서랍을 닫았다.");
-    }
-
-    public Room1FieldItemAcquisitionResult AcquirePhone()
-    {
-        return AcquireRoomItem(InventoryItemType.Phone,
-            imageLibrary != null ? imageLibrary.phoneItem : null);
-    }
-
-    public Room1FieldItemAcquisitionResult AcquireUsb()
-    {
-        return AcquireRoomItem(InventoryItemType.USB,
-            imageLibrary != null ? imageLibrary.usbItem : null);
-    }
-
-    public Room1FieldItemAcquisitionResult AcquireNewspaper()
-    {
-        return AcquireRoomItem(InventoryItemType.Newspaper,
-            imageLibrary != null ? imageLibrary.newspaperItem : null);
-    }
-
-    public Room1FieldItemAcquisitionResult AcquirePhotoFragment()
-    {
-        return AcquireRoomItem(InventoryItemType.PhotoFragment,
-            imageLibrary != null ? imageLibrary.photoFragmentItem : null);
+        ShowMessage("서랍을 열었다. 안에 USB가 있다.");
+        Debug.Log("1번 방 진행: 서랍 열림", this);
     }
 
     public void OpenPhone()
     {
-        ReportAcquisition(AcquirePhone(), "휴대전화");
+        CollectRoomItem(InventoryItemType.Phone, imageLibrary != null ? imageLibrary.phoneItem : null,
+            "휴대전화");
+
         roomUI.ShowPhone(PhoneUnlocked);
     }
 
-    public Room1FieldItemAcquisitionResult CollectUsb()
+    public void CollectUsb()
     {
-        Room1FieldItemAcquisitionResult result = AcquireUsb();
-        ReportAcquisition(result, "USB");
-        return result;
+        CollectRoomItem(InventoryItemType.USB, imageLibrary != null ? imageLibrary.usbItem : null, "USB");
     }
 
     public void CollectPhotoFragment()
     {
-        ReportAcquisition(AcquirePhotoFragment(), "오래된 단체사진의 왼쪽 조각");
-        ShowMessage("흐릿한 오래된 단체사진의 왼쪽 조각이다. 다음 방에서도 필요할 것 같다.");
+        CollectRoomItem(InventoryItemType.PhotoFragment,
+            imageLibrary != null ? imageLibrary.photoFragmentItem : null, "오래된 사진 조각");
     }
 
     public bool SubmitPhonePassword(string enteredPassword)
     {
         if (enteredPassword != PhonePassword)
         {
-            ShowMessage("비밀번호가 틀렸다. 힌트는 ‘사라진 사람의 수’다.");
+            ShowMessage("비밀번호가 틀렸다. 잠금화면의 힌트대로 To Do List를 다시 살펴보자.");
             return false;
         }
 
         if (!PhoneUnlocked)
         {
             PhoneUnlocked = true;
-            Debug.Log("1번 방 진행: 휴대전화 암호 0004 해제", this);
+            Debug.Log("1번 방 진행: 휴대전화 암호 5711 해제", this);
         }
 
         roomUI.ShowPhoneHome();
@@ -238,6 +197,25 @@ public class Room1GameController : MonoBehaviour
         Debug.Log("1번 방 진행: 출입문 잠금 해제", this);
     }
 
+    public bool SubmitDoorPassword(string enteredPassword)
+    {
+        if (enteredPassword != DoorPassword)
+        {
+            ShowMessage("문 비밀번호가 틀렸다. 휴대전화 갤러리의 격자 힌트를 다시 확인하자.");
+            return false;
+        }
+
+        if (!DoorUnlocked)
+        {
+            DoorUnlocked = true;
+            roomUI.SetDoorUnlocked(true);
+            Debug.Log("1번 방 진행: 문 비밀번호 736 해제", this);
+        }
+
+        ShowMessage("전자 잠금장치에 초록불이 들어왔다. 이제 문을 열 수 있다.");
+        return true;
+    }
+
     public void TryExitRoom()
     {
         if (!DoorUnlocked)
@@ -248,7 +226,7 @@ public class Room1GameController : MonoBehaviour
 
         if (!PhoneCollected || !UsbCollected || !NewspaperCollected || !PhotoFragmentCollected)
         {
-            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문, 오래된 단체사진의 왼쪽 조각을 모두 챙겨야 한다.");
+            ShowMessage("다음 방으로 가기 전에 휴대전화, USB, 신문, 사진 조각을 모두 챙겨야 한다.");
             return;
         }
 
@@ -256,13 +234,15 @@ public class Room1GameController : MonoBehaviour
             return;
 
         RoomCleared = true;
+        countdownTimer?.StopTimer();
         roomUI.ShowRoomClear();
         Debug.Log("1번 방 클리어!", this);
     }
 
     public void ReadNewspaper()
     {
-        ReportAcquisition(AcquireNewspaper(), "신문");
+        CollectRoomItem(InventoryItemType.Newspaper,
+            imageLibrary != null ? imageLibrary.newspaperItem : null, "신문");
         NewspaperRead = true;
         roomUI.ShowNewspaper();
         Debug.Log("1번 방 단서 확인: 실종자는 총 4명", this);
@@ -276,31 +256,18 @@ public class Room1GameController : MonoBehaviour
         roomUI.ShowMessage("신문이 완성됐다. 완성된 신문 칸을 한 번 더 눌러 내용을 읽자.");
     }
 
-    private void HandleItemUsed(InventoryItemType type)
+    private void HandleItemActivated(InventoryItemType type)
     {
-        switch (type)
-        {
-            case InventoryItemType.WholeNewspaper:
-            case InventoryItemType.Newspaper:
-                ReadNewspaper();
-                break;
-            case InventoryItemType.Phone:
-                roomUI.ShowPhone(PhoneUnlocked);
-                break;
-            case InventoryItemType.USB:
-                ShowMessage("ROOM 1에서 찾은 USB다. 다음 방의 컴퓨터에 연결할 수 있을 것 같다.");
-                break;
-        }
+        if (type == InventoryItemType.Phone)
+            roomUI.ShowPhone(PhoneUnlocked);
     }
 
-    private Room1FieldItemAcquisitionResult AcquireRoomItem(InventoryItemType type, Sprite sprite)
+    private void CollectRoomItem(InventoryItemType type, Sprite sprite, string itemName)
     {
-        return Room1FieldItemAcquisition.Acquire(inventory, type, sprite);
-    }
+        if (inventory.HasItem(type))
+            return;
 
-    private void ReportAcquisition(Room1FieldItemAcquisitionResult result, string itemName)
-    {
-        if (result != Room1FieldItemAcquisitionResult.Acquired)
+        if (!inventory.AddItem(type, sprite))
             return;
 
         roomUI.ShowMessage($"{itemName}을(를) 인벤토리에 넣었다.");
@@ -310,6 +277,29 @@ public class Room1GameController : MonoBehaviour
     private void ShowMessage(string message)
     {
         roomUI.ShowMessage(message);
+    }
+
+    private void HandleTimeExpired()
+    {
+        roomUI.ShowMessage("12분이 모두 지났다. 1번 방을 다시 시작해야 한다.");
+        Debug.LogWarning("1번 방 실패: 제한 시간 종료", this);
+    }
+
+    private void RestartRoom()
+    {
+        if (inventory != null)
+        {
+            inventory.RemoveItem(InventoryItemType.TornNewspaper);
+            inventory.RemoveItem(InventoryItemType.TornPiece);
+            inventory.RemoveItem(InventoryItemType.WholeNewspaper);
+            inventory.RemoveItem(InventoryItemType.Phone);
+            inventory.RemoveItem(InventoryItemType.USB);
+            inventory.RemoveItem(InventoryItemType.Newspaper);
+            inventory.RemoveItem(InventoryItemType.PhotoFragment);
+            inventory.CloseInventory();
+        }
+
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     private static Sprite FindSceneSprite(string objectName)

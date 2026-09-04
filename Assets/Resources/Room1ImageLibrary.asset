@@ -32,7 +32,7 @@ MonoBehaviour:
   phoneItem: {fileID: 5570546218572048820, guid: fd0e970ad1be341979881baffe5c0cd3, type: 3}
   usbItem: {fileID: 8909960197485554810, guid: 01aa82fd582cf4bb19272ca66127ba94, type: 3}
   newspaperItem: {fileID: -1495813766169178574, guid: c8a66ebcb4d004e7792817fb49815268, type: 3}
-  photoFragmentItem: {fileID: 0}
+  photoFragmentItem: {fileID: -802338972582001604, guid: cb0782915bc854ffd9685dc3bb894209, type: 3}
   hiddenOverview: {fileID: 0}
   hiddenDesk: {fileID: 0}
   hiddenRightWall: {fileID: 0}

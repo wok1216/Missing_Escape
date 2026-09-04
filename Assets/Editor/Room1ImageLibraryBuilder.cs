@@ -51,6 +51,9 @@ public static class Room1ImageLibraryBuilder
         library.phoneItem = FindRoomSprite("핸드폰_잠금화면", "/1번방/0831 누끼/");
         library.usbItem = FindRoomSprite("USB", "/1번방/0831 누끼/");
         library.newspaperItem = FindRoomSprite("신문", "/1번방/0831 누끼/");
+        library.photoFragmentItem = FindRoomSprite("사진조각", "/1번방/0831 누끼/");
+        if (library.photoFragmentItem == null)
+            library.photoFragmentItem = FindRoomSprite("사진 조각", "/1번방/0831 누끼/");
 
         // 이 이미지들은 없어도 게임이 실행됩니다. 기본 이미지와 같은 크기의 투명 PNG에
         // 숨길 글자나 그림만 그린 뒤 아래 이름으로 저장하면 돋보기 안에서만 나타납니다.

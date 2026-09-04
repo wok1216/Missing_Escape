@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b15e6f7a8b9c4a01bd2e1234567890ab, type: 3}
+  m_Name: RoomTimerSettings
+  m_EditorClassIdentifier: Assembly-CSharp::RoomTimerSettings
+  anchoredPosition: {x: -100, y: -16}
+  size: {x: 476, y: 132}
+  panelColor: {r: 0.20784314, g: 0.20392157, b: 0.20392157, a: 0.7411765}
+  gaugeSprite: {fileID: 6594783713717988702, guid: 6d52731769eaf4907bf71ae18882021b, type: 3}
+  walkingFrames:
+  - {fileID: -7456436937399625624, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  - {fileID: -3745509763177205866, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  - {fileID: 2651809622522689372, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  - {fileID: 7142324047173823583, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  - {fileID: -1848773595277940594, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  - {fileID: 6887855219773153921, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
+  gaugeOpacity: 0.62
+  gaugeHorizontalMargin: 10
+  trackLeft: 42
+  trackRight: 457
+  trackY: -7
+  trackHeight: 34
+  redBarColor: {r: 0.78, g: 0.035, b: 0.05, a: 0.9}
+  walkerSize: {x: 42, y: 78}
+  walkerY: 7
+  animationFramesPerSecond: 8
