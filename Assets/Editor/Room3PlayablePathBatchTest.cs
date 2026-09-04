@@ -47,7 +47,7 @@ public static class Room3PlayablePathBatchTest
         AcquireLetter(view, "GoCoffeeTable", "MagazineSource", "LetterMHotspot", InventoryItemType.Room3LetterM);
 
         ReturnToOverview(view);
-        Require(view.ActivateHotspot("GoCenterWall") && view.ActivateHotspot("GoLetterBoard"), "Could not reach letter board through hotspots.");
+        Require(view.ActivateHotspot("GoCoffeeTable") && view.ActivateHotspot("GoLetterBoard"), "Could not reach letter board through hotspots.");
         Vector2 boardDrop = CenterOf(viewRoot.transform, "Hotspot_LetterBoard_LetterBoardDropTarget");
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterL, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterB, boardDrop);
@@ -55,7 +55,8 @@ public static class Room3PlayablePathBatchTest
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterM, boardDrop);
         Require(controller.Rules.IsBoardComplete && view.BoardProgressText == "ALBUM", "Actual ordered letter drops did not complete ALBUM.");
 
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Could not return to center wall.");
+        ReturnToOverview(view);
+        Require(view.ActivateHotspot("GoCenterWall"), "Could not reach center wall for cabinet lock.");
         Require(view.ActivateHotspot("GoCabinetLock"), "Could not open cabinet lock; active=" + string.Join(",", view.ActiveHotspotIds) + "; retired=" + controller.Rules.IsCabinetLockRetired + "; modal=" + view.IsFieldModalOpen + ".");
         SolveCabinet(view);
         Require(controller.Rules.IsCabinetUnlocked, "Actual cabinet buttons did not unlock ALBUM lock.");

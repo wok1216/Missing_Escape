@@ -11,6 +11,7 @@ public sealed class FieldChoiceModal
     private readonly Button[] buttons = new Button[3];
     private readonly Text[] buttonLabels = new Text[3];
     private readonly Action[] actions = new Action[3];
+    private readonly Vector2[] defaultButtonPositions = new Vector2[3];
     private readonly bool buttonsInvokeCallbacks;
 
     public FieldChoiceModal(RectTransform parent, Font font)
@@ -69,6 +70,7 @@ public sealed class FieldChoiceModal
 
         for (int i = 0; i < 3; i++)
         {
+            defaultButtonPositions[i] = buttonPositions[i];
             buttons[i] = CreateButton(panel, buttonNames[i], buttonPositions[i], buttonSize, font);
             buttonLabels[i] = buttons[i].GetComponentInChildren<Text>();
         }
@@ -85,6 +87,24 @@ public sealed class FieldChoiceModal
     public string Title => titleText != null ? titleText.text : string.Empty;
     public string Description => descriptionText != null ? descriptionText.text : string.Empty;
 
+    public void BindTwoActions(
+        string title,
+        string description,
+        string firstLabel,
+        Action firstAction,
+        string secondLabel,
+        Action secondAction)
+    {
+        titleText.text = title ?? string.Empty;
+        descriptionText.text = description ?? string.Empty;
+        SetButtonVisible(0, true, new Vector2(-110f, -80f));
+        SetButtonVisible(1, true, new Vector2(110f, -80f));
+        SetButtonVisible(2, false, defaultButtonPositions[2]);
+        RebindButton(0, firstLabel, firstAction);
+        RebindButton(1, secondLabel, secondAction);
+        RebindButton(2, string.Empty, null);
+    }
+
     public void Bind(
         string title,
         string description,
@@ -97,6 +117,8 @@ public sealed class FieldChoiceModal
     {
         titleText.text = title ?? string.Empty;
         descriptionText.text = description ?? string.Empty;
+        for (int i = 0; i < 3; i++)
+            SetButtonVisible(i, true, defaultButtonPositions[i]);
         RebindButton(0, firstLabel, firstAction);
         RebindButton(1, secondLabel, secondAction);
         RebindButton(2, thirdLabel, thirdAction);
@@ -122,6 +144,8 @@ public sealed class FieldChoiceModal
     public void InvokeAction(int index)
     {
         ValidateIndex(index);
+        if (!IsActionVisible(index))
+            return;
         if (buttonsInvokeCallbacks)
             buttons[index].onClick.Invoke();
         else
@@ -132,6 +156,19 @@ public sealed class FieldChoiceModal
     {
         ValidateIndex(index);
         return buttons[index].GetComponent<RectTransform>();
+    }
+
+    public bool IsActionVisible(int index)
+    {
+        ValidateIndex(index);
+        return IsOpen && buttons[index] != null && buttons[index].gameObject.activeSelf;
+    }
+
+    private void SetButtonVisible(int index, bool visible, Vector2 position)
+    {
+        RectTransform rect = buttons[index].GetComponent<RectTransform>();
+        rect.anchoredPosition = position;
+        buttons[index].gameObject.SetActive(visible);
     }
 
     private void RebindButton(int index, string label, Action action)

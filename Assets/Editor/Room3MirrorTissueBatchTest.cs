@@ -97,7 +97,7 @@ public static class Room3MirrorTissueBatchTest
     private static void VerifyMirrorNavigationTargetDragAndEvidence()
     {
         Room3ImageLibrary library = ScriptableObject.CreateInstance<Room3ImageLibrary>();
-        library.leftWall = MakeSprite("left-wall", Color.blue);
+        library.centerWall = MakeSprite("center-wall", Color.blue);
         GameObject inventoryRoot = new GameObject("Room3Mirror_DragInventory");
         GameObject viewRoot = new GameObject("Room3Mirror_DragView");
         InventoryManager inventory = inventoryRoot.AddComponent<InventoryManager>();
@@ -106,13 +106,13 @@ public static class Room3MirrorTissueBatchTest
         Room3View view = viewRoot.AddComponent<Room3View>();
         view.Initialize(controller, inventory, library);
 
-        Require(view.RequestNavigate(Room3ViewSurface.LeftWall), "Could not navigate to left wall.");
+        Require(view.RequestNavigate(Room3ViewSurface.CenterWall), "Could not navigate to center wall.");
         int historyBeforeMirror = view.HistoryDepth;
         Require(view.ActivateHotspot("GoMirror") && view.CurrentSurface == Room3ViewSurface.Mirror && view.HistoryDepth == historyBeforeMirror + 1,
             "Mirror hotspot did not navigate with contextual history.");
         Require(view.IsMirrorDirtyPlaceholderVisible && view.IsMirrorTargetActive && view.IsMirrorEvidenceHotspotAvailable,
             "Dirty mirror placeholder/target/evidence hotspot state is wrong.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.LeftWall, "Back from mirror did not return to left wall.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back from mirror did not return to center wall.");
         view.Navigate(Room3ViewSurface.Mirror);
 
         Vector2 mirrorDrop = CenterOf(viewRoot.transform, "Hotspot_Mirror_MirrorCleaningDropTarget");

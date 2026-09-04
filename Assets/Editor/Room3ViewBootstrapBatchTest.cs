@@ -56,6 +56,7 @@ public static class Room3ViewBootstrapBatchTest
             "ROOM3 Overview did not use the bound Overview Sprite.");
 
         ExerciseActualNavigationButtons(view, library);
+        VerifyRoom3NavigationHotspotRepairs(view);
         VerifyRepeatedInitializationIsIdempotent(bootstrap, view, library);
         VerifyNullArtPlaceholderShell();
         VerifyModalBlocksRaycasts(view);
@@ -126,6 +127,55 @@ public static class Room3ViewBootstrapBatchTest
         Require(view.CurrentSurface == Room3ViewSurface.Overview && view.HistoryDepth == 0,
             "Back callback did not restore Overview/history.");
         Require(view.CurrentBackgroundSprite == library.overview, "Back did not restore Overview Sprite.");
+    }
+
+    private static void VerifyRoom3NavigationHotspotRepairs(Room3View view)
+    {
+        string[] removedReturnIds =
+        {
+            "LeftToOverview", "CenterToOverview", "RightToOverview", "CoffeeToOverview",
+            "LetterBoardToCenter", "CabinetLockToCenter", "ActivityAlbumToCenter",
+            "DirectionLockToRight", "InterviewNoticeToRight", "MirrorToLeft",
+            "CalendarToRight", "ExitDoorToOverview"
+        };
+
+        VerifyNoRemovedReturnHotspots(view, removedReturnIds);
+        Require(view.ActivateHotspot("GoCenterWall"), "Could not navigate to CenterWall for repaired hotspots.");
+        VerifyNoRemovedReturnHotspots(view, removedReturnIds);
+        RequireRectClose(PixelRect(view.GetHotspotRect("GoMirror")), new Rect(920f, 270f, 320f, 370f), "GoMirror CenterWall geometry");
+        RequireRectClose(PixelRect(view.GetHotspotRect("GoCabinetLock")), new Rect(195f, 240f, 410f, 680f), "GoCabinetLock CenterWall geometry");
+        Require(!ContainsHotspot(view.ActiveHotspotIds, "GoLetterBoard"), "GoLetterBoard remained active on CenterWall instead of CoffeeTable.");
+        Require(view.ActivateHotspot("GoMirror") && view.CurrentSurface == Room3ViewSurface.Mirror && view.HistoryDepth == 2,
+            "CenterWall mirror hotspot did not navigate with history.");
+        VerifyNoRemovedReturnHotspots(view, removedReturnIds);
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall && view.HistoryDepth == 1,
+            "Back button did not restore CenterWall from Mirror.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.Overview && view.HistoryDepth == 0,
+            "Back button did not restore Overview after repaired mirror path.");
+
+        Require(view.ActivateHotspot("GoCoffeeTable"), "Could not navigate to CoffeeTable for repaired hotspots.");
+        RequireRectClose(PixelRect(view.GetHotspotRect("GoLetterBoard")), new Rect(455f, 300f, 520f, 430f), "GoLetterBoard CoffeeTable geometry");
+        RequireRectClose(PixelRect(view.GetHotspotRect("TissueHotspot")), new Rect(230f, 285f, 190f, 290f), "TissueHotspot CoffeeTable geometry");
+        Require(view.ActivateHotspot("GoLetterBoard") && view.CurrentSurface == Room3ViewSurface.LetterBoard && view.HistoryDepth == 2,
+            "CoffeeTable letter board hotspot did not navigate with history.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.HistoryDepth == 1,
+            "Back button did not restore CoffeeTable from LetterBoard.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.Overview && view.HistoryDepth == 0,
+            "Back button did not restore Overview after repaired board path.");
+    }
+
+    private static void VerifyNoRemovedReturnHotspots(Room3View view, IEnumerable<string> removedIds)
+    {
+        foreach (string id in removedIds)
+            Require(view.GetHotspotButton(id) == null, "Removed transparent return hotspot is still registered: " + id);
+    }
+
+    private static bool ContainsHotspot(IEnumerable<string> ids, string expected)
+    {
+        foreach (string id in ids)
+            if (id == expected)
+                return true;
+        return false;
     }
 
     private static void VerifyRepeatedInitializationIsIdempotent(Room3Bootstrap bootstrap, Room3View view, Room3ImageLibrary library)
@@ -201,6 +251,21 @@ public static class Room3ViewBootstrapBatchTest
         Room3Bootstrap.SeedRoom2CarryoverForStandaloneStart(nonEmpty, Resources.Load<Room1ImageLibrary>("Room1ImageLibrary"));
         Require(nonEmpty.Count == 1 && nonEmpty.HasItem(InventoryItemType.Phone),
             "ROOM3 standalone seed silently filled a non-empty inventory.");
+    }
+
+    private static Rect PixelRect(RectTransform rect)
+    {
+        if (rect == null)
+            return Rect.zero;
+        return new Rect(rect.anchorMin.x * 1536f, (1f - rect.anchorMax.y) * 1024f,
+            (rect.anchorMax.x - rect.anchorMin.x) * 1536f, (rect.anchorMax.y - rect.anchorMin.y) * 1024f);
+    }
+
+    private static void RequireRectClose(Rect actual, Rect expected, string label)
+    {
+        Require(Mathf.Abs(actual.x - expected.x) <= .5f && Mathf.Abs(actual.y - expected.y) <= .5f &&
+                Mathf.Abs(actual.width - expected.width) <= .5f && Mathf.Abs(actual.height - expected.height) <= .5f,
+            label + " expected " + expected + " but was " + actual + ".");
     }
 
     private static int CountNamed(string name)

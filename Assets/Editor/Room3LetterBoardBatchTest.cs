@@ -57,7 +57,7 @@ public static class Room3LetterBoardBatchTest
 
         Require(view.ActivateHotspot("PictureFrameSource"), "Picture frame source hotspot did not open modal.");
         Require(view.IsFieldModalOpen && view.FieldModalBlocksRaycasts, "Source modal did not block raycasts.");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "움직인다" && view.GetFieldModalActionLabel(2) == "취소",
+        Require(view.VisibleFieldModalActionCount == 3 && view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "움직인다" && view.GetFieldModalActionLabel(2) == "취소",
             "Picture frame source modal labels were not exact.");
         Require(!view.ActivateHotspot("SofaCushionSource"), "Modal allowed unrelated source hotspot behind it.");
         view.InvokeFieldModalAction(0);
@@ -84,6 +84,20 @@ public static class Room3LetterBoardBatchTest
         Require(inventory.HasItem(InventoryItemType.Room3LetterL) && inventory.HasItem(InventoryItemType.Room3LetterB) &&
                 inventory.HasItem(InventoryItemType.Room3LetterU) && inventory.HasItem(InventoryItemType.Room3LetterM),
             "Explicit letter acquisition did not add each distinct letter once.");
+
+        GameObject revisitRoot = new GameObject("Room3LetterSources_RevisitView");
+        Room3View revisit = revisitRoot.AddComponent<Room3View>();
+        revisit.Initialize(controller, null, null);
+        Require(revisit.RequestNavigate(Room3ViewSurface.LeftWall), "Could not revisit left wall.");
+        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.SofaCushion), new Rect(752f, 550f, 204f, 183f), "Stable revisited cushion pose");
+        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.SofaCushion) - 352f) <= .5f,
+            "Stable revisited cushion rotation did not preserve -8 degrees.");
+        ReturnToOverview(revisit);
+        Require(revisit.RequestNavigate(Room3ViewSurface.CoffeeTable), "Could not revisit coffee table.");
+        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.CoffeeTableMagazine), new Rect(1014f, 434f, 258f, 305f), "Stable revisited magazine pose");
+        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.CoffeeTableMagazine) - 8f) <= .5f,
+            "Stable revisited magazine rotation did not preserve 8 degrees.");
+        UnityEngine.Object.DestroyImmediate(revisitRoot);
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
     }
@@ -114,6 +128,16 @@ public static class Room3LetterBoardBatchTest
         Require(view.IsLetterLayerVisible(letter), "Revealed letter layer was not visible for " + letter + ".");
         Require(!inventory.HasItem(item), "Source action auto-acquired letter " + letter + ".");
 
+        Require(view.ActivateHotspot(sourceHotspot), "Opened source modal did not reopen as inspect/cancel only: " + sourceHotspot);
+        Require(view.VisibleFieldModalActionCount == 2 && view.IsFieldModalActionVisible(0) && view.IsFieldModalActionVisible(1) && !view.IsFieldModalActionVisible(2) &&
+                view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "취소" && view.GetFieldModalActionLabel(2) == string.Empty,
+            "Opened source modal left a one-shot action or blank clickable button for " + sourceHotspot + ".");
+        view.InvokeFieldModalAction(2);
+        Require(view.IsFieldModalOpen && controller.Rules.IsSourceOpened(source), "Hidden source action/cancel control was still actionable for " + sourceHotspot + ".");
+        view.InvokeFieldModalAction(1);
+        Require(!view.IsFieldModalOpen && view.CurrentSurface == sourceSurfaceBefore && view.HistoryDepth == sourceHistoryBefore,
+            "Two-action opened source cancel changed surface/history for " + sourceHotspot + ".");
+
         Room3ViewSurface letterSurfaceBefore = view.CurrentSurface;
         int letterHistoryBefore = view.HistoryDepth;
         Require(view.ActivateHotspot(letterHotspot), "Letter hotspot did not open acquisition modal: " + letterHotspot);
@@ -135,6 +159,20 @@ public static class Room3LetterBoardBatchTest
                 "Opened picture frame target angle was not approximately 12 degrees.");
             Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
                 "Picture frame presentation check changed Rules authority.");
+        }
+        else if (source == Room3LetterSource.SofaCushion)
+        {
+            Require(view.IsSourceLayerVisible(source), "Opened cushion was hidden instead of moved.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(752f, 550f, 204f, 183f), "Opened cushion target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-8f)) <= .5f,
+                "Opened cushion target angle was not approximately -8 degrees.");
+        }
+        else if (source == Room3LetterSource.CoffeeTableMagazine)
+        {
+            Require(view.IsSourceLayerVisible(source), "Opened magazine was hidden instead of moved.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(1014f, 434f, 258f, 305f), "Opened magazine target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - 8f) <= .5f,
+                "Opened magazine target angle was not approximately 8 degrees.");
         }
         else
         {
@@ -159,6 +197,8 @@ public static class Room3LetterBoardBatchTest
             Room3LetterSource.TvCabinetCompartment, new Rect(430f, 668f, 185f, 190f));
         VerifyGeometryPair(view, Room3ViewSurface.CoffeeTable, "MagazineSource", new Rect(994f, 244f, 298f, 345f),
             Room3LetterSource.CoffeeTableMagazine, new Rect(1014f, 264f, 258f, 305f));
+        NavigateDirect(view, Room3ViewSurface.CoffeeTable);
+        RequireRectClose(PixelRect(view.GetHotspotRect("GoLetterBoard")), new Rect(455f, 300f, 520f, 430f), "GoLetterBoard hotspot geometry");
 
         OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.LeftWall, "PictureFrameSource", "LetterLHotspot",
             Room3LetterSource.PictureFrame, Room3BoardLetter.L, new Rect(780f, 175f, 150f, 165f), new Rect(800f, 195f, 110f, 125f));
@@ -206,10 +246,16 @@ public static class Room3LetterBoardBatchTest
 
     private static void NavigateDirect(Room3View view, Room3ViewSurface surface)
     {
-        while (view.CurrentSurface != Room3ViewSurface.Overview && view.HistoryDepth > 0)
-            view.NavigateBack();
+        ReturnToOverview(view);
         if (surface != Room3ViewSurface.Overview)
             Require(view.RequestNavigate(surface), "Could not navigate direct to " + surface + ".");
+    }
+
+    private static void ReturnToOverview(Room3View view)
+    {
+        while (view.CurrentSurface != Room3ViewSurface.Overview && view.HistoryDepth > 0)
+            Require(view.NavigateBack(), "Could not navigate back from " + view.CurrentSurface + ".");
+        Require(view.CurrentSurface == Room3ViewSurface.Overview, "View did not return to Overview.");
     }
 
     private static Rect PixelRect(RectTransform rect)
@@ -251,12 +297,12 @@ public static class Room3LetterBoardBatchTest
         Room3View view = viewRoot.AddComponent<Room3View>();
         view.Initialize(controller, inventory, library);
 
-        Require(view.ActivateHotspot("GoCenterWall"), "CenterWall navigation hotspot failed.");
+        Require(view.ActivateHotspot("GoCoffeeTable"), "CoffeeTable navigation hotspot failed.");
         Require(view.ActivateHotspot("GoLetterBoard"), "LetterBoard navigation hotspot failed.");
         Require(view.CurrentSurface == Room3ViewSurface.LetterBoard && view.HistoryDepth == 2, "LetterBoard navigation/history failed.");
         Require(view.CurrentBackgroundSprite == library.letterBoardA && view.CurrentLetterBoardSprite == library.letterBoardA && view.BoardProgressText == "A",
             "LetterBoard did not start with supplied A art/progress.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back did not return from LetterBoard to CenterWall.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CoffeeTable, "Back did not return from LetterBoard to CoffeeTable.");
         Require(view.ActivateHotspot("GoLetterBoard"), "Could not re-enter LetterBoard.");
 
         Vector2 boardDrop = CenterOf(viewRoot.transform, "Hotspot_LetterBoard_LetterBoardDropTarget");

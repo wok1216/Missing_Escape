@@ -65,10 +65,19 @@ public sealed class Room3LetterFlow
     public void OpenSourceModal(Room3LetterSource source)
     {
         Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
-            "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
-            GetSourceActionLabel(source), () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); closeFieldModal(); if (source == Room3LetterSource.PictureFrame && result == Room3ActionResult.Success) pictureFrameLayer.AnimateRotationTo(12f, .2f); refreshView(); },
-            "취소", closeFieldModal);
+        if (controller.Rules.IsSourceOpened(source))
+        {
+            fieldChoiceModal.BindTwoActions(GetSourceTitle(source), "이미 움직여 둔 곳이다.",
+                "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
+                "취소", closeFieldModal);
+        }
+        else
+        {
+            fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
+                "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
+                GetSourceActionLabel(source), () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); closeFieldModal(); if (result == Room3ActionResult.Success) AnimateOpenedSource(source); refreshView(); },
+                "취소", closeFieldModal);
+        }
         fieldChoiceModal.Open();
         refreshHotspots();
     }
@@ -99,9 +108,11 @@ public sealed class Room3LetterFlow
 
         pictureFrameLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
         pictureFrameLayer.SetStableRotation(frameOpened ? 12f : 0f);
-        sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && !cushionOpened, library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
+        sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
+        sofaCushionLayer.SetStablePose(cushionOpened ? -150f : 0f, 0f, cushionOpened ? -8f : 0f);
         tvCabinetLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
-        magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable && !magazineOpened, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
+        magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
+        magazineLayer.SetStablePose(0f, magazineOpened ? 170f : 0f, magazineOpened ? 8f : 0f);
         letterLLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterBLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterULayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
@@ -123,6 +134,11 @@ public sealed class Room3LetterFlow
         return LayerForSource(source).PixelRect;
     }
 
+    public Rect GetSourceLayerTargetPixelRect(Room3LetterSource source)
+    {
+        return LayerForSource(source).TargetPixelRect;
+    }
+
     public Rect GetLetterLayerPixelRect(Room3BoardLetter letter)
     {
         return LayerForLetter(letter).PixelRect;
@@ -141,6 +157,8 @@ public sealed class Room3LetterFlow
     public void Update(float deltaTime)
     {
         pictureFrameLayer.Update(deltaTime);
+        sofaCushionLayer.Update(deltaTime);
+        magazineLayer.Update(deltaTime);
     }
 
     public Sprite GetBoardSprite()
@@ -175,6 +193,22 @@ public sealed class Room3LetterFlow
     {
         Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
         return controller.Rules.IsLetterRevealed(letter) && !controller.Rules.WasLetterAcquired(letter) && !controller.Rules.IsLetterFixed(letter);
+    }
+
+    private void AnimateOpenedSource(Room3LetterSource source)
+    {
+        switch (source)
+        {
+            case Room3LetterSource.PictureFrame:
+                pictureFrameLayer.AnimatePoseTo(0f, 0f, 12f, .2f);
+                break;
+            case Room3LetterSource.SofaCushion:
+                sofaCushionLayer.AnimatePoseTo(-150f, 0f, -8f, .2f);
+                break;
+            case Room3LetterSource.CoffeeTableMagazine:
+                magazineLayer.AnimatePoseTo(0f, 170f, 8f, .2f);
+                break;
+        }
     }
 
     private void ShowSourceActionResult(Room3LetterSource source, Room3BoardLetter letter, Room3ActionResult result)
@@ -273,6 +307,10 @@ public sealed class Room3LetterFlow
             placeholderRect = placeholderLabel != null && placeholderLabel.transform.parent != null
                 ? placeholderLabel.transform.parent.GetComponent<RectTransform>()
                 : null;
+            initialImageAnchorMin = imageRect != null ? imageRect.anchorMin : Vector2.zero;
+            initialImageAnchorMax = imageRect != null ? imageRect.anchorMax : Vector2.zero;
+            initialPlaceholderAnchorMin = placeholderRect != null ? placeholderRect.anchorMin : Vector2.zero;
+            initialPlaceholderAnchorMax = placeholderRect != null ? placeholderRect.anchorMax : Vector2.zero;
         }
 
         public bool IsVisible => (image != null && image.gameObject.activeSelf) ||
@@ -281,6 +319,19 @@ public sealed class Room3LetterFlow
 
         public Rect PixelRect => RectFromTransform(imageRect != null ? imageRect : placeholderRect);
 
+        public Rect TargetPixelRect => OffsetRect(RectFromAnchors(imageRect != null ? initialImageAnchorMin : initialPlaceholderAnchorMin,
+            imageRect != null ? initialImageAnchorMax : initialPlaceholderAnchorMax), targetOffsetX, targetOffsetY);
+
+        private readonly Vector2 initialImageAnchorMin;
+        private readonly Vector2 initialImageAnchorMax;
+        private readonly Vector2 initialPlaceholderAnchorMin;
+        private readonly Vector2 initialPlaceholderAnchorMax;
+        private float startOffsetX;
+        private float startOffsetY;
+        private float targetOffsetX;
+        private float targetOffsetY;
+        private float currentOffsetX;
+        private float currentOffsetY;
         private float startAngle;
         private float targetAngle;
         private float elapsed;
@@ -316,9 +367,18 @@ public sealed class Room3LetterFlow
 
         public void AnimateRotationTo(float targetAngle, float durationSeconds)
         {
-            if (imageRect == null)
+            AnimatePoseTo(currentOffsetX, currentOffsetY, targetAngle, durationSeconds);
+        }
+
+        public void AnimatePoseTo(float offsetX, float offsetY, float targetAngle, float durationSeconds)
+        {
+            if (imageRect == null && placeholderRect == null)
                 return;
-            startAngle = imageRect.localEulerAngles.z;
+            startOffsetX = currentOffsetX;
+            startOffsetY = currentOffsetY;
+            startAngle = RotationZ;
+            targetOffsetX = offsetX;
+            targetOffsetY = offsetY;
             this.targetAngle = targetAngle;
             duration = Mathf.Max(.001f, durationSeconds);
             elapsed = 0f;
@@ -327,34 +387,75 @@ public sealed class Room3LetterFlow
 
         public void SetStableRotation(float targetAngle)
         {
-            if (imageRect == null)
+            SetStablePose(currentOffsetX, currentOffsetY, targetAngle);
+        }
+
+        public void SetStablePose(float offsetX, float offsetY, float targetAngle)
+        {
+            if (imageRect == null && placeholderRect == null)
                 return;
-            if (isAnimating && Mathf.Approximately(this.targetAngle, targetAngle))
+            if (isAnimating && Mathf.Approximately(targetOffsetX, offsetX) && Mathf.Approximately(targetOffsetY, offsetY) &&
+                Mathf.Approximately(this.targetAngle, targetAngle))
                 return;
+            targetOffsetX = offsetX;
+            targetOffsetY = offsetY;
             this.targetAngle = targetAngle;
             isAnimating = false;
-            imageRect.localRotation = Quaternion.Euler(0f, 0f, targetAngle);
+            ApplyPose(offsetX, offsetY, targetAngle);
         }
 
         public void Update(float deltaTime)
         {
-            if (imageRect == null)
+            if (imageRect == null && placeholderRect == null)
                 return;
             if (!isAnimating)
                 return;
             elapsed += Mathf.Max(0f, deltaTime);
             float t = Mathf.Clamp01(elapsed / duration);
-            imageRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(startAngle, targetAngle, t));
+            ApplyPose(
+                Mathf.Lerp(startOffsetX, targetOffsetX, t),
+                Mathf.Lerp(startOffsetY, targetOffsetY, t),
+                Mathf.LerpAngle(startAngle, targetAngle, t));
             if (t >= 1f)
                 isAnimating = false;
+        }
+
+        private void ApplyPose(float offsetX, float offsetY, float angle)
+        {
+            currentOffsetX = offsetX;
+            currentOffsetY = offsetY;
+            Vector2 offsetMin = new Vector2(offsetX / 1536f, -offsetY / 1024f);
+            Vector2 offsetMax = new Vector2(offsetX / 1536f, -offsetY / 1024f);
+            if (imageRect != null)
+            {
+                imageRect.anchorMin = initialImageAnchorMin + offsetMin;
+                imageRect.anchorMax = initialImageAnchorMax + offsetMax;
+                imageRect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+            if (placeholderRect != null)
+            {
+                placeholderRect.anchorMin = initialPlaceholderAnchorMin + offsetMin;
+                placeholderRect.anchorMax = initialPlaceholderAnchorMax + offsetMax;
+                placeholderRect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
         }
 
         private static Rect RectFromTransform(RectTransform rect)
         {
             if (rect == null)
                 return Rect.zero;
-            return new Rect(rect.anchorMin.x * 1536f, (1f - rect.anchorMax.y) * 1024f,
-                (rect.anchorMax.x - rect.anchorMin.x) * 1536f, (rect.anchorMax.y - rect.anchorMin.y) * 1024f);
+            return RectFromAnchors(rect.anchorMin, rect.anchorMax);
+        }
+
+        private static Rect RectFromAnchors(Vector2 anchorMin, Vector2 anchorMax)
+        {
+            return new Rect(anchorMin.x * 1536f, (1f - anchorMax.y) * 1024f,
+                (anchorMax.x - anchorMin.x) * 1536f, (anchorMax.y - anchorMin.y) * 1024f);
+        }
+
+        private static Rect OffsetRect(Rect rect, float offsetX, float offsetY)
+        {
+            return new Rect(rect.x + offsetX, rect.y + offsetY, rect.width, rect.height);
         }
 
         private static Sprite CropToLayerContent(Sprite sprite, string imageName)

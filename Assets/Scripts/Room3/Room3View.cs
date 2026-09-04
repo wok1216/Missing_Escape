@@ -230,6 +230,25 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         return fieldChoiceModal != null ? fieldChoiceModal.GetActionLabel(index) : string.Empty;
     }
 
+    public bool IsFieldModalActionVisible(int index)
+    {
+        return fieldChoiceModal != null && fieldChoiceModal.IsActionVisible(index);
+    }
+
+    public int VisibleFieldModalActionCount
+    {
+        get
+        {
+            if (fieldChoiceModal == null)
+                return 0;
+            int count = 0;
+            for (int i = 0; i < 3; i++)
+                if (fieldChoiceModal.IsActionVisible(i))
+                    count++;
+            return count;
+        }
+    }
+
     public void InvokeFieldModalAction(int index)
     {
         if (fieldChoiceModal != null)
@@ -241,6 +260,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsLetterLayerVisible(Room3BoardLetter letter) => letterFlow != null && letterFlow.IsLetterLayerVisible(letter);
 
     public Rect GetSourceLayerPixelRect(Room3LetterSource source) => letterFlow != null ? letterFlow.GetSourceLayerPixelRect(source) : Rect.zero;
+
+    public Rect GetSourceLayerTargetPixelRect(Room3LetterSource source) => letterFlow != null ? letterFlow.GetSourceLayerTargetPixelRect(source) : Rect.zero;
 
     public Rect GetLetterLayerPixelRect(Room3BoardLetter letter) => letterFlow != null ? letterFlow.GetLetterLayerPixelRect(letter) : Rect.zero;
 
