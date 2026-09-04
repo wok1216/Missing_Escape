@@ -29,22 +29,19 @@ public sealed class Room2KeypadPanel
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
 
-        root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Image), typeof(Button));
+        root = new GameObject("KeypadEntry", typeof(RectTransform));
         root.transform.SetParent(parent, false);
         Stretch(root.GetComponent<RectTransform>(), 0f);
-        Image overlay = root.GetComponent<Image>();
-        overlay.color = new Color(0f, 0f, 0f, .01f);
-        overlay.raycastTarget = true;
-        Button outsideButton = root.GetComponent<Button>();
-        outsideButton.targetGraphic = overlay;
-        outsideButton.onClick.AddListener(() => { if (canProcessAction()) Dismiss(); });
 
-        panel = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(Button));
+        CreateDismissRegion("DismissTop", 0f, 0f, 1402f, 290f);
+        CreateDismissRegion("DismissBottom", 0f, 755f, 1402f, 367f);
+        CreateDismissRegion("DismissLeft", 0f, 290f, 870f, 465f);
+        CreateDismissRegion("DismissRight", 1230f, 290f, 172f, 465f);
+
+        panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(root.transform, false);
         SetPixelRect(panel.GetComponent<RectTransform>(), 870f, 290f, 360f, 465f);
-        Image panelImage = panel.GetComponent<Image>();
-        panelImage.color = new Color(.018f, .014f, .012f, .9f);
-        panel.GetComponent<Button>().targetGraphic = panelImage;
+        panel.GetComponent<Image>().color = new Color(.018f, .014f, .012f, .9f);
 
         status = CreateText(panel.transform as RectTransform, "Status", string.Empty, 22, font);
         SetAnchored(status.rectTransform, new Vector2(.5f, .9f), new Vector2(300f, 42f));
@@ -145,6 +142,18 @@ public sealed class Room2KeypadPanel
     private void Clear()
     {
         input.text = string.Empty;
+    }
+
+    private void CreateDismissRegion(string name, float x, float y, float width, float height)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(root.transform, false);
+        SetPixelRect(go.GetComponent<RectTransform>(), x, y, width, height);
+        Image image = go.GetComponent<Image>();
+        image.color = new Color(0f, 0f, 0f, .01f);
+        Button button = go.GetComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(() => { if (canProcessAction()) Dismiss(); });
     }
 
     private void CreateButton(string name, string label, Vector2 position, Action action, Font font)

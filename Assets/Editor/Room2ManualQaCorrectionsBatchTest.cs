@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 public static class Room2ManualQaCorrectionsBatchTest
 {
@@ -139,6 +140,11 @@ public static class Room2ManualQaCorrectionsBatchTest
 
             Require(harness.View.ActivateHotspot("KeypadReopen") && harness.View.IsKeypadEntryVisible,
                 "Could not reopen keypad entry on the same closeup after outside dismissal.");
+            Transform digitThree = FindByName(harness.Root.transform, "Digit3");
+            Require(digitThree != null && digitThree.GetComponent<Button>() != null,
+                "Keypad digit 3 button was not available.");
+            digitThree.GetComponent<Button>().onClick.Invoke();
+            Require(harness.View.KeypadInputText == "3", "Clicking keypad digit 3 did not append input.");
             harness.View.SetKeypadInput("1111");
             Require(harness.View.SubmitKeypadInput() == Room2ActionResult.IncorrectInput &&
                     harness.View.CurrentSurface == Room2ViewSurface.Keypad && string.IsNullOrEmpty(harness.View.KeypadInputText) &&
