@@ -96,7 +96,7 @@ public sealed class Room2HotspotMap
 
         Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad), () => !controller.Rules.IsExitUnlocked);
         Register(register, Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
-        Register(register, Room2ViewSurface.Keypad, "KeypadReopen", 770f, 250f, 470f, 560f, "키패드 입력창을 다시 연다", openKeypadEntry,
+        Register(register, Room2ViewSurface.Keypad, "KeypadReopen", 344f, 0f, 714f, 1122f, "키패드 입력창을 다시 연다", openKeypadEntry,
             () => !controller.Rules.IsExitUnlocked && canOpenKeypadEntry());
     }
 

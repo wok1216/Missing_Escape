@@ -5,7 +5,6 @@ using UnityEngine.UI;
 public sealed class Room2KeypadPanel
 {
     private readonly Func<string, Room2ActionResult> submitCode;
-    private readonly Func<bool> canProcessAction;
     private readonly Action<string> showMessage;
     private readonly Action refreshRoom;
     private readonly GameObject root;
@@ -25,7 +24,7 @@ public sealed class Room2KeypadPanel
         if (parent == null) throw new ArgumentNullException(nameof(parent));
         if (font == null) throw new ArgumentNullException(nameof(font));
         this.submitCode = submitCode ?? throw new ArgumentNullException(nameof(submitCode));
-        this.canProcessAction = canProcessAction ?? throw new ArgumentNullException(nameof(canProcessAction));
+        _ = canProcessAction ?? throw new ArgumentNullException(nameof(canProcessAction));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
 
@@ -33,23 +32,20 @@ public sealed class Room2KeypadPanel
         root.transform.SetParent(parent, false);
         Stretch(root.GetComponent<RectTransform>(), 0f);
 
-        CreateDismissRegion("DismissTop", 0f, 0f, 1402f, 290f);
-        CreateDismissRegion("DismissBottom", 0f, 755f, 1402f, 367f);
-        CreateDismissRegion("DismissLeft", 0f, 290f, 870f, 465f);
-        CreateDismissRegion("DismissRight", 1230f, 290f, 172f, 465f);
+        CreateDismissRegion("DismissLeft", 0f, 0f, 344f, 1122f);
+        CreateDismissRegion("DismissRight", 1058f, 0f, 344f, 1122f);
 
-        panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
+        panel = new GameObject("Panel", typeof(RectTransform));
         panel.transform.SetParent(root.transform, false);
-        SetPixelRect(panel.GetComponent<RectTransform>(), 870f, 290f, 360f, 465f);
-        panel.GetComponent<Image>().color = new Color(.018f, .014f, .012f, .9f);
+        Stretch(panel.GetComponent<RectTransform>(), 0f);
 
-        status = CreateText(panel.transform as RectTransform, "Status", string.Empty, 22, font);
-        SetAnchored(status.rectTransform, new Vector2(.5f, .9f), new Vector2(300f, 42f));
+        status = CreateText(panel.transform as RectTransform, "Status", string.Empty, 20, font);
+        SetPixelRect(status.rectTransform, 501f, 210f, 400f, 48f);
 
         GameObject inputObject = new GameObject("CodeInput", typeof(RectTransform), typeof(Image), typeof(InputField));
         inputObject.transform.SetParent(panel.transform, false);
-        SetAnchored(inputObject.GetComponent<RectTransform>(), new Vector2(.5f, .78f), new Vector2(250f, 52f));
-        inputObject.GetComponent<Image>().color = Color.black;
+        SetPixelRect(inputObject.GetComponent<RectTransform>(), 542f, 103f, 318f, 96f);
+        inputObject.GetComponent<Image>().color = new Color(.32f, 0f, 0f, .72f);
         input = inputObject.GetComponent<InputField>();
         input.characterLimit = 4;
         input.contentType = InputField.ContentType.IntegerNumber;
@@ -57,19 +53,20 @@ public sealed class Room2KeypadPanel
         Stretch(inputText.rectTransform, 6f);
         input.textComponent = inputText;
 
+        float[] columns = { 447f, 621f, 797f };
+        float[] rows = { 333f, 499f, 665f };
         int digit = 1;
-        for (int row = 0; row < 3; row++)
-            for (int column = 0; column < 3; column++)
+        for (int row = 0; row < rows.Length; row++)
+            for (int column = 0; column < columns.Length; column++)
             {
                 string value = digit.ToString();
-                CreateButton("Digit" + value, value, new Vector2(-86f + column * 86f, 52f - row * 62f),
-                    () => Append(value), font);
+                CreateButton("Digit" + value, columns[column], rows[row], 145f, 138f, () => Append(value));
                 digit++;
             }
 
-        CreateButton("Clear", "CLR", new Vector2(-86f, -145f), Clear, font);
-        CreateButton("Digit0", "0", new Vector2(0f, -145f), () => Append("0"), font);
-        CreateButton("Submit", "입력", new Vector2(86f, -145f), () => SubmitInput(), font);
+        CreateButton("Clear", 447f, 835f, 145f, 144f, Clear);
+        CreateButton("Digit0", 621f, 835f, 145f, 144f, () => Append("0"));
+        CreateButton("Submit", 797f, 835f, 145f, 144f, () => SubmitInput());
         root.SetActive(false);
     }
 
@@ -153,25 +150,19 @@ public sealed class Room2KeypadPanel
         image.color = new Color(0f, 0f, 0f, .01f);
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
-        button.onClick.AddListener(() => { if (canProcessAction()) Dismiss(); });
+        button.onClick.AddListener(Dismiss);
     }
 
-    private void CreateButton(string name, string label, Vector2 position, Action action, Font font)
+    private void CreateButton(string name, float x, float y, float width, float height, Action action)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(panel.transform, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
-        rect.pivot = new Vector2(.5f, .5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(82f, 52f);
+        SetPixelRect(go.GetComponent<RectTransform>(), x, y, width, height);
         Image image = go.GetComponent<Image>();
-        image.color = new Color(.14f, .11f, .09f, .96f);
+        image.color = new Color(.45f, .12f, .05f, .01f);
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
-        button.onClick.AddListener(() => { if (canProcessAction()) action(); });
-        Text text = CreateText(rect, "Label", label, 21, font);
-        Stretch(text.rectTransform, 4f);
+        button.onClick.AddListener(() => action());
     }
 
     private static Text CreateText(RectTransform parent, string name, string value, int size, Font font)
@@ -199,15 +190,6 @@ public sealed class Room2KeypadPanel
         rect.pivot = new Vector2(.5f, .5f);
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-    }
-
-    private static void SetAnchored(RectTransform rect, Vector2 anchor, Vector2 size)
-    {
-        rect.anchorMin = anchor;
-        rect.anchorMax = anchor;
-        rect.pivot = new Vector2(.5f, .5f);
-        rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = size;
     }
 
     private static void Stretch(RectTransform rect, float margin)
