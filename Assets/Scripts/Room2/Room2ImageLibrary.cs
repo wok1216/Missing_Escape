@@ -12,11 +12,23 @@ public sealed class Room2ImageLibrary : ScriptableObject
     public Sprite oldMetalHook;
     public Sprite computerAreaDrawerClosed;
     public Sprite computerAreaDrawerOpen;
+    public Sprite rightOldPhotoFragmentDrawerLayer;
+    public Sprite rightOldPhotoFragmentInventoryInspection;
     public Sprite computerCloseup;
     public Sprite computerCloseupUsbInserted;
+    // Visual screen/surface state only; exact memo wording remains runtime text.
+    public Sprite computerMemoScreenBase;
     public Sprite sinkEnlargerArea;
     public Sprite sinkEnlargerAreaCloseup;
     public Sprite sinkCloseupPlugged;
+    public Sprite sinkCloseupDrained;
+    // Separate layer composited over the drained sink while the four numbered photos are available.
+    public Sprite sinkWetPhotosLayer;
+    public Sprite sinkPhoto1InventoryInspection;
+    public Sprite sinkPhoto2InventoryInspection;
+    public Sprite sinkPhoto3InventoryInspection;
+    public Sprite sinkPhoto4InventoryInspection;
+    public Sprite enlargerCloseupBeforeUse;
     // Legacy serialized name kept as the canonical enlarged empty-floor base asset.
     public Sprite enlargerReveal;
     public Sprite enlargedEmptyFloorBase;
@@ -25,6 +37,7 @@ public sealed class Room2ImageLibrary : ScriptableObject
     public Sprite enlargedPhoto3Result;
     public Sprite enlargedPhoto4Result;
     public Sprite doorCloseup;
+    public Sprite doorUnlockedCloseup;
     public Sprite keypadCloseup;
 
     public bool IsReady => overviewHookAvailable != null && overviewHookCollected != null &&
@@ -34,6 +47,15 @@ public sealed class Room2ImageLibrary : ScriptableObject
         EnlargedEmptyFloorBase != null && doorCloseup != null && keypadCloseup != null;
 
     public Sprite EnlargedEmptyFloorBase => enlargedEmptyFloorBase != null ? enlargedEmptyFloorBase : enlargerReveal;
+
+    public bool IsRoom2ReplacementArtComplete => oldMetalHook != null &&
+        rightOldPhotoFragmentDrawerLayer != null && rightOldPhotoFragmentInventoryInspection != null &&
+        computerMemoScreenBase != null && sinkCloseupDrained != null && sinkWetPhotosLayer != null &&
+        sinkPhoto1InventoryInspection != null && sinkPhoto2InventoryInspection != null &&
+        sinkPhoto3InventoryInspection != null && sinkPhoto4InventoryInspection != null &&
+        enlargerCloseupBeforeUse != null && enlargedPhoto1Result != null &&
+        enlargedPhoto2Result != null && enlargedPhoto3Result != null && enlargedPhoto4Result != null &&
+        doorUnlockedCloseup != null;
 }
 
 public static class Room2ImageLibraryExtensions
