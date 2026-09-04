@@ -12,7 +12,10 @@ public enum InventoryItemType
     Phone,
     USB,
     Newspaper,
-    PhotoFragment
+    PhotoFragment,
+    InterviewRecord,
+    BetrayalNote,
+    StudentId
 }
 
 public class InventoryManager : MonoBehaviour
@@ -27,7 +30,7 @@ public class InventoryManager : MonoBehaviour
 
     public event Action<InventoryItemType> ItemAdded;
     public event Action<InventoryItemType> ItemCombined;
-    public event Action<InventoryItemType> ItemUsed;
+    public event Action<InventoryItemType> ItemActivated;
 
     [Header("완성 신문 설정 (비워두면 이름으로 자동 탐색)")]
     public SpriteRenderer wholeNewspaperRenderer;
@@ -35,6 +38,7 @@ public class InventoryManager : MonoBehaviour
     private const int Columns = 7;
     private const int Rows = 9;
     private const int SlotCount = Columns * Rows;
+    private const float DoubleClickInterval = 0.35f;
 
     private readonly List<InventoryEntry> items = new List<InventoryEntry>();
     private readonly List<Image> slotBackgrounds = new List<Image>();
@@ -42,12 +46,28 @@ public class InventoryManager : MonoBehaviour
     private readonly List<Text> slotLabels = new List<Text>();
 
     private int selectedIndex = -1;
+    private int lastClickedIndex = -1;
+    private float lastClickTime = float.NegativeInfinity;
+    private int pointerConsumedFrame = -1;
+    private bool isDraggingInventory;
+    private Vector2 inventoryDragOffset;
     private Sprite wholeNewspaperSprite;
+    private RectTransform inventoryCanvasRect;
+    private RectTransform inventoryPanelRect;
     private RectTransform inventoryButtonRect;
+    private RectTransform inventoryHeaderRect;
+    private RectTransform inventoryCloseButtonRect;
     private GameObject inventoryPanel;
+    private GameObject itemPreviewOverlay;
+    private Image itemPreviewImage;
+    private Text itemPreviewTitle;
+    private Text itemPreviewHint;
     private Font inventoryFont;
 
     public bool IsOpen => inventoryPanel != null && inventoryPanel.activeSelf;
+    public bool IsItemPreviewOpen => itemPreviewOverlay != null && itemPreviewOverlay.activeSelf;
+    public bool HasDraggableHeader => inventoryHeaderRect != null;
+    public bool HasCloseButton => inventoryCloseButtonRect != null;
     public int ItemCount => items.Count;
 
     public static InventoryManager GetOrCreate()
@@ -81,10 +101,31 @@ public class InventoryManager : MonoBehaviour
 
     private void Update()
     {
-        if (Pointer.current == null || !Pointer.current.press.wasPressedThisFrame)
+        if (Pointer.current == null)
             return;
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
+
+        if (isDraggingInventory)
+        {
+            if (Pointer.current.press.isPressed)
+                UpdateInventoryDrag(pointerPosition);
+            else
+                isDraggingInventory = false;
+
+            pointerConsumedFrame = Time.frameCount;
+            return;
+        }
+
+        if (!Pointer.current.press.wasPressedThisFrame)
+            return;
+
+        if (IsItemPreviewOpen)
+        {
+            CloseItemPreview();
+            pointerConsumedFrame = Time.frameCount;
+            return;
+        }
 
         if (inventoryButtonRect != null &&
             RectTransformUtility.RectangleContainsScreenPoint(inventoryButtonRect, pointerPosition))
@@ -95,6 +136,22 @@ public class InventoryManager : MonoBehaviour
 
         if (!IsOpen)
             return;
+
+        if (inventoryCloseButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(inventoryCloseButtonRect, pointerPosition))
+        {
+            CloseInventory();
+            pointerConsumedFrame = Time.frameCount;
+            return;
+        }
+
+        if (inventoryHeaderRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(inventoryHeaderRect, pointerPosition))
+        {
+            BeginInventoryDrag(pointerPosition);
+            pointerConsumedFrame = Time.frameCount;
+            return;
+        }
 
         for (int i = 0; i < slotBackgrounds.Count; i++)
         {
@@ -110,6 +167,9 @@ public class InventoryManager : MonoBehaviour
 
     public bool IsPointerOverInventory(Vector2 screenPosition)
     {
+        if (IsItemPreviewOpen || isDraggingInventory || pointerConsumedFrame == Time.frameCount)
+            return true;
+
         if (inventoryButtonRect != null &&
             RectTransformUtility.RectangleContainsScreenPoint(inventoryButtonRect, screenPosition))
             return true;
@@ -147,10 +207,74 @@ public class InventoryManager : MonoBehaviour
         return items.Exists(entry => entry.type == type);
     }
 
+    public bool RemoveItem(InventoryItemType type)
+    {
+        int removedCount = items.RemoveAll(entry => entry.type == type);
+        if (removedCount == 0)
+            return false;
+
+        selectedIndex = -1;
+        RefreshUI();
+        return true;
+    }
+
+    public void CloseInventory()
+    {
+        SetInventoryOpen(false);
+        CloseItemPreview();
+    }
+
+    public void OpenInventory()
+    {
+        CloseItemPreview();
+        SetInventoryOpen(true);
+    }
+
+    public bool PreviewItem(InventoryItemType type)
+    {
+        InventoryEntry entry = items.Find(item => item.type == type);
+        if (entry == null)
+            return false;
+
+        ShowItemPreview(entry);
+        return true;
+    }
+
+    public bool OpenItem(InventoryItemType type)
+    {
+        InventoryEntry entry = items.Find(item => item.type == type);
+        if (entry == null)
+            return false;
+
+        OpenInventoryEntry(entry);
+        return true;
+    }
+
+    public void CloseItemPreview()
+    {
+        if (itemPreviewOverlay != null)
+            itemPreviewOverlay.SetActive(false);
+    }
+
     private void SelectSlot(int index)
     {
         if (index < 0 || index >= items.Count)
             return;
+
+        float clickTime = Time.unscaledTime;
+        bool isDoubleClick = index == lastClickedIndex &&
+            clickTime - lastClickTime <= DoubleClickInterval;
+        lastClickedIndex = index;
+        lastClickTime = clickTime;
+
+        if (isDoubleClick)
+        {
+            InventoryEntry entry = items[index];
+            selectedIndex = -1;
+            RefreshUI();
+            OpenInventoryEntry(entry);
+            return;
+        }
 
         if (selectedIndex < 0)
         {
@@ -160,15 +284,7 @@ public class InventoryManager : MonoBehaviour
         }
 
         if (selectedIndex == index)
-        {
-            InventoryItemType selectedType = items[index].type;
-            selectedIndex = -1;
-            RefreshUI();
-
-            ItemUsed?.Invoke(selectedType);
-
             return;
-        }
 
         InventoryItemType firstType = items[selectedIndex].type;
         InventoryItemType secondType = items[index].type;
@@ -212,6 +328,7 @@ public class InventoryManager : MonoBehaviour
         });
 
         selectedIndex = -1;
+        ResetClickTracking();
         RefreshUI();
         Debug.Log("인벤토리에서 신문을 완성했습니다!", this);
         ItemCombined?.Invoke(InventoryItemType.WholeNewspaper);
@@ -248,22 +365,23 @@ public class InventoryManager : MonoBehaviour
         canvasScaler.matchWidthOrHeight = 0.5f;
 
         canvasObject.AddComponent<GraphicRaycaster>();
+        inventoryCanvasRect = canvasObject.GetComponent<RectTransform>();
 
         inventoryPanel = new GameObject("InventoryWindow");
         inventoryPanel.transform.SetParent(canvasObject.transform, false);
 
-        RectTransform panelRect = inventoryPanel.AddComponent<RectTransform>();
-        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRect.pivot = new Vector2(0.5f, 0.5f);
-        panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(690f, 980f);
+        inventoryPanelRect = inventoryPanel.AddComponent<RectTransform>();
+        inventoryPanelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        inventoryPanelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        inventoryPanelRect.pivot = new Vector2(0.5f, 0.5f);
+        inventoryPanelRect.anchoredPosition = Vector2.zero;
+        inventoryPanelRect.sizeDelta = new Vector2(690f, 980f);
 
         Image panelImage = inventoryPanel.AddComponent<Image>();
         panelImage.color = new Color(0.035f, 0.035f, 0.045f, 0.96f);
 
         GameObject gridObject = new GameObject("SlotGrid");
-        gridObject.transform.SetParent(panelRect, false);
+        gridObject.transform.SetParent(inventoryPanelRect, false);
 
         RectTransform gridRect = gridObject.AddComponent<RectTransform>();
         gridRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -282,8 +400,231 @@ public class InventoryManager : MonoBehaviour
         for (int i = 0; i < SlotCount; i++)
             CreateSlot(gridRect, i);
 
+        CreateInventoryHeader();
         CreateInventoryButton(canvasObject.transform);
+        CreateItemPreview(canvasObject.transform);
         inventoryPanel.SetActive(false);
+    }
+
+    private void CreateInventoryHeader()
+    {
+        GameObject headerObject = new GameObject("InventoryDragHeader");
+        headerObject.transform.SetParent(inventoryPanelRect, false);
+
+        inventoryHeaderRect = headerObject.AddComponent<RectTransform>();
+        inventoryHeaderRect.anchorMin = new Vector2(0f, 1f);
+        inventoryHeaderRect.anchorMax = new Vector2(1f, 1f);
+        inventoryHeaderRect.pivot = new Vector2(0.5f, 1f);
+        inventoryHeaderRect.anchoredPosition = Vector2.zero;
+        inventoryHeaderRect.sizeDelta = new Vector2(0f, 76f);
+
+        Image headerBackground = headerObject.AddComponent<Image>();
+        headerBackground.color = new Color(0.095f, 0.09f, 0.11f, 1f);
+
+        Text title = CreateText(
+            inventoryHeaderRect,
+            "InventoryTitle",
+            "INVENTORY   ·   상단 바를 잡아 이동",
+            24,
+            TextAnchor.MiddleLeft);
+        title.rectTransform.anchorMin = Vector2.zero;
+        title.rectTransform.anchorMax = Vector2.one;
+        title.rectTransform.offsetMin = new Vector2(26f, 0f);
+        title.rectTransform.offsetMax = new Vector2(-84f, 0f);
+
+        GameObject closeObject = new GameObject("InventoryCloseButton");
+        closeObject.transform.SetParent(inventoryHeaderRect, false);
+
+        inventoryCloseButtonRect = closeObject.AddComponent<RectTransform>();
+        inventoryCloseButtonRect.anchorMin = new Vector2(1f, 0.5f);
+        inventoryCloseButtonRect.anchorMax = new Vector2(1f, 0.5f);
+        inventoryCloseButtonRect.pivot = new Vector2(1f, 0.5f);
+        inventoryCloseButtonRect.anchoredPosition = new Vector2(-12f, 0f);
+        inventoryCloseButtonRect.sizeDelta = new Vector2(54f, 54f);
+
+        Image closeBackground = closeObject.AddComponent<Image>();
+        closeBackground.color = new Color(0.48f, 0.12f, 0.12f, 1f);
+
+        Text closeText = CreateText(
+            inventoryCloseButtonRect,
+            "Label",
+            "X",
+            30,
+            TextAnchor.MiddleCenter);
+        closeText.rectTransform.anchorMin = Vector2.zero;
+        closeText.rectTransform.anchorMax = Vector2.one;
+        closeText.rectTransform.offsetMin = Vector2.zero;
+        closeText.rectTransform.offsetMax = Vector2.zero;
+
+        headerObject.transform.SetAsLastSibling();
+    }
+
+    private Text CreateText(
+        RectTransform parent,
+        string objectName,
+        string content,
+        int fontSize,
+        TextAnchor alignment)
+    {
+        GameObject textObject = new GameObject(objectName);
+        textObject.transform.SetParent(parent, false);
+        RectTransform textRect = textObject.AddComponent<RectTransform>();
+
+        Text text = textObject.AddComponent<Text>();
+        text.font = inventoryFont;
+        text.fontSize = fontSize;
+        text.alignment = alignment;
+        text.color = Color.white;
+        text.text = content;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private void BeginInventoryDrag(Vector2 screenPosition)
+    {
+        if (inventoryCanvasRect == null || inventoryPanelRect == null)
+            return;
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                inventoryCanvasRect, screenPosition, null, out Vector2 localPoint))
+            return;
+
+        inventoryDragOffset = inventoryPanelRect.anchoredPosition - localPoint;
+        isDraggingInventory = true;
+    }
+
+    private void UpdateInventoryDrag(Vector2 screenPosition)
+    {
+        if (inventoryCanvasRect == null || inventoryPanelRect == null)
+            return;
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                inventoryCanvasRect, screenPosition, null, out Vector2 localPoint))
+            return;
+
+        inventoryPanelRect.anchoredPosition = ClampInventoryPosition(localPoint + inventoryDragOffset);
+    }
+
+    private Vector2 ClampInventoryPosition(Vector2 position)
+    {
+        Rect canvasBounds = inventoryCanvasRect.rect;
+        Vector2 panelSize = inventoryPanelRect.rect.size;
+        float halfWidth = panelSize.x * inventoryPanelRect.pivot.x;
+        float halfHeight = panelSize.y * inventoryPanelRect.pivot.y;
+        float minX = canvasBounds.xMin + halfWidth;
+        float maxX = canvasBounds.xMax - (panelSize.x - halfWidth);
+        float minY = canvasBounds.yMin + halfHeight;
+        float maxY = canvasBounds.yMax - (panelSize.y - halfHeight);
+
+        position.x = minX <= maxX ? Mathf.Clamp(position.x, minX, maxX) : 0f;
+        position.y = minY <= maxY ? Mathf.Clamp(position.y, minY, maxY) : 0f;
+        return position;
+    }
+
+    private void CreateItemPreview(Transform canvasTransform)
+    {
+        itemPreviewOverlay = new GameObject("ItemPreviewOverlay");
+        itemPreviewOverlay.transform.SetParent(canvasTransform, false);
+
+        RectTransform overlayRect = itemPreviewOverlay.AddComponent<RectTransform>();
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+
+        Image backdrop = itemPreviewOverlay.AddComponent<Image>();
+        backdrop.color = new Color(0f, 0f, 0f, 0.38f);
+
+        GameObject imageObject = new GameObject("ItemImage");
+        imageObject.transform.SetParent(overlayRect, false);
+
+        RectTransform imageRect = imageObject.AddComponent<RectTransform>();
+        imageRect.anchorMin = new Vector2(0.12f, 0.16f);
+        imageRect.anchorMax = new Vector2(0.88f, 0.84f);
+        imageRect.pivot = new Vector2(0.5f, 0.5f);
+        imageRect.offsetMin = Vector2.zero;
+        imageRect.offsetMax = Vector2.zero;
+
+        itemPreviewImage = imageObject.AddComponent<Image>();
+        itemPreviewImage.preserveAspect = true;
+        itemPreviewImage.raycastTarget = false;
+
+        itemPreviewTitle = CreatePreviewText(
+            overlayRect,
+            "ItemTitle",
+            new Vector2(0.1f, 0.86f),
+            new Vector2(0.9f, 0.96f),
+            38);
+
+        itemPreviewHint = CreatePreviewText(
+            overlayRect,
+            "CloseHint",
+            new Vector2(0.1f, 0.04f),
+            new Vector2(0.9f, 0.13f),
+            25);
+        itemPreviewHint.text = "화면을 누르면 닫힙니다";
+        itemPreviewHint.color = new Color(1f, 1f, 1f, 0.82f);
+
+        itemPreviewOverlay.transform.SetAsLastSibling();
+        itemPreviewOverlay.SetActive(false);
+    }
+
+    private Text CreatePreviewText(
+        RectTransform parent,
+        string objectName,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        int fontSize)
+    {
+        GameObject textObject = new GameObject(objectName);
+        textObject.transform.SetParent(parent, false);
+
+        RectTransform textRect = textObject.AddComponent<RectTransform>();
+        textRect.anchorMin = anchorMin;
+        textRect.anchorMax = anchorMax;
+        textRect.pivot = new Vector2(0.5f, 0.5f);
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+
+        Text text = textObject.AddComponent<Text>();
+        text.font = inventoryFont;
+        text.fontSize = fontSize;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = Color.white;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private void ShowItemPreview(InventoryEntry entry)
+    {
+        if (itemPreviewOverlay == null)
+            return;
+
+        SetInventoryOpen(false);
+        itemPreviewImage.sprite = entry.sprite;
+        itemPreviewImage.enabled = entry.sprite != null;
+        itemPreviewTitle.text = entry.sprite != null
+            ? GetItemLabel(entry.type).Replace("\n", " ")
+            : $"{GetItemLabel(entry.type).Replace("\n", " ")}\n이미지가 아직 연결되지 않았습니다";
+        itemPreviewOverlay.SetActive(true);
+        itemPreviewOverlay.transform.SetAsLastSibling();
+
+        if (entry.sprite == null)
+            Debug.LogWarning($"{entry.type}의 인벤토리 누끼 이미지가 연결되지 않았습니다.", this);
+    }
+
+    private void OpenInventoryEntry(InventoryEntry entry)
+    {
+        SetInventoryOpen(false);
+        CloseItemPreview();
+
+        if (entry.type == InventoryItemType.Phone && ItemActivated != null)
+        {
+            ItemActivated.Invoke(entry.type);
+            return;
+        }
+
+        ShowItemPreview(entry);
     }
 
     private void CreateSlot(RectTransform gridRect, int index)
@@ -387,12 +728,20 @@ public class InventoryManager : MonoBehaviour
             return;
 
         inventoryPanel.SetActive(shouldOpen);
+        isDraggingInventory = false;
 
         if (!shouldOpen)
         {
             selectedIndex = -1;
+            ResetClickTracking();
             RefreshUI();
         }
+    }
+
+    private void ResetClickTracking()
+    {
+        lastClickedIndex = -1;
+        lastClickTime = float.NegativeInfinity;
     }
 
     private void RefreshUI()
@@ -423,6 +772,9 @@ public class InventoryManager : MonoBehaviour
             case InventoryItemType.TornNewspaper: return "찢어진\n신문";
             case InventoryItemType.TornPiece: return "신문\n조각";
             case InventoryItemType.WholeNewspaper: return "완성된\n신문";
+            case InventoryItemType.InterviewRecord: return "면담\n기록";
+            case InventoryItemType.BetrayalNote: return "배신\n쪽지";
+            case InventoryItemType.StudentId: return "민준\n학생증";
             default: return type.ToString();
         }
     }

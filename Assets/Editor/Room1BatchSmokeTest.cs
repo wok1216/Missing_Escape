@@ -41,20 +41,43 @@ public static class Room1BatchSmokeTest
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
+            Require(InventoryManager.Instance.HasDraggableHeader,
+                "Inventory draggable header was not created.");
+            Require(InventoryManager.Instance.HasCloseButton,
+                "Inventory close button was not created.");
+            InventoryManager.Instance.OpenInventory();
+            Require(InventoryManager.Instance.IsOpen,
+                "Inventory window could not be opened.");
+            InventoryManager.Instance.CloseInventory();
+            Require(!InventoryManager.Instance.IsOpen,
+                "Inventory window could not be closed.");
             Room1ImageNavigationUI imageUI = UnityEngine.Object.FindFirstObjectByType<Room1ImageNavigationUI>();
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
+            Require(GameObject.Find("RoomTimerCanvas") != null,
+                "Shared 12-minute timer was not created in Room 1.");
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
             controller.CollectUsb();
             Require(InventoryManager.Instance.HasItem(InventoryItemType.USB),
                 "USB was not added to the inventory.");
+            Require(InventoryManager.Instance.PreviewItem(InventoryItemType.USB),
+                "USB inventory preview could not be opened.");
+            Require(InventoryManager.Instance.IsItemPreviewOpen,
+                "Inventory item preview overlay was not shown.");
+            InventoryManager.Instance.CloseItemPreview();
+            Require(!InventoryManager.Instance.IsItemPreviewOpen,
+                "Inventory item preview overlay did not close.");
 
             controller.OpenPhone();
             Require(InventoryManager.Instance.HasItem(InventoryItemType.Phone),
                 "Phone was not added to the inventory.");
+            Require(InventoryManager.Instance.OpenItem(InventoryItemType.Phone),
+                "Phone could not be opened from the inventory.");
+            Require(imageUI.IsPhoneInterfaceOpen,
+                "Functional phone interface did not open from the inventory.");
 
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
             Require(controller.SubmitPhonePassword("5711"), "Correct phone password was rejected.");

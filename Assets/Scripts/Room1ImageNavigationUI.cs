@@ -83,6 +83,11 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
+    public bool IsPhoneInterfaceOpen =>
+        currentView == RoomView.Phone ||
+        currentView == RoomView.PhoneHome ||
+        currentView == RoomView.PhoneMessages ||
+        currentView == RoomView.PhoneGallery;
 
     public void Initialize(
         Room1GameController roomController,

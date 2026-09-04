@@ -17,10 +17,12 @@ public class Room1GameController : MonoBehaviour
 
     private const string PhonePassword = "5711";
     private const string DoorPassword = "736";
+    private const float RoomDurationSeconds = 12f * 60f;
 
     private InventoryManager inventory;
     private IRoom1View roomUI;
     private Room1ImageLibrary imageLibrary;
+    private RoomCountdownTimer countdownTimer;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInHorrorRoom()
@@ -50,7 +52,7 @@ public class Room1GameController : MonoBehaviour
     {
         inventory = InventoryManager.GetOrCreate();
         inventory.ItemCombined += HandleItemCombined;
-        inventory.ItemUsed += HandleItemUsed;
+        inventory.ItemActivated += HandleItemActivated;
 
         HideOriginalWorldItem("Torn_newspaper");
         HideOriginalWorldItem("Torn_piece");
@@ -73,6 +75,9 @@ public class Room1GameController : MonoBehaviour
             Debug.LogWarning("1번 방 이미지 라이브러리가 없어 기존 도형 프로토타입을 표시합니다.", this);
         }
 
+        countdownTimer = gameObject.AddComponent<RoomCountdownTimer>();
+        countdownTimer.Initialize(RoomDurationSeconds, HandleTimeExpired, RestartRoom);
+
         Debug.Log("1번 방 시작: 신문과 휴대전화 단서를 확인하고 USB를 챙겨 출구를 해결하세요.", this);
     }
 
@@ -81,7 +86,7 @@ public class Room1GameController : MonoBehaviour
         if (inventory != null)
         {
             inventory.ItemCombined -= HandleItemCombined;
-            inventory.ItemUsed -= HandleItemUsed;
+            inventory.ItemActivated -= HandleItemActivated;
         }
 
         if (Instance == this)
@@ -229,6 +234,7 @@ public class Room1GameController : MonoBehaviour
             return;
 
         RoomCleared = true;
+        countdownTimer?.StopTimer();
         roomUI.ShowRoomClear();
         Debug.Log("1번 방 클리어!", this);
     }
@@ -250,24 +256,10 @@ public class Room1GameController : MonoBehaviour
         roomUI.ShowMessage("신문이 완성됐다. 완성된 신문 칸을 한 번 더 눌러 내용을 읽자.");
     }
 
-    private void HandleItemUsed(InventoryItemType type)
+    private void HandleItemActivated(InventoryItemType type)
     {
-        switch (type)
-        {
-            case InventoryItemType.WholeNewspaper:
-            case InventoryItemType.Newspaper:
-                ReadNewspaper();
-                break;
-            case InventoryItemType.Phone:
-                roomUI.ShowPhone(PhoneUnlocked);
-                break;
-            case InventoryItemType.USB:
-                ShowMessage("ROOM 1에서 찾은 USB다. 다음 방의 컴퓨터에 연결할 수 있을 것 같다.");
-                break;
-            case InventoryItemType.PhotoFragment:
-                ShowMessage("흐릿한 단체사진의 왼쪽 조각이다. 다른 방에서 나머지 조각을 찾아야 한다.");
-                break;
-        }
+        if (type == InventoryItemType.Phone)
+            roomUI.ShowPhone(PhoneUnlocked);
     }
 
     private void CollectRoomItem(InventoryItemType type, Sprite sprite, string itemName)
@@ -285,6 +277,29 @@ public class Room1GameController : MonoBehaviour
     private void ShowMessage(string message)
     {
         roomUI.ShowMessage(message);
+    }
+
+    private void HandleTimeExpired()
+    {
+        roomUI.ShowMessage("12분이 모두 지났다. 1번 방을 다시 시작해야 한다.");
+        Debug.LogWarning("1번 방 실패: 제한 시간 종료", this);
+    }
+
+    private void RestartRoom()
+    {
+        if (inventory != null)
+        {
+            inventory.RemoveItem(InventoryItemType.TornNewspaper);
+            inventory.RemoveItem(InventoryItemType.TornPiece);
+            inventory.RemoveItem(InventoryItemType.WholeNewspaper);
+            inventory.RemoveItem(InventoryItemType.Phone);
+            inventory.RemoveItem(InventoryItemType.USB);
+            inventory.RemoveItem(InventoryItemType.Newspaper);
+            inventory.RemoveItem(InventoryItemType.PhotoFragment);
+            inventory.CloseInventory();
+        }
+
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     private static Sprite FindSceneSprite(string objectName)
