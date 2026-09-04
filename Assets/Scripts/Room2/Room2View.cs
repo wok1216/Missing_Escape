@@ -24,7 +24,8 @@ public enum Room2FieldChoice
     None,
     Hook,
     RightOldPhotoPiece,
-    SinkPhotos
+    SinkPhotos,
+    EnlargerObject
 }
 
 public sealed class Room2View : MonoBehaviour
@@ -76,6 +77,7 @@ public sealed class Room2View : MonoBehaviour
         library != null && library.EnlargerResultFor(photo) == null;
     public string MessageText => message != null ? message.text : string.Empty;
     public string KeypadInputText => keypadPanel != null ? keypadPanel.InputText : string.Empty;
+    public bool IsKeypadEntryVisible => keypadPanel != null && keypadPanel.IsVisible;
     public IReadOnlyList<string> ActiveHotspotIds => navigationSurface != null ? navigationSurface.ActiveHotspotIds : Array.Empty<string>();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
@@ -93,7 +95,7 @@ public sealed class Room2View : MonoBehaviour
         library = imageLibrary;
         surfacePresentation = new Room2SurfacePresentation(controller, library);
         CreateUi();
-        fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh);
+        fieldChoiceFlow = new Room2FieldChoiceFlow(fieldChoiceModal, controller, ShowMessage, Refresh, Navigate);
         inventoryDropFlow = new Room2InventoryDropFlow(
             controller,
             () => CurrentSurface,
@@ -307,8 +309,7 @@ public sealed class Room2View : MonoBehaviour
 
         presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
-            CanProcessRoomUiAction, ShowMessage, Refresh,
-            GoBack);
+            CanProcessRoomUiAction, ShowMessage, Refresh);
         CreateFieldModal(font);
     }
 
@@ -320,7 +321,8 @@ public sealed class Room2View : MonoBehaviour
     private void RegisterHotspots()
     {
         Room2HotspotMap hotspotMap = new Room2HotspotMap(
-            controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel, transitionToRoom3);
+            controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel,
+            transitionToRoom3, OpenKeypadEntry, () => keypadPanel != null && !keypadPanel.IsVisible);
         hotspotMap.RegisterAll(navigationSurface.Register);
     }
 
@@ -328,7 +330,9 @@ public sealed class Room2View : MonoBehaviour
     {
         CloseFieldModal();
         ClearMessage();
-        if (CurrentSurface == Room2ViewSurface.Keypad && surface != Room2ViewSurface.Keypad)
+        if (surface == Room2ViewSurface.Keypad)
+            keypadPanel?.Open();
+        else if (CurrentSurface == Room2ViewSurface.Keypad)
             keypadPanel?.ClearInput();
         navigationSurface.Navigate(surface, remember);
         Refresh();
@@ -431,6 +435,12 @@ public sealed class Room2View : MonoBehaviour
     private void ClearMessage()
     {
         ShowMessage(string.Empty);
+    }
+
+    private void OpenKeypadEntry()
+    {
+        keypadPanel?.Open();
+        Refresh();
     }
 
     private void ClearHotspotHighlights()

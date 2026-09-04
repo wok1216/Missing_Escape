@@ -6,17 +6,20 @@ public sealed class Room2FieldChoiceFlow
     private readonly Room2GameController controller;
     private readonly Action<string> showMessage;
     private readonly Action refresh;
+    private readonly Action<Room2ViewSurface, bool> navigate;
 
     public Room2FieldChoiceFlow(
         FieldChoiceModal modal,
         Room2GameController controller,
         Action<string> showMessage,
-        Action refresh)
+        Action refresh,
+        Action<Room2ViewSurface, bool> navigate)
     {
         this.modal = modal ?? throw new ArgumentNullException(nameof(modal));
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refresh = refresh ?? throw new ArgumentNullException(nameof(refresh));
+        this.navigate = navigate ?? throw new ArgumentNullException(nameof(navigate));
     }
 
     public Room2FieldChoice PendingChoice { get; private set; }
@@ -43,11 +46,14 @@ public sealed class Room2FieldChoiceFlow
 
     public Room2ActionResult Confirm()
     {
-        return Acquire();
+        return PendingChoice == Room2FieldChoice.EnlargerObject ? UseEnlarger() : Acquire();
     }
 
     public Room2ActionResult Acquire()
     {
+        if (PendingChoice == Room2FieldChoice.EnlargerObject)
+            return UseEnlarger();
+
         Room2ActionResult result = AcquirePendingChoice();
         Close();
         ShowResult(result);
@@ -84,6 +90,8 @@ public sealed class Room2FieldChoiceFlow
             return new ChoiceCopy("흐릿한 사진 조각", "열린 서랍 안에 있다.", "획득한다");
         if (choice == Room2FieldChoice.SinkPhotos)
             return new ChoiceCopy("젖은 사진 네 장", "물이 빠진 싱크대 안에 남았다.", "획득한다");
+        if (choice == Room2FieldChoice.EnlargerObject)
+            return new ChoiceCopy("사진 확대기", "사진을 올리면 바닥에 비친 상을 크게 확인할 수 있다.", "사용한다");
         return new ChoiceCopy(string.Empty, string.Empty, "획득한다");
     }
 
@@ -105,6 +113,11 @@ public sealed class Room2FieldChoiceFlow
             message = drained ? "물이 빠진 싱크대 바닥에 젖은 사진 네 장이 남아 있다." : "물이 차 있어 사진을 집을 수 없다.";
             return drained ? Room2ActionResult.Success : Room2ActionResult.MissingPrerequisite;
         }
+        if (choice == Room2FieldChoice.EnlargerObject)
+        {
+            message = "사진을 확대기에 올리면 바닥에 확대된 상이 비칠 것 같다.";
+            return Room2ActionResult.Success;
+        }
         message = string.Empty;
         return Room2ActionResult.IncorrectInput;
     }
@@ -118,6 +131,14 @@ public sealed class Room2FieldChoiceFlow
         if (PendingChoice == Room2FieldChoice.SinkPhotos)
             return controller.CollectSinkPhotos();
         return Room2ActionResult.IncorrectInput;
+    }
+
+    private Room2ActionResult UseEnlarger()
+    {
+        controller.OpenEnlargerBaseWorkspace();
+        Close();
+        navigate(Room2ViewSurface.EnlargerReveal, true);
+        return Room2ActionResult.Success;
     }
 
     private void ShowResult(Room2ActionResult result)

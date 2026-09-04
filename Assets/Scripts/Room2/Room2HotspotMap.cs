@@ -44,6 +44,8 @@ public sealed class Room2HotspotMap
     private readonly Action refresh;
     private readonly Func<string> activeMappingLabel;
     private readonly Action transitionToRoom3;
+    private readonly Action openKeypadEntry;
+    private readonly Func<bool> canOpenKeypadEntry;
     private bool onwardTransitionDispatched;
 
     public Room2HotspotMap(
@@ -53,7 +55,9 @@ public sealed class Room2HotspotMap
         Action<string> showMessage,
         Action refresh,
         Func<string> activeMappingLabel,
-        Action transitionToRoom3)
+        Action transitionToRoom3,
+        Action openKeypadEntry,
+        Func<bool> canOpenKeypadEntry)
     {
         this.controller = controller ?? throw new ArgumentNullException(nameof(controller));
         this.navigate = navigate ?? throw new ArgumentNullException(nameof(navigate));
@@ -62,6 +66,8 @@ public sealed class Room2HotspotMap
         this.refresh = refresh ?? throw new ArgumentNullException(nameof(refresh));
         this.activeMappingLabel = activeMappingLabel ?? throw new ArgumentNullException(nameof(activeMappingLabel));
         this.transitionToRoom3 = transitionToRoom3;
+        this.openKeypadEntry = openKeypadEntry ?? throw new ArgumentNullException(nameof(openKeypadEntry));
+        this.canOpenKeypadEntry = canOpenKeypadEntry ?? throw new ArgumentNullException(nameof(canOpenKeypadEntry));
     }
 
     public void RegisterAll(Action<Room2HotspotDefinition> register)
@@ -85,11 +91,13 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 415f, 615f, 340f, 250f, "마개를 당길 도구가 필요하다", () => showMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
         Register(register, Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => beginChoice(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
-        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 355f, 380f, 530f, "젖은 사진을 이곳에 끌어 놓으면 확대할 수 있다", () => showMessage("인벤토리의 젖은 사진을 확대기에 끌어 놓자."));
+        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 355f, 380f, 530f, "확대기를 확인하거나 젖은 사진을 이곳에 끌어 놓는다", () => beginChoice(Room2FieldChoice.EnlargerObject));
         Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 같은 확대기 대상에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);
 
         Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad), () => !controller.Rules.IsExitUnlocked);
         Register(register, Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
+        Register(register, Room2ViewSurface.Keypad, "KeypadReopen", 770f, 250f, 470f, 560f, "키패드 입력창을 다시 연다", openKeypadEntry,
+            () => !controller.Rules.IsExitUnlocked && canOpenKeypadEntry());
     }
 
     private void ToggleDrawer()

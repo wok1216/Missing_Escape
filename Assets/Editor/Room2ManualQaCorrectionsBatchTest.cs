@@ -47,9 +47,20 @@ public static class Room2ManualQaCorrectionsBatchTest
             Require(harness.View.ActivateHotspot("SinkArea") && harness.View.ActivateHotspot("EnlargerCloseup"),
                 "Setup could not reach enlarger closeup.");
             Require(HasExactly(harness.View.ActiveHotspotIds, "EnlargerPhotoTarget"),
-                "Enlarger closeup must expose one coherent photo drop target and no object/floor choice.");
-            Require(!harness.View.ActivateHotspot("EnlargerObjectChoice") && !harness.View.IsFieldModalOpen,
-                "Removed enlarger object-choice path was still active.");
+                "Enlarger closeup must expose one coherent click/drop target rather than split regions.");
+            Require(harness.View.ActivateHotspot("EnlargerPhotoTarget") && harness.View.IsFieldModalOpen,
+                "Unified enlarger target did not preserve the inspect/use/cancel choice.");
+            Require(harness.View.InspectCollection() == Room2ActionResult.Success &&
+                    harness.View.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
+                "Enlarger inspect choice changed surfaces or failed.");
+            harness.View.CancelCollection();
+            Require(harness.View.ActivateHotspot("EnlargerPhotoTarget") && harness.View.ConfirmCollection() == Room2ActionResult.Success &&
+                    harness.View.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
+                    harness.View.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.BaseFloor,
+                "Enlarger use choice did not preserve the empty projected-floor view.");
+            harness.View.NavigateBack();
+            Require(harness.View.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
+                "Back from empty projected-floor view did not return to enlarger closeup.");
 
             Vector2 drop = CenterOf(harness.Root.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
             Require(harness.View.UseItemOnTargetAtScreenPosition(InventoryItemType.PhotoFragment, drop) == ItemUseResult.WrongItem &&
@@ -122,10 +133,12 @@ public static class Room2ManualQaCorrectionsBatchTest
                 "Setup could not open keypad.");
             harness.View.SetKeypadInput("12");
             harness.View.DismissKeypadForTesting();
-            Require(harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(harness.View.KeypadInputText),
-                "Outside keypad dismissal did not return to DoorCloseup with cleared entry.");
+            Require(harness.View.CurrentSurface == Room2ViewSurface.Keypad && !harness.View.IsKeypadEntryVisible &&
+                    string.IsNullOrEmpty(harness.View.KeypadInputText) && HasExactly(harness.View.ActiveHotspotIds, "KeypadReopen"),
+                "Outside keypad dismissal did not keep the keypad closeup with a cleared, reopenable entry panel.");
 
-            Require(harness.View.ActivateHotspot("DoorKeypad"), "Could not reopen keypad after outside dismissal.");
+            Require(harness.View.ActivateHotspot("KeypadReopen") && harness.View.IsKeypadEntryVisible,
+                "Could not reopen keypad entry on the same closeup after outside dismissal.");
             harness.View.SetKeypadInput("1111");
             Require(harness.View.SubmitKeypadInput() == Room2ActionResult.IncorrectInput &&
                     harness.View.CurrentSurface == Room2ViewSurface.Keypad && string.IsNullOrEmpty(harness.View.KeypadInputText) &&
@@ -134,10 +147,14 @@ public static class Room2ManualQaCorrectionsBatchTest
             harness.View.SetKeypadInput("3412");
             Require(harness.View.SubmitKeypadInput() == Room2ActionResult.Success &&
                     harness.Controller.Rules.IsExitUnlocked && harness.View.IsKeypadUnlockedVisual &&
-                    harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(harness.View.KeypadInputText),
-                "Correct keypad input did not clear, dismiss to DoorCloseup, and show unlocked visual.");
-            Require(!harness.View.ActivateHotspot("DoorKeypad"),
-                "Unlocked keypad remained reopenable after automatic dismissal.");
+                    harness.View.CurrentSurface == Room2ViewSurface.Keypad && !harness.View.IsKeypadEntryVisible &&
+                    string.IsNullOrEmpty(harness.View.KeypadInputText) && harness.View.MessageText.Contains("잠금이 풀렸다"),
+                "Correct keypad input did not close the entry while remaining on the keypad closeup.");
+            Require(!harness.View.ActivateHotspot("KeypadReopen"),
+                "Unlocked keypad entry remained reopenable after automatic dismissal.");
+            harness.View.NavigateBack();
+            Require(harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && !harness.View.ActivateHotspot("DoorKeypad"),
+                "Back did not return to the unlocked door or the solved keypad remained active.");
         }
     }
 

@@ -8,11 +8,11 @@ public sealed class Room2KeypadPanel
     private readonly Func<bool> canProcessAction;
     private readonly Action<string> showMessage;
     private readonly Action refreshRoom;
-    private readonly Action dismissToDoorCloseup;
     private readonly GameObject root;
     private readonly GameObject panel;
     private readonly InputField input;
     private readonly Text status;
+    private bool dismissed;
 
     public Room2KeypadPanel(
         RectTransform parent,
@@ -20,8 +20,7 @@ public sealed class Room2KeypadPanel
         Func<string, Room2ActionResult> submitCode,
         Func<bool> canProcessAction,
         Action<string> showMessage,
-        Action refreshRoom,
-        Action dismissToDoorCloseup)
+        Action refreshRoom)
     {
         if (parent == null) throw new ArgumentNullException(nameof(parent));
         if (font == null) throw new ArgumentNullException(nameof(font));
@@ -29,7 +28,6 @@ public sealed class Room2KeypadPanel
         this.canProcessAction = canProcessAction ?? throw new ArgumentNullException(nameof(canProcessAction));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
-        this.dismissToDoorCloseup = dismissToDoorCloseup ?? throw new ArgumentNullException(nameof(dismissToDoorCloseup));
 
         root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Image), typeof(Button));
         root.transform.SetParent(parent, false);
@@ -79,11 +77,18 @@ public sealed class Room2KeypadPanel
     }
 
     public string InputText => input != null ? input.text : string.Empty;
+    public bool IsVisible => root != null && root.activeSelf;
 
     public void Refresh(bool visible, bool unlocked)
     {
-        root.SetActive(visible);
+        root.SetActive(visible && !dismissed && !unlocked);
         status.text = unlocked ? "잠금이 풀렸다" : "네 자리 숫자를 입력한다";
+    }
+
+    public void Open()
+    {
+        dismissed = false;
+        Clear();
     }
 
     public void SetInput(string code)
@@ -94,7 +99,7 @@ public sealed class Room2KeypadPanel
     public Room2ActionResult Submit(string code)
     {
         Room2ActionResult result = submitCode(code ?? string.Empty);
-        showMessage(result == Room2ActionResult.Success ? "확인했다." :
+        showMessage(result == Room2ActionResult.Success ? "잠금이 풀렸다." :
             result == Room2ActionResult.AlreadyComplete ? "이미 처리했다." :
             result == Room2ActionResult.MissingPrerequisite ? "아직 필요한 조건이 갖춰지지 않았다." :
             "맞지 않는다.");
@@ -106,7 +111,7 @@ public sealed class Room2KeypadPanel
     {
         Room2ActionResult result = Submit(InputText);
         if (result == Room2ActionResult.Success)
-            Dismiss();
+            Dismiss(false);
         else
             Clear();
         return result;
@@ -125,9 +130,16 @@ public sealed class Room2KeypadPanel
 
     public void Dismiss()
     {
+        Dismiss(true);
+    }
+
+    private void Dismiss(bool clearMessage)
+    {
+        dismissed = true;
         Clear();
-        showMessage(string.Empty);
-        dismissToDoorCloseup();
+        if (clearMessage)
+            showMessage(string.Empty);
+        refreshRoom();
     }
 
     private void Clear()
