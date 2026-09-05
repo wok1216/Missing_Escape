@@ -159,10 +159,16 @@ public static class Room3RulesBatchTest
         Require(rules.CanAcquireNotice() == Room3ActionResult.MissingPrerequisite, "Notice requires open drawer.");
         Require(rules.InspectNotice() == Room3ActionResult.MissingPrerequisite, "Hidden notice cannot be reinspected.");
         SolveDirectionLock(rules);
-        Require(rules.CommitNoticeAcquired() == Room3ActionResult.Success, "Notice acquisition should succeed after drawer unlock.");
+        Require(!rules.IsDrawerOpen && rules.CommitNoticeAcquired() == Room3ActionResult.MissingPrerequisite,
+            "Unlocking must not open the drawer or expose the notice automatically.");
+        Require(rules.OpenDrawer() == Room3ActionResult.Success && rules.IsDrawerOpen,
+            "Unlocked drawer should open explicitly.");
+        Require(rules.CommitNoticeAcquired() == Room3ActionResult.Success, "Notice acquisition should succeed from the open drawer.");
         Require(rules.IsNoticeAcquired, "Notice acquisition fact should persist.");
         Require(rules.CommitNoticeAcquired() == Room3ActionResult.AlreadyComplete, "Notice acquisition should be one-time.");
         Require(rules.InspectNotice() == Room3ActionResult.Success, "Acquired notice should be reinspectable.");
+        Require(rules.CloseDrawer() == Room3ActionResult.Success && !rules.IsDrawerOpen, "Open drawer should close explicitly.");
+        Require(rules.OpenDrawer() == Room3ActionResult.Success && rules.IsDrawerOpen, "Empty drawer should reopen explicitly.");
     }
 
     private static void TestTissueMirrorAndFaceMatchBranchOrders()
@@ -202,6 +208,7 @@ public static class Room3RulesBatchTest
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 0, 20)) == Room3ActionResult.IncorrectInput, "Month below range should reject.");
         Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Out-of-range month mutated calendar.");
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 5, 32)) == Room3ActionResult.IncorrectInput, "Day above range should reject.");
+        Require(rules.SetCalendar(new Room3CalendarValue(2015, 2, 30)) == Room3ActionResult.IncorrectInput, "Impossible month/day should reject.");
         Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Out-of-range day mutated calendar.");
         Require(rules.SetCalendar(new Room3CalendarValue(2014, 12, 31)) == Room3ActionResult.Success, "Wrong in-range date should be accepted.");
         Require(rules.CalendarValue == new Room3CalendarValue(2014, 12, 31) && !rules.IsExitOpen, "Wrong in-range date should stay closed.");

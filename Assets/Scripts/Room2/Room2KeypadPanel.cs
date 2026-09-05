@@ -7,24 +7,28 @@ public sealed class Room2KeypadPanel
     private readonly Func<string, Room2ActionResult> submitCode;
     private readonly Action<string> showMessage;
     private readonly Action refreshRoom;
+    private readonly Action unlocked;
     private readonly GameObject root;
     private readonly GameObject panel;
     private readonly InputField input;
     private readonly Text status;
     private bool dismissed;
+    private bool unlockedState;
 
     public Room2KeypadPanel(
         RectTransform parent,
         Font font,
         Func<string, Room2ActionResult> submitCode,
         Action<string> showMessage,
-        Action refreshRoom)
+        Action refreshRoom,
+        Action unlocked)
     {
         if (parent == null) throw new ArgumentNullException(nameof(parent));
         if (font == null) throw new ArgumentNullException(nameof(font));
         this.submitCode = submitCode ?? throw new ArgumentNullException(nameof(submitCode));
         this.showMessage = showMessage ?? throw new ArgumentNullException(nameof(showMessage));
         this.refreshRoom = refreshRoom ?? throw new ArgumentNullException(nameof(refreshRoom));
+        this.unlocked = unlocked ?? throw new ArgumentNullException(nameof(unlocked));
 
         root = new GameObject("KeypadEntry", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
         root.transform.SetParent(parent, false);
@@ -80,8 +84,12 @@ public sealed class Room2KeypadPanel
 
     public void Refresh(bool visible, bool unlocked)
     {
-        root.SetActive(visible && !dismissed && !unlocked);
+        unlockedState = unlocked;
+        root.SetActive(visible && !dismissed);
         status.text = unlocked ? "잠금이 풀렸다" : "네 자리 숫자를 입력한다";
+        input.interactable = !unlocked;
+        foreach (Button button in panel.GetComponentsInChildren<Button>(true))
+            button.interactable = !unlocked;
     }
 
     public void Open()
@@ -102,6 +110,8 @@ public sealed class Room2KeypadPanel
             result == Room2ActionResult.AlreadyComplete ? "이미 처리했다." :
             result == Room2ActionResult.MissingPrerequisite ? "아직 필요한 조건이 갖춰지지 않았다." :
             "맞지 않는다.");
+        if (result == Room2ActionResult.Success)
+            unlocked();
         refreshRoom();
         return result;
     }
@@ -109,9 +119,7 @@ public sealed class Room2KeypadPanel
     public Room2ActionResult SubmitInput()
     {
         Room2ActionResult result = Submit(InputText);
-        if (result == Room2ActionResult.Success)
-            Dismiss(false);
-        else
+        if (result != Room2ActionResult.Success)
             Clear();
         return result;
     }
@@ -134,6 +142,9 @@ public sealed class Room2KeypadPanel
 
     private void Dismiss(bool clearMessage)
     {
+        if (unlockedState)
+            return;
+
         dismissed = true;
         Clear();
         if (clearMessage)

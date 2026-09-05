@@ -97,8 +97,8 @@ public static class Room3DirectionNoticeBatchTest
         SolveDirectionWithActualButtons(view);
         Require(controller.Rules.IsDrawerUnlocked && controller.Rules.IsDirectionLockRetired, "Actual direction buttons did not auto-unlock and retire.");
         Require(view.IsDrawerReleaseFeedbackVisible && view.MessageText.Contains("풀렸다"), "Drawer unlock feedback was not observable.");
-        Require(view.CurrentBackgroundSprite == library.drawerCloseupWithNotice,
-            "Solved direction lock did not switch to the open-drawer notice closeup.");
+        Require(view.CurrentBackgroundSprite == library.directionLockBlank && !controller.Rules.IsDrawerOpen,
+            "Direction unlock opened the drawer before release feedback completed.");
         Require(RenderedDirectionLock(view) == "↑↓←↓→", "Solved direction lock did not retain exact final arrows in state.");
         for (int i = 0; i < 5; i++)
             Require(!view.IsDirectionLockPositionControlActive(i), "Retired direction controls remained active at position " + i + ".");
@@ -108,27 +108,32 @@ public static class Room3DirectionNoticeBatchTest
         Require(RenderedDirectionLock(view) == solved && controller.Rules.IsDrawerUnlocked,
             "Post-unlock direction button mutation relocked or changed values.");
 
-        Require(controller.Rules.IsSourceOpened(Room3LetterSource.TvCabinetCompartment) == false,
-            "Drawer art/domain check setup unexpectedly mutated TV-letter source state.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back did not return DirectionLock to CenterWall.");
-        Require(view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallDrawerOpenLayerVisible,
-            "CenterWall did not retain its base while showing the drawer-open layer.");
-        Require(!view.ActivateHotspot("GoDirectionLock"), "Retired direction lock hotspot remained manipulable.");
-        Require(view.IsDirectionNoticeHotspotAvailable, "Notice field hotspot was not active after drawer unlock.");
+        Require(view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.DirectionLock,
+            "Direction unlock did not hold its closeup during release feedback.");
+        view.CompletePendingReleaseForTesting();
+        Require(!view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.CenterWall &&
+                !view.IsDrawerReleaseFeedbackVisible && string.IsNullOrEmpty(view.MessageText),
+            "Direction release feedback did not return to the center-wall drawer view and clear its message.");
+        Require(view.ActivateHotspot("GoDrawerCloseup"), "Unlocked drawer area could not be opened from CenterWall.");
+        Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
+                view.CurrentBackgroundSprite == library.drawerCloseupWithNotice,
+            "CenterWall drawer click did not show the open drawer notice closeup.");
         Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was acquired before choosing acquire.");
 
-        Require(view.ActivateHotspot("DirectionNoticeHotspot"), "Notice field hotspot did not open modal.");
-        Require(view.IsFieldModalOpen && view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
+        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Drawer notice hotspot did not open modal.");
+        Require(view.IsFieldModalOpen && view.GetFieldModalActionLabel(0) == "확인하기" && view.GetFieldModalActionLabel(1) == "획득하기" && view.GetFieldModalActionLabel(2) == "취소",
             "Notice modal labels were not exact.");
         view.InvokeFieldModalAction(0);
+        Require(view.CurrentSurface == Room3ViewSurface.InterviewNotice && view.IsInterviewNoticeDateTextVisible,
+            "Notice preview did not open the readable notice surface.");
         Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
-            "Notice confirm-only acquired or mutated inventory.");
-        Require(!view.MessageText.Contains("2015-05-20") && !view.IsInterviewNoticeDateTextVisible,
-            "Notice confirm-only leaked the actual interview date.");
-        Require(view.ActivateHotspot("DirectionNoticeHotspot"), "Notice modal did not reopen after confirm-only.");
+            "Notice preview acquired or mutated inventory.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.DirectionLock,
+            "Back from unacquired notice preview did not return to the drawer closeup.");
+        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Notice modal did not reopen after preview.");
         view.InvokeFieldModalAction(2);
-        Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice) && !view.MessageText.Contains("2015-05-20"),
-            "Notice cancel acquired state or leaked actual date.");
+        Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
+            "Notice cancel acquired state.");
 
         int noticeItemUsedCount = 0;
         int unrelatedItemUsedCount = 0;
@@ -138,30 +143,27 @@ public static class Room3DirectionNoticeBatchTest
             if (type == InventoryItemType.WholeNewspaper) unrelatedItemUsedCount++;
         };
 
-        Require(view.ActivateHotspot("DirectionNoticeHotspot"), "Notice modal did not open for acquire.");
+        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Notice modal did not open for acquire.");
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount >= 1,
             "Acquire did not add exactly the owned StudentInterviewNotice state.");
-        Require(!view.IsDirectionNoticeHotspotAvailable, "Notice field content hotspot did not hide after acquisition.");
-        Require(controller.Rules.IsDrawerUnlocked && view.CurrentSurface == Room3ViewSurface.CenterWall &&
-                view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallDrawerOpenLayerVisible,
-            "Drawer did not remain visibly open on CenterWall after notice acquisition.");
+        Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
+                view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
+            "Notice acquisition did not remain on the now-empty open drawer closeup.");
+        Require(view.ActivateHotspot("CloseDrawerCloseup") && !controller.Rules.IsDrawerOpen &&
+                view.CurrentSurface == Room3ViewSurface.CenterWall && view.CurrentBackgroundSprite == library.centerWall,
+            "Acquired-notice drawer hotspot did not close the drawer and return to CenterWall.");
+        Require(view.ActivateHotspot("GoDrawerCloseup") && controller.Rules.IsDrawerOpen &&
+                view.CurrentSurface == Room3ViewSurface.DirectionLock && view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
+            "Closed empty drawer could not be reopened from CenterWall.");
         int countAfterAcquire = inventory.ItemCount;
         Require(controller.AcquireNotice() == Room3ControllerActionResult.AlreadyComplete && inventory.ItemCount == countAfterAcquire,
             "Repeat notice acquire duplicated inventory or state.");
 
-        Require(view.ActivateHotspot("InterviewNoticeReinspect"), "Room reinspection hotspot did not open acquired notice.");
-        Require(view.CurrentSurface == Room3ViewSurface.InterviewNotice && view.IsBackgroundPlaceholderVisible,
-            "InterviewNotice surface/null-art placeholder did not open from room reinspection.");
-        Require(view.IsInterviewNoticeDateTextVisible && view.InterviewNoticeText.Contains("작성일: 2015-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2015-05-20"),
-            "InterviewNotice surface did not show exact distinct creation/interview dates.");
-        Require(!view.InterviewNoticeText.Contains("ROOM4"), "Notice surface introduced forbidden ROOM4 implication.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back from notice surface failed.");
-
         Require(inventory.AddItemOnce(InventoryItemType.WholeNewspaper, null), "Could not add unrelated read item.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.WholeNewspaper), "Could not open unrelated item card.");
         inventory.ConfirmCard();
-        Require(unrelatedItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.CenterWall,
+        Require(unrelatedItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.DirectionLock,
             "Unrelated ItemUsed was not normal or affected ROOM3 notice surface.");
 
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open owned notice inventory card.");
@@ -172,7 +174,7 @@ public static class Room3DirectionNoticeBatchTest
         Require(noticeItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice),
             "Notice inventory Read did not emit ItemUsed, open surface, or preserve ownership.");
         Require(view.IsInterviewNoticeDateTextVisible, "Notice inventory Read opened without date text.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back after inventory notice read failed.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.DirectionLock, "Back after inventory notice read failed.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not reopen notice card for repeated read.");
         inventory.ConfirmCard();
         Require(noticeItemUsedCount == 2 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount == countAfterAcquire + 1,

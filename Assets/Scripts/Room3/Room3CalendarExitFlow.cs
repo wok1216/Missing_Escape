@@ -9,6 +9,7 @@ internal interface IRoom3CalendarExitHost
     Room3ViewSurface CurrentSurface { get; }
     void ShowMessage(string value);
     void RefreshView();
+    void BeginCalendarReleaseFeedback();
 }
 
 internal sealed class Room3CalendarExitFlow
@@ -52,8 +53,8 @@ internal sealed class Room3CalendarExitFlow
             digitDisplays[i] = SevenSegmentDigit.Create(imageFrame, "CalendarDigitValue" + i, digitX[i], digitY[i], 110f, 160f);
             float previousY = i < 4 ? 292f : 524f;
             float nextY = i < 4 ? 492f : 720f;
-            digitPreviousButtons[i] = CreateButton(imageFrame, font, "CalendarDigitPrev" + i, "▲", digitX[i] + 18f, previousY, 74f, 30f, () => AdjustDigit(index, -1));
-            digitNextButtons[i] = CreateButton(imageFrame, font, "CalendarDigitNext" + i, "▼", digitX[i] + 18f, nextY, 74f, 30f, () => AdjustDigit(index, 1));
+            digitPreviousButtons[i] = CreateButton(imageFrame, font, "CalendarDigitPrev" + i, "▲", digitX[i] + 18f, previousY, 74f, 30f, () => AdjustDigit(index, 1));
+            digitNextButtons[i] = CreateButton(imageFrame, font, "CalendarDigitNext" + i, "▼", digitX[i] + 18f, nextY, 74f, 30f, () => AdjustDigit(index, -1));
         }
         SyncDigits(CurrentCalendarValue);
 
@@ -124,13 +125,22 @@ internal sealed class Room3CalendarExitFlow
         if (index < 0 || index >= digits.Length)
             return;
 
-        digits[index] = Wrap(digits[index] + delta, 0, 9);
-        hasLocalDigitInput = true;
+        int original = digits[index];
+        for (int attempt = 0; attempt < 10; attempt++)
+        {
+            digits[index] = Wrap(digits[index] + delta, 0, 9);
+            if (TryBuildCalendarValue(out Room3CalendarValue value))
+            {
+                hasLocalDigitInput = true;
+                RenderDigits();
+                SetCalendar(value);
+                return;
+            }
+        }
+
+        digits[index] = original;
         RenderDigits();
-        if (TryBuildCalendarValue(out Room3CalendarValue value))
-            SetCalendar(value);
-        else
-            host.ShowMessage("유효한 날짜가 되도록 숫자를 맞추자.");
+        host.ShowMessage("선택할 수 있는 날짜 범위가 아니다.");
     }
 
     private void SyncDigits(Room3CalendarValue value)
@@ -153,13 +163,12 @@ internal sealed class Room3CalendarExitFlow
         int year = digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3];
         int month = digits[4] * 10 + digits[5];
         int day = digits[6] * 10 + digits[7];
-        if (year < 2014 || year > 2016 || month < 1 || month > 12 || day < 1 || day > 31)
+        value = new Room3CalendarValue(year, month, day);
+        if (!Room3Rules.IsCalendarInRange(value))
         {
             value = default(Room3CalendarValue);
             return false;
         }
-
-        value = new Room3CalendarValue(year, month, day);
         return true;
     }
 
@@ -168,9 +177,14 @@ internal sealed class Room3CalendarExitFlow
         bool wasExitOpen = host.Controller != null && host.Controller.Rules.IsExitOpen;
         Room3ActionResult result = host.Controller != null ? host.Controller.SetCalendar(value) : Room3ActionResult.MissingPrerequisite;
         if (result == Room3ActionResult.Success && !wasExitOpen && host.Controller.Rules.IsExitOpen)
-            host.ShowMessage("어딘가에서 문이 열리는 소리가 났다.");
+        {
+            host.ShowMessage("풀렸다");
+            host.BeginCalendarReleaseFeedback();
+        }
         else if (result == Room3ActionResult.Success)
+        {
             host.ShowMessage("날짜를 맞춰 보았다.");
+        }
         host.RefreshView();
     }
 
@@ -216,6 +230,9 @@ internal sealed class Room3CalendarExitFlow
             digitDisplays[i].SetActive(active);
             digitPreviousButtons[i].gameObject.SetActive(active);
             digitNextButtons[i].gameObject.SetActive(active);
+            bool adjustable = active && (host.Controller == null || !host.Controller.Rules.IsExitOpen);
+            digitPreviousButtons[i].interactable = adjustable;
+            digitNextButtons[i].interactable = adjustable;
         }
     }
 

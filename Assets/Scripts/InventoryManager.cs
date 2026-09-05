@@ -643,6 +643,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             InventoryCombinationResult result = TryApplyCombinationPolicies(type, counterpart);
             if (result.IsSuccess)
             {
+                CancelCard();
                 Debug.Log($"인벤토리에서 아이템을 조합했습니다: {result.ReplacementType}", this);
                 ItemCombined?.Invoke(result.ReplacementType);
             }

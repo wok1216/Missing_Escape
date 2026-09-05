@@ -54,7 +54,8 @@ public static class Room3PlayablePathBatchTest
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterB, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterU, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterM, boardDrop);
-        Require(controller.Rules.IsBoardComplete && view.BoardProgressText == "ALBUM", "Actual ordered letter drops did not complete ALBUM.");
+        Require(controller.Rules.IsBoardComplete && view.BoardProgressText == "ALBUM" && !view.ActivateHotspot("LetterBoardDropTarget"),
+            "Actual ordered letter drops did not complete ALBUM or retire its hotspot.");
         Require(view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.IsCoffeeTableBoardProgressLayerVisible,
             "Completed puzzle-board overlay was not reflected on the stable coffee table.");
 
@@ -63,7 +64,8 @@ public static class Room3PlayablePathBatchTest
         Require(view.ActivateHotspot("GoCabinetLock"), "Could not open cabinet lock; active=" + string.Join(",", view.ActiveHotspotIds) + "; retired=" + controller.Rules.IsCabinetLockRetired + "; modal=" + view.IsFieldModalOpen + ".");
         SolveCabinet(view);
         Require(controller.Rules.IsCabinetUnlocked, "Actual cabinet buttons did not unlock ALBUM lock.");
-        Require(view.NavigateBack() && view.ActivateHotspot("GoActivityAlbum"), "Could not enter unlocked activity album.");
+        view.CompletePendingReleaseForTesting();
+        Require(view.CurrentSurface == Room3ViewSurface.CenterWall && view.ActivateHotspot("GoActivityAlbum"), "Could not enter unlocked activity album.");
         Require(view.ActivateHotspot("ActivityAlbumInvestigation"), "Could not investigate album.");
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsCutOutDiscovered, "Album investigation did not discover cut-out.");
@@ -71,36 +73,49 @@ public static class Room3PlayablePathBatchTest
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.PhotoFragment), "Could not open an old-photo fragment card.");
         Require(inventory.CurrentCardPresentation.Action == InventoryCardAction.Combine, "Old-photo fragment card did not expose the inventory combine action.");
         inventory.UseCardItem();
-        Require(inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Explicit inventory action did not replace both old-photo pieces with the combined photo.");
-        Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumCutoutDropTarget");
+        Require(inventory.HasItem(InventoryItemType.CombinedOldPhoto) && !inventory.IsCardOpen && !inventory.IsDetailOpen,
+            "Explicit inventory combination did not replace both old-photo pieces and close the obsolete card window.");
+        Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumInvestigation");
         DropInventoryItem(view, inventory, InventoryItemType.CombinedOldPhoto, cutoutDrop);
         Require(controller.Rules.IsCombinedPhotoPlaced && !inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Combined photo was not consumed into cut-out.");
         Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Could not inspect completed photo.");
         view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsGazeAvailable && view.GazeClueText.Contains("↑ ↓ ← ↓ →"), "Detailed photo inspection did not reveal gaze clue.");
+        Require(controller.Rules.IsGazeAvailable && !view.IsGazeClueVisible && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
+            "Detailed photo inspection exposed the direction answer as text instead of leaving it in the photo art.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoCenterWall") && view.ActivateHotspot("GoDirectionLock"), "Could not reach direction lock on the center-wall drawer.");
         SolveDirection(view);
         Require(controller.Rules.IsDrawerUnlocked, "Actual direction buttons did not unlock drawer.");
-        Require(view.NavigateBack() && view.ActivateHotspot("DirectionNoticeHotspot"), "Could not open earned notice.");
+        view.CompletePendingReleaseForTesting();
+        Require(view.CurrentSurface == Room3ViewSurface.CenterWall && view.ActivateHotspot("GoDrawerCloseup") &&
+                view.CurrentSurface == Room3ViewSurface.DirectionLock,
+            "Direction release did not return to CenterWall before the drawer was opened manually.");
+        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Could not open earned notice choices.");
         view.InvokeFieldModalAction(1);
         Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was not explicitly acquired.");
-        Require(view.ActivateHotspot("InterviewNoticeReinspect"), "Could not reinspect acquired notice.");
+        Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open notice inventory card.");
+        inventory.ConfirmCard();
         Require(view.InterviewNoticeText.Contains("작성일: 2015-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2015-05-20"),
-            "Notice did not distinguish creation and interview dates.");
+            "Inventory notice confirmation did not show the distinct dates.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach calendar.");
         Require(view.CurrentCalendarValue == new Room3CalendarValue(2014, 8, 3) && !controller.Rules.IsExitOpen,
             "Creation-date calendar did not remain closed.");
-        view.GetCalendarNextButton(6).onClick.Invoke();
+        view.GetCalendarPreviousButton(3).onClick.Invoke();
+        for (int i = 0; i < 3; i++) view.GetCalendarNextButton(5).onClick.Invoke();
+        view.GetCalendarPreviousButton(6).onClick.Invoke();
+        view.GetCalendarPreviousButton(6).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
         view.GetCalendarNextButton(7).onClick.Invoke();
         Require(!controller.Rules.IsExitOpen, "Wrong calendar date opened exit.");
         view.GetCalendarNextButton(7).onClick.Invoke();
         Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue == new Room3CalendarValue(2015, 5, 20),
             "Actual calendar buttons did not auto-open exit on interview date.");
+        view.CompletePendingReleaseForTesting();
+        Require(view.CurrentSurface == Room3ViewSurface.RightWall,
+            "Solved calendar did not return to the enlarged RightWall after feedback.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("UseExitDoor"), "Could not use the open exit directly on RightWall.");

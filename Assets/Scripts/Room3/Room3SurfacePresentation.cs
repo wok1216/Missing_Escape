@@ -109,7 +109,7 @@ internal sealed class Room3SurfacePresentation
             return library.cabinetLetterLockBlank;
         if (surface == Room3ViewSurface.DirectionLock && library != null)
         {
-            if (controller != null && controller.Rules.IsDrawerUnlocked)
+            if (controller != null && controller.Rules.IsDrawerOpen)
             {
                 Sprite drawerCloseup = library.DrawerCloseupFor(controller.Rules.IsNoticeAcquired);
                 if (drawerCloseup != null)

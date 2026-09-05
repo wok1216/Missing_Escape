@@ -30,6 +30,7 @@ public enum Room2FieldChoice
 
 public sealed class Room2View : MonoBehaviour
 {
+    public const float KeypadReleaseFeedbackDuration = 1f;
     private const float ImageWidth = 1402f;
     private const float ImageHeight = 1122f;
 
@@ -54,6 +55,8 @@ public sealed class Room2View : MonoBehaviour
     private Room2SurfacePresentation surfacePresentation;
     private Action transitionToRoom3;
     private bool roomPointerGestureBlocked;
+    private bool keypadReleasePending;
+    private float keypadReleaseRemaining;
     private bool ownsPhonePresentationOverride;
 
     public Room2ViewSurface CurrentSurface => navigationSurface != null ? navigationSurface.CurrentSurface : Room2ViewSurface.Overview;
@@ -89,6 +92,7 @@ public sealed class Room2View : MonoBehaviour
     public IReadOnlyList<string> ActiveHotspotIds => navigationSurface != null ? navigationSurface.ActiveHotspotIds : Array.Empty<string>();
     public bool HasBackControl => backButton != null && backButton.gameObject.activeInHierarchy;
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
+    public bool IsKeypadReleasePending => keypadReleasePending;
 
     public void Initialize(Room2GameController roomController, InventoryManager inventoryManager, Room2ImageLibrary imageLibrary)
     {
@@ -136,6 +140,8 @@ public sealed class Room2View : MonoBehaviour
 
     private void Update()
     {
+        AdvanceKeypadRelease(Time.unscaledDeltaTime);
+
         if (Pointer.current == null || inventory == null || canvas == null)
             return;
 
@@ -336,7 +342,7 @@ public sealed class Room2View : MonoBehaviour
 
         presentationLayers = new Room2PresentationLayers(imageFrame, font, controller, library);
         keypadPanel = new Room2KeypadPanel(imageFrame, font, controller.SubmitKeypad,
-            ShowMessage, Refresh);
+            ShowMessage, Refresh, BeginKeypadRelease);
         CreateFieldModal(font);
     }
 
@@ -395,9 +401,37 @@ public sealed class Room2View : MonoBehaviour
                 controller != null && controller.EnlargerWorkspace.CanEnlarge && !IsFieldModalOpen);
     }
 
+    public void CompletePendingKeypadReleaseForTesting()
+    {
+        if (keypadReleasePending)
+            AdvanceKeypadRelease(KeypadReleaseFeedbackDuration);
+    }
+
+    private void BeginKeypadRelease()
+    {
+        keypadReleasePending = true;
+        keypadReleaseRemaining = KeypadReleaseFeedbackDuration;
+    }
+
+    private void AdvanceKeypadRelease(float deltaTime)
+    {
+        if (!keypadReleasePending)
+            return;
+
+        keypadReleaseRemaining -= Mathf.Max(0f, deltaTime);
+        if (keypadReleaseRemaining > 0f)
+            return;
+
+        keypadReleasePending = false;
+        keypadReleaseRemaining = 0f;
+        if (CurrentSurface == Room2ViewSurface.Keypad)
+            GoBack();
+        ClearMessage();
+    }
+
     private bool CanProcessRoomUiAction()
     {
-        if (roomPointerGestureBlocked)
+        if (roomPointerGestureBlocked || keypadReleasePending)
             return false;
         if (Pointer.current == null)
             return true;
@@ -406,7 +440,7 @@ public sealed class Room2View : MonoBehaviour
 
     private bool IsRoomInteractionBlockedForHotspots()
     {
-        return IsFieldModalOpen || roomPointerGestureBlocked;
+        return IsFieldModalOpen || roomPointerGestureBlocked || keypadReleasePending;
     }
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)

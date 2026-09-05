@@ -124,6 +124,11 @@ internal sealed class Room3CyclingLockPanel<TValue>
         releaseFeedbackVisible = true;
     }
 
+    public void HideReleaseFeedback()
+    {
+        releaseFeedbackVisible = false;
+    }
+
     public void Refresh(bool visible, bool active, IReadOnlyList<TValue> values)
     {
         controlActive = visible && active;

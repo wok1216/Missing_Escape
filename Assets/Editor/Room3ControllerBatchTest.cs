@@ -183,7 +183,10 @@ public static class Room3ControllerBatchTest
         Room3GameController controller = new Room3GameController(inventory);
         Require(controller.AcquireNotice() == Room3ControllerActionResult.MissingPrerequisite, "Notice must require unlocked drawer.");
         SolveDirection(controller);
-        Require(controller.Rules.IsDrawerUnlocked, "Direction cycling did not unlock drawer.");
+        Require(controller.Rules.IsDrawerUnlocked && !controller.Rules.IsDrawerOpen, "Direction cycling did not leave the unlocked drawer closed.");
+        Require(controller.AcquireNotice() == Room3ControllerActionResult.MissingPrerequisite,
+            "Notice became acquirable before the drawer was opened.");
+        Require(controller.OpenDrawer() == Room3ActionResult.Success, "Unlocked drawer did not open explicitly.");
         Require(controller.AcquireNotice() == Room3ControllerActionResult.Success, "Notice acquisition failed.");
         Require(inventory.HasItem(InventoryItemType.StudentInterviewNotice) && controller.Rules.IsNoticeAcquired,
             "Notice add-once did not commit rules.");
@@ -196,6 +199,7 @@ public static class Room3ControllerBatchTest
         FakeInventory fail = new FakeInventory { FailAdd = true };
         Room3GameController failController = new Room3GameController(fail);
         SolveDirection(failController);
+        Require(failController.OpenDrawer() == Room3ActionResult.Success, "Failing-inventory fixture could not open drawer.");
         Require(failController.AcquireNotice() == Room3ControllerActionResult.InventoryRejected && !failController.Rules.IsNoticeAcquired,
             "Notice add failure must leave rules unchanged.");
     }

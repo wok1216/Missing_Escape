@@ -34,13 +34,7 @@ public static class Room3MirrorTissueBatchTest
         CleanupTransientObjects();
         EnsureEventSystem();
         VerifyMirrorNavigationTargetDragAndEvidence();
-        CleanupTransientObjects();
-        EnsureEventSystem();
-        VerifyMirrorFirstFaceMatchOrder();
-        CleanupTransientObjects();
-        EnsureEventSystem();
-        VerifyPhotoFirstFaceMatchOrder();
-        Debug.Log("[Room3MirrorTissueBatchTest] PASS - ROOM3 tissue/mirror drag, evidence, and face-match branch orders verified.");
+        Debug.Log("[Room3MirrorTissueBatchTest] PASS - ROOM3 tissue acquisition, mirror cleaning image transition, and hotspot retirement verified.");
     }
 
     private static void VerifyTissueAcquisitionAndPresentation()
@@ -98,6 +92,7 @@ public static class Room3MirrorTissueBatchTest
     {
         Room3ImageLibrary library = ScriptableObject.CreateInstance<Room3ImageLibrary>();
         library.centerWall = MakeSprite("center-wall", Color.blue);
+        library.cleanMirror = MakeSprite("clean-mirror", Color.green);
         GameObject inventoryRoot = new GameObject("Room3Mirror_DragInventory");
         GameObject viewRoot = new GameObject("Room3Mirror_DragView");
         InventoryManager inventory = inventoryRoot.AddComponent<InventoryManager>();
@@ -148,30 +143,15 @@ public static class Room3MirrorTissueBatchTest
             "Trusted inventory drag did not resolve to the mirror target.");
         Require(!inventory.HasItem(InventoryItemType.CleanTissue) && inventory.HasItem(InventoryItemType.SinkPhoto1) && controller.Rules.IsTissueConsumed && controller.Rules.IsMirrorCleaned,
             "Correct mirror cleaning did not consume only CleanTissue and commit clean state.");
-        Require(view.IsMirrorCleanedPlaceholderVisible && !view.IsMirrorTargetActive && !controller.Rules.IsMirrorEvidenceInspected && !controller.Rules.IsFaceMatchEstablished,
-            "Cleaning did not change presentation/retire target or prematurely set evidence/match.");
+        Require(view.CurrentBackgroundSprite == library.cleanMirror && !view.IsMirrorTargetActive && !view.IsMirrorEvidenceHotspotAvailable &&
+                !controller.Rules.IsMirrorEvidenceInspected && !controller.Rules.IsFaceMatchEstablished,
+            "Cleaning did not switch to clean mirror art or retire all mirror hotspots.");
         int countAfterClean = inventory.ItemCount;
         Require(view.HandleInventoryReleaseForTesting(InventoryItemType.CleanTissue, mirrorDrop) == ItemUseResult.WrongItem && inventory.ItemCount == countAfterClean,
             "Repeat CleanTissue drop after clean changed inventory/state.");
 
-        Require(view.ActivateHotspot("MirrorEvidenceHotspot"), "Cleaned mirror evidence hotspot did not open modal.");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "자세히 본다" && view.GetFieldModalActionLabel(2) == "취소",
-            "Cleaned mirror modal labels do not match required grammar.");
-        view.InvokeFieldModalAction(0);
-        Require(!controller.Rules.IsMirrorEvidenceInspected && !view.IsMirrorEvidenceTextVisible && inventory.ItemCount == countAfterClean,
-            "Mirror confirm-only action set evidence or changed inventory.");
-        Require(view.ActivateHotspot("MirrorEvidenceHotspot"), "Mirror evidence modal did not reopen after confirm-only.");
-        view.InvokeFieldModalAction(2);
-        Require(!controller.Rules.IsMirrorEvidenceInspected && !view.IsMirrorEvidenceTextVisible && inventory.ItemCount == countAfterClean,
-            "Mirror cancel action set evidence or changed inventory.");
-        Require(view.ActivateHotspot("MirrorEvidenceHotspot"), "Mirror evidence modal did not reopen for detail.");
-        view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsMirrorEvidenceInspected && view.IsMirrorEvidenceTextVisible &&
-                view.MirrorEvidenceText.Contains("얼굴") && view.MirrorEvidenceText.Contains("목") && view.MirrorEvidenceText.Contains("자국") &&
-                !controller.Rules.IsFaceMatchEstablished && !view.IsFaceMatchTextVisible,
-            "Detailed mirror inspection did not expose exact face/neck evidence without premature match.");
-        Require(!view.MessageText.Contains("2015-05-20") && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
-            "Mirror branch leaked notice/calendar or direction answers.");
+        Require(!view.ActivateHotspot("MirrorEvidenceHotspot") && inventory.ItemCount == countAfterClean,
+            "Cleaned mirror remained interactive or changed inventory after hotspot retirement.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
         UnityEngine.Object.DestroyImmediate(inventoryRoot);
@@ -252,7 +232,7 @@ public static class Room3MirrorTissueBatchTest
         Require(inventory.AddItemOnce(InventoryItemType.RightOldPhotoFragment, null), "Could not add right old-photo piece.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.PhotoFragment) && inventory.OpenCardForOwnedItem(InventoryItemType.RightOldPhotoFragment),
             "Actual inventory card path did not combine old-photo pieces.");
-        DragOwnedItem(inventory, InventoryItemType.CombinedOldPhoto, CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumCutoutDropTarget"));
+        DragOwnedItem(inventory, InventoryItemType.CombinedOldPhoto, CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumInvestigation"));
         Require(view.LastResolvedDragTarget == Room3ItemUseTarget.AlbumCutout && controller.Rules.IsCombinedPhotoPlaced,
             "Actual combined-photo drag did not place photo into album cut-out.");
         view.HandleInventoryReleaseForTesting(InventoryItemType.Phone, new Vector2(9f, 9f));

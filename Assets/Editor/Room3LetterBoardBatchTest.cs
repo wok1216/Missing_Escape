@@ -89,14 +89,14 @@ public static class Room3LetterBoardBatchTest
         Room3View revisit = revisitRoot.AddComponent<Room3View>();
         revisit.Initialize(controller, null, null);
         Require(revisit.RequestNavigate(Room3ViewSurface.LeftWall), "Could not revisit left wall.");
-        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.SofaCushion), new Rect(582f, 650f, 204f, 183f), "Stable revisited cushion pose");
-        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.SofaCushion) - 352f) <= .5f,
-            "Stable revisited cushion rotation did not preserve -8 degrees.");
+        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.SofaCushion), new Rect(752f, 590f, 204f, 183f), "Stable revisited cushion pose");
+        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.SofaCushion) - 356f) <= .5f,
+            "Stable revisited cushion rotation did not preserve -4 degrees.");
         ReturnToOverview(revisit);
         Require(revisit.RequestNavigate(Room3ViewSurface.CoffeeTable), "Could not revisit coffee table.");
-        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.CoffeeTableMagazine), new Rect(120f, 655f, 258f, 305f), "Stable revisited magazine pose");
-        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.CoffeeTableMagazine) - 352f) <= .5f,
-            "Stable revisited magazine rotation did not preserve -8 degrees.");
+        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.CoffeeTableMagazine), new Rect(1135f, 335f, 258f, 305f), "Stable revisited magazine pose");
+        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.CoffeeTableMagazine) - 356f) <= .5f,
+            "Stable revisited magazine rotation did not preserve -4 degrees.");
         UnityEngine.Object.DestroyImmediate(revisitRoot);
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
@@ -148,25 +148,25 @@ public static class Room3LetterBoardBatchTest
         if (source == Room3LetterSource.PictureFrame)
         {
             Require(view.IsSourceLayerVisible(source), "Opened picture frame did not remain visible.");
-            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(325f, 145f, 326f, 257f), "Opened picture frame target pose");
-            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-8f)) <= .5f,
-                "Opened picture frame target angle was not approximately -8 degrees.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(425f, 125f, 326f, 257f), "Opened picture frame target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-4f)) <= .5f,
+                "Opened picture frame target angle was not approximately -4 degrees.");
             Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
                 "Picture frame presentation check changed Rules authority.");
         }
         else if (source == Room3LetterSource.SofaCushion)
         {
             Require(view.IsSourceLayerVisible(source), "Opened cushion was hidden instead of moved.");
-            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(582f, 650f, 204f, 183f), "Opened cushion target pose");
-            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-8f)) <= .5f,
-                "Opened cushion target angle was not approximately -8 degrees.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(752f, 590f, 204f, 183f), "Opened cushion target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-4f)) <= .5f,
+                "Opened cushion target angle was not approximately -4 degrees.");
         }
         else if (source == Room3LetterSource.CoffeeTableMagazine)
         {
             Require(view.IsSourceLayerVisible(source), "Opened magazine was hidden instead of moved.");
-            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(120f, 655f, 258f, 305f), "Opened magazine target pose");
-            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-8f)) <= .5f,
-                "Opened magazine target angle was not approximately -8 degrees.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(1135f, 335f, 258f, 305f), "Opened magazine target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-4f)) <= .5f,
+                "Opened magazine target angle was not approximately -4 degrees.");
         }
         else
         {
@@ -341,7 +341,8 @@ public static class Room3LetterBoardBatchTest
 
         Require(controller.Rules.IsBoardComplete && !controller.Rules.IsCabinetUnlocked,
             "Board completion did not complete board or incorrectly unlocked cabinet.");
-        Require(!view.IsLetterBoardTargetActive, "Completed ALBUM board did not retire LetterBoard target.");
+        Require(!view.IsLetterBoardTargetActive && !view.ActivateHotspot("LetterBoardDropTarget"),
+            "Completed ALBUM board did not retire its drop and interaction hotspot.");
         view.RefreshDragTargetAffordancesForTesting(InventoryItemType.Room3LetterM);
         Require(!view.IsDragTargetAffordanceVisible("LetterBoardDropTarget"), "Completed board target still highlighted.");
         Room3ViewSurface beforeReleaseSurface = view.CurrentSurface;

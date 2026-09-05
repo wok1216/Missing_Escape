@@ -27,6 +27,15 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
+    public const float LockReleaseFeedbackDuration = 1f;
+
+    private enum PendingReleaseTransition
+    {
+        None,
+        Cabinet,
+        Drawer,
+        Calendar
+    }
 
     private Room3NavigationSurface navigationSurface;
     private Room3HotspotMap hotspotMap;
@@ -64,6 +73,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     private Room3CyclingLockPanel<char> cabinetLockPanel;
     private Room3CyclingLockPanel<Room3Direction> directionLockPanel;
     private bool roomPointerGestureBlocked;
+    private PendingReleaseTransition pendingReleaseTransition;
+    private float releaseFeedbackRemaining;
     private bool initialized;
     private bool controllerDisposed;
 
@@ -85,6 +96,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     bool IRoom3HotspotMapHost.IsCollectibleLetterVisible(Room3LetterSource source) =>
         letterFlow != null && letterFlow.IsCollectibleLetterVisible(source);
     void IRoom3HotspotMapHost.InspectCollectibleLetter(Room3LetterSource source) => letterFlow?.OpenLetterModal(source);
+    void IRoom3HotspotMapHost.OpenDrawer() => OpenDrawer();
+    void IRoom3HotspotMapHost.CloseDrawer() => CloseDrawer();
     void IRoom3HotspotMapHost.OpenNoticeModalOrSurface() => evidenceFlow?.OpenNoticeModalOrSurface();
     void IRoom3HotspotMapHost.OpenInterviewNoticeFromRoom() => evidenceFlow?.OpenInterviewNoticeFromRoom();
     void IRoom3HotspotMapHost.OpenTissueModal() => evidenceFlow?.OpenTissueModal();
@@ -95,6 +108,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     void IRoom3HotspotMapHost.OpenExitDoorUse() => calendarExitFlow?.UseExitDoor();
     void IRoom3CalendarExitHost.ShowMessage(string value) => ShowMessage(value);
     void IRoom3CalendarExitHost.RefreshView() => Refresh();
+    void IRoom3CalendarExitHost.BeginCalendarReleaseFeedback() => BeginReleaseTransition(PendingReleaseTransition.Calendar);
     public int HistoryDepth => navigationSurface != null ? navigationSurface.HistoryDepth : 0;
     public bool IsInitialized => initialized;
     public Sprite CurrentBackgroundSprite => surfacePresentation != null ? surfacePresentation.CurrentBackgroundSprite : null;
@@ -163,7 +177,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void Update()
     {
-        letterFlow?.Update(Time.unscaledDeltaTime);
+        float deltaTime = Time.unscaledDeltaTime;
+        letterFlow?.Update(deltaTime);
+        AdvanceReleaseTransition(deltaTime);
 
         if (Pointer.current == null || inventory == null)
             return;
@@ -282,8 +298,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsActivityAlbumCutOutVisible => evidenceFlow != null && evidenceFlow.IsActivityAlbumCutOutVisible;
     public string ActivityAlbumEarnedText => evidenceFlow != null ? evidenceFlow.ActivityAlbumEarnedText : string.Empty;
     public string ActivityAlbumCutOutText => evidenceFlow != null ? evidenceFlow.ActivityAlbumCutOutText : string.Empty;
-    public bool IsAlbumCutoutTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("ActivityAlbumCutoutDropTarget");
-    public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumCutoutDropTarget");
+    public bool IsAlbumCutoutTargetActive => inventoryDropFlow != null && inventoryDropFlow.IsTargetActive("ActivityAlbumInvestigation");
+    public bool IsAlbumCutoutTargetHighlighted => IsDragTargetAffordanceVisible("ActivityAlbumInvestigation");
     public bool IsActivityAlbumUsingPhotoPlacedArt => surfacePresentation != null &&
         surfacePresentation.IsActivityAlbumUsingPhotoPlacedArt(CurrentSurface);
     public bool IsCompletedPhotoHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("CompletedPhotoHotspot");
@@ -295,7 +311,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsDrawerReleaseFeedbackVisible => directionLockPanel != null && directionLockPanel.IsReleaseFeedbackVisible;
     public bool IsRightWallUsingDrawerOpenArt => surfacePresentation != null &&
         surfacePresentation.IsRightWallUsingDrawerOpenArt(CurrentSurface);
-    public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeHotspot");
+    public bool IsDirectionNoticeHotspotAvailable => navigationSurface != null && navigationSurface.IsActive("DirectionNoticeCloseup");
     public bool IsInterviewNoticeDateTextVisible => evidenceFlow != null && evidenceFlow.IsInterviewNoticeDateTextVisible;
     public string InterviewNoticeText => evidenceFlow != null ? evidenceFlow.InterviewNoticeText : string.Empty;
     public bool IsTissueFieldLayerVisible => sceneObjectLayers != null && sceneObjectLayers.IsTissueFieldVisible;
@@ -348,6 +364,14 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     public bool IsDirectionLockPositionControlActive(int positionIndex)
     {
         return directionLockPanel != null && directionLockPanel.IsPositionControlActive(positionIndex);
+    }
+
+    public bool IsReleaseTransitionPending => pendingReleaseTransition != PendingReleaseTransition.None;
+
+    public void CompletePendingReleaseForTesting()
+    {
+        if (pendingReleaseTransition != PendingReleaseTransition.None)
+            AdvanceReleaseTransition(LockReleaseFeedbackDuration);
     }
 
     public Sprite CurrentLetterBoardSprite => letterFlow != null ? letterFlow.GetBoardSprite() : null;
@@ -480,7 +504,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             font,
             "CabinetLock",
             "CabinetReleaseFeedback",
-            "장식장 자물쇠가 풀렸다.",
+            "풀렸다",
             Room3CyclingLockLayout.CabinetLetterLock(),
             Room3CabinetLockPresentation.Format,
             CycleCabinetLockFromButton);
@@ -493,7 +517,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             font,
             "DirectionLock",
             "DrawerReleaseFeedback",
-            "서랍 자물쇠가 풀렸다.",
+            "풀렸다",
             Room3CyclingLockLayout.DirectionLock(),
             Room3DirectionLockPresentation.Format,
             CycleDirectionLockFromButton);
@@ -527,14 +551,16 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     {
         bool onLockSurface = CurrentSurface == Room3ViewSurface.CabinetLock;
         bool active = controller != null && !controller.Rules.IsCabinetLockRetired;
-        cabinetLockPanel?.Refresh(onLockSurface, active, controller != null ? controller.Rules.CabinetLockValues : null);
+        bool visible = onLockSurface && (active || pendingReleaseTransition == PendingReleaseTransition.Cabinet);
+        cabinetLockPanel?.Refresh(visible, active, controller != null ? controller.Rules.CabinetLockValues : null);
     }
 
     private void RefreshDirectionLockControls()
     {
         bool onLockSurface = CurrentSurface == Room3ViewSurface.DirectionLock;
         bool active = controller != null && !controller.Rules.IsDirectionLockRetired;
-        directionLockPanel?.Refresh(onLockSurface && active, active, controller != null ? controller.Rules.DirectionLockValues : null);
+        bool visible = onLockSurface && (active || pendingReleaseTransition == PendingReleaseTransition.Drawer);
+        directionLockPanel?.Refresh(visible, active, controller != null ? controller.Rules.DirectionLockValues : null);
     }
 
     private void RefreshHotspots()
@@ -546,7 +572,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private bool CanProcessRoomUiAction()
     {
-        if (roomPointerGestureBlocked || IsFieldModalOpen)
+        if (roomPointerGestureBlocked || IsFieldModalOpen || pendingReleaseTransition != PendingReleaseTransition.None)
             return false;
         if (Pointer.current == null)
             return true;
@@ -589,7 +615,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         if (result.UnlockedNow)
         {
             cabinetLockPanel?.ShowReleaseFeedback();
-            ShowMessage("장식장 자물쇠가 풀렸다.");
+            ShowMessage("풀렸다");
+            BeginReleaseTransition(PendingReleaseTransition.Cabinet);
         }
         else if (result.Status == CyclingLockStepStatus.Changed)
         {
@@ -611,7 +638,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         if (result.UnlockedNow)
         {
             directionLockPanel?.ShowReleaseFeedback();
-            ShowMessage("서랍 자물쇠가 풀렸다.");
+            ShowMessage("풀렸다");
+            BeginReleaseTransition(PendingReleaseTransition.Drawer);
         }
         else if (result.Status == CyclingLockStepStatus.Changed)
         {
@@ -621,6 +649,76 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         {
             ShowMessage("이미 풀린 자물쇠다.");
         }
+        Refresh();
+    }
+
+    private void OpenDrawer()
+    {
+        if (controller == null)
+            return;
+
+        Room3ActionResult result = controller.OpenDrawer();
+        if (result == Room3ActionResult.Success || result == Room3ActionResult.AlreadyComplete)
+        {
+            ShowMessage("서랍을 열었다.");
+            Navigate(Room3ViewSurface.DirectionLock, true);
+            return;
+        }
+
+        ShowMessage("아직 서랍을 열 수 없다.");
+        Refresh();
+    }
+
+    private void CloseDrawer()
+    {
+        if (controller == null)
+            return;
+
+        Room3ActionResult result = controller.CloseDrawer();
+        if (result == Room3ActionResult.Success)
+        {
+            ShowMessage("서랍을 닫았다.");
+            GoBack();
+            return;
+        }
+
+        ShowMessage("지금은 서랍을 닫을 수 없다.");
+        Refresh();
+    }
+
+    private void BeginReleaseTransition(PendingReleaseTransition transition)
+    {
+        pendingReleaseTransition = transition;
+        releaseFeedbackRemaining = LockReleaseFeedbackDuration;
+    }
+
+    private void AdvanceReleaseTransition(float deltaTime)
+    {
+        if (pendingReleaseTransition == PendingReleaseTransition.None)
+            return;
+
+        releaseFeedbackRemaining -= Mathf.Max(0f, deltaTime);
+        if (releaseFeedbackRemaining > 0f)
+            return;
+
+        PendingReleaseTransition completed = pendingReleaseTransition;
+        pendingReleaseTransition = PendingReleaseTransition.None;
+        releaseFeedbackRemaining = 0f;
+        cabinetLockPanel?.HideReleaseFeedback();
+        directionLockPanel?.HideReleaseFeedback();
+
+        bool returnToPreviousSurface =
+            (completed == PendingReleaseTransition.Cabinet && CurrentSurface == Room3ViewSurface.CabinetLock) ||
+            (completed == PendingReleaseTransition.Drawer && CurrentSurface == Room3ViewSurface.DirectionLock) ||
+            (completed == PendingReleaseTransition.Calendar && CurrentSurface == Room3ViewSurface.Calendar);
+        if (returnToPreviousSurface)
+        {
+            GoBack();
+            ShowMessage(string.Empty);
+            return;
+        }
+
+        ShowMessage(string.Empty);
         Refresh();
     }
 

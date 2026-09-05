@@ -51,10 +51,10 @@ public sealed class Room3InventoryDropFlow
                 () => IsTargetActive(surface, enabled) && !controller.Rules.IsBoardComplete,
                 IsExpectedLetterItem);
         }
-        else if (hotspotId == "ActivityAlbumCutoutDropTarget")
+        else if (hotspotId == "ActivityAlbumInvestigation")
         {
             resolver.Register(hotspotId, bounds, Room3ItemUseTarget.AlbumCutout,
-                () => IsTargetActive(surface, enabled),
+                () => IsTargetActive(surface, enabled) && controller.Rules.IsCutOutDiscovered && !controller.Rules.IsCombinedPhotoPlaced,
                 item => item == InventoryItemType.CombinedOldPhoto && controller.HasCombinedOldPhoto);
         }
         else if (hotspotId == "MirrorCleaningDropTarget")

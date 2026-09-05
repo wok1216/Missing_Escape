@@ -288,10 +288,12 @@ public static class Room2PlayerNavigationViewTest
             "Wrong keypad entry unlocked the door or failed to preserve retry behavior.");
         view.SetKeypadInput("3412");
         Require(view.SubmitKeypadInput() == Room2ActionResult.Success && controller.Rules.IsExitUnlocked &&
-                view.CurrentSurface == Room2ViewSurface.Keypad && !view.IsKeypadEntryVisible && string.IsNullOrEmpty(view.KeypadInputText),
-            "3412 did not unlock and close entry while remaining on the keypad closeup.");
-        view.NavigateBack();
-        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
+                view.CurrentSurface == Room2ViewSurface.Keypad && view.IsKeypadEntryVisible && view.IsKeypadReleasePending &&
+                view.MessageText.Contains("잠금이 풀렸다"),
+            "3412 did not hold unlock feedback on the keypad closeup.");
+        view.CompletePendingKeypadReleaseForTesting();
+        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(view.MessageText) &&
+                view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
             "Unlocked exit did not precisely report the missing ROOM1 left fragment.");
         FakeInventoryAccess inventory = (FakeInventoryAccess)typeof(Room2GameController)
             .GetField("inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

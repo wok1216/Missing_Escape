@@ -45,7 +45,10 @@ public sealed class Room3Bootstrap : MonoBehaviour
         InventoryManager inventory = InventoryManager.GetOrCreate();
         Room3ImageLibrary library = Resources.Load<Room3ImageLibrary>("Room3ImageLibrary");
         if (Application.isPlaying && inventory.ItemCount == 0)
-            SeedRoom2CarryoverForStandaloneStart(inventory, Resources.Load<Room1ImageLibrary>("Room1ImageLibrary"));
+            SeedRoom2CarryoverForStandaloneStart(
+                inventory,
+                Resources.Load<Room1ImageLibrary>("Room1ImageLibrary"),
+                Resources.Load<Room2ImageLibrary>("Room2ImageLibrary"));
 
         Controller = new Room3GameController(inventory, null,
             itemType => library != null ? library.InventorySpriteFor(itemType) : null);
@@ -68,7 +71,10 @@ public sealed class Room3Bootstrap : MonoBehaviour
         camera.backgroundColor = Color.black;
     }
 
-    public static void SeedRoom2CarryoverForStandaloneStart(IInventoryAccess inventory, Room1ImageLibrary room1Images)
+    public static void SeedRoom2CarryoverForStandaloneStart(
+        IInventoryAccess inventory,
+        Room1ImageLibrary room1Images,
+        Room2ImageLibrary room2Images = null)
     {
         if (inventory == null)
             throw new System.ArgumentNullException(nameof(inventory));
@@ -79,7 +85,8 @@ public sealed class Room3Bootstrap : MonoBehaviour
         inventory.AddItemOnce(InventoryItemType.Phone, room1Images != null ? room1Images.phoneItem : null);
         inventory.AddItemOnce(InventoryItemType.Newspaper, room1Images != null ? room1Images.newspaperItem : null);
         inventory.AddItemOnce(InventoryItemType.PhotoFragment, room1Images != null ? room1Images.photoFragmentItem : null);
-        inventory.AddItemOnce(InventoryItemType.RightOldPhotoFragment, null);
+        inventory.AddItemOnce(InventoryItemType.RightOldPhotoFragment,
+            room2Images != null ? room2Images.InventoryInspectionFor(InventoryItemType.RightOldPhotoFragment) : null);
     }
 
     private static bool InventoryContainsAny(IInventoryAccess inventory)

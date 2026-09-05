@@ -84,7 +84,7 @@ internal sealed class Room3SceneObjectLayers
             library != null ? library.cabinetOpen : null);
 
         drawerOpenCrop.Refresh(
-            state.CurrentSurface == Room3ViewSurface.CenterWall && rules.IsDrawerUnlocked,
+            state.CurrentSurface == Room3ViewSurface.CenterWall && rules.IsDrawerOpen,
             library != null ? library.CenterWallDrawerOpen : null);
 
         Sprite boardProgress = SelectCoffeeTableBoardProgressSprite(library, rules.BoardNextLetterIndex);

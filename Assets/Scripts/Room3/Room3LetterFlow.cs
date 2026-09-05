@@ -107,12 +107,12 @@ public sealed class Room3LetterFlow
         magazineLayer.SetLabel(magazineOpened ? "옮겨진 잡지" : "잡지");
 
         pictureFrameLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.pictureFrameLayer : null, new Color(.10f, .075f, .045f, .72f));
-        pictureFrameLayer.SetStablePose(frameOpened ? -280f : 0f, frameOpened ? 40f : 0f, frameOpened ? -8f : 0f);
+        pictureFrameLayer.SetStablePose(frameOpened ? -180f : 0f, frameOpened ? 20f : 0f, frameOpened ? -4f : 0f);
         sofaCushionLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall, library != null ? library.blueCushionLayer : null, new Color(.045f, .08f, .16f, .72f));
-        sofaCushionLayer.SetStablePose(cushionOpened ? -320f : 0f, cushionOpened ? 100f : 0f, cushionOpened ? -8f : 0f);
+        sofaCushionLayer.SetStablePose(cushionOpened ? -150f : 0f, cushionOpened ? 40f : 0f, cushionOpened ? -4f : 0f);
         tvCabinetLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
         magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
-        magazineLayer.SetStablePose(magazineOpened ? -1015f : 0f, magazineOpened ? 80f : 0f, magazineOpened ? -8f : 0f);
+        magazineLayer.SetStablePose(0f, magazineOpened ? -240f : 0f, magazineOpened ? -4f : 0f);
         letterLLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterBLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterULayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
@@ -200,13 +200,13 @@ public sealed class Room3LetterFlow
         switch (source)
         {
             case Room3LetterSource.PictureFrame:
-                pictureFrameLayer.AnimatePoseTo(-280f, 40f, -8f, .2f);
+                pictureFrameLayer.AnimatePoseTo(-180f, 20f, -4f, .2f);
                 break;
             case Room3LetterSource.SofaCushion:
-                sofaCushionLayer.AnimatePoseTo(-320f, 100f, -8f, .2f);
+                sofaCushionLayer.AnimatePoseTo(-150f, 40f, -4f, .2f);
                 break;
             case Room3LetterSource.CoffeeTableMagazine:
-                magazineLayer.AnimatePoseTo(-1015f, 80f, -8f, .2f);
+                magazineLayer.AnimatePoseTo(0f, -240f, -4f, .2f);
                 break;
         }
     }
@@ -460,7 +460,16 @@ public sealed class Room3LetterFlow
 
         private static Sprite CropToLayerContent(Sprite sprite, string imageName)
         {
+            if (imageName == "PictureFrameLayer" || imageName == "SofaCushionLayer" ||
+                imageName == "MagazineLayer")
+                return sprite;
+
             Rect topRect = CropRectFromTopLeft(imageName, sprite.textureRect);
+            bool cropFitsTexture = topRect.xMin >= 0f && topRect.yMin >= 0f &&
+                topRect.xMax <= sprite.texture.width && topRect.yMax <= sprite.texture.height;
+            if (!cropFitsTexture)
+                return sprite;
+
             Rect textureRect = new Rect(topRect.x, sprite.texture.height - topRect.y - topRect.height, topRect.width, topRect.height);
             return Sprite.Create(sprite.texture, textureRect, new Vector2(.5f, .5f), sprite.pixelsPerUnit);
         }
@@ -469,9 +478,6 @@ public sealed class Room3LetterFlow
         {
             switch (imageName)
             {
-                case "PictureFrameLayer": return new Rect(605f, 105f, 326f, 257f);
-                case "SofaCushionLayer": return new Rect(902f, 550f, 204f, 183f);
-                case "MagazineLayer": return new Rect(1014f, 264f, 258f, 305f);
                 case "LetterLLayer": return new Rect(800f, 195f, 410f, 498f);
                 case "LetterBLayer": return new Rect(606f, 256f, 324f, 512f);
                 case "LetterULayer": return new Rect(606f, 256f, 324f, 512f);

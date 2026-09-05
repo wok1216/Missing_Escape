@@ -176,14 +176,15 @@ public static class Room2ManualQaCorrectionsBatchTest
             harness.View.SetKeypadInput("3412");
             Require(harness.View.SubmitKeypadInput() == Room2ActionResult.Success &&
                     harness.Controller.Rules.IsExitUnlocked && harness.View.IsKeypadUnlockedVisual &&
-                    harness.View.CurrentSurface == Room2ViewSurface.Keypad && !harness.View.IsKeypadEntryVisible &&
-                    string.IsNullOrEmpty(harness.View.KeypadInputText) && harness.View.MessageText.Contains("잠금이 풀렸다"),
-                "Correct keypad input did not close the entry while remaining on the keypad closeup.");
+                    harness.View.CurrentSurface == Room2ViewSurface.Keypad && harness.View.IsKeypadEntryVisible &&
+                    harness.View.IsKeypadReleasePending && harness.View.MessageText.Contains("잠금이 풀렸다"),
+                "Correct keypad input did not hold unlock feedback on the keypad closeup.");
             Require(!harness.View.ActivateHotspot("KeypadReopen"),
-                "Unlocked keypad entry remained reopenable after automatic dismissal.");
-            harness.View.NavigateBack();
-            Require(harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && !harness.View.ActivateHotspot("DoorKeypad"),
-                "Back did not return to the unlocked door or the solved keypad remained active.");
+                "Unlocked keypad entry remained reopenable during release feedback.");
+            harness.View.CompletePendingKeypadReleaseForTesting();
+            Require(harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && !harness.View.IsKeypadReleasePending &&
+                    string.IsNullOrEmpty(harness.View.MessageText) && !harness.View.ActivateHotspot("DoorKeypad"),
+                "Unlock feedback did not return automatically to the door closeup and clear its message.");
         }
     }
 

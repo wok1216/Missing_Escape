@@ -102,6 +102,8 @@ public sealed class Room3GameController : IInventoryCombinationPolicy, IDisposab
     public Room3ActionResult InspectAlbum() => Rules.InspectAlbum();
     public Room3ActionResult InspectCompletedPhoto() => Rules.InspectCompletedPhoto();
     public CyclingLockStepResult CycleDirectionLock(int positionIndex, int delta) => Rules.CycleDirectionLock(positionIndex, delta);
+    public Room3ActionResult OpenDrawer() => Rules.OpenDrawer();
+    public Room3ActionResult CloseDrawer() => Rules.CloseDrawer();
     public Room3ActionResult InspectNotice() => HasStudentInterviewNotice
         ? Rules.InspectNotice()
         : Room3ActionResult.MissingPrerequisite;

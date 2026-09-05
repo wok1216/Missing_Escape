@@ -139,6 +139,7 @@ public sealed class Room3Rules
     public bool IsCompletedPhotoInspected { get; private set; }
     public bool IsGazeAvailable => IsCompletedPhotoInspected;
     public bool IsDrawerUnlocked => directionLock.IsSolved;
+    public bool IsDrawerOpen { get; private set; }
     public bool IsNoticeAcquired { get; private set; }
     public bool IsTissueAcquired { get; private set; }
     public bool IsTissueConsumed { get; private set; }
@@ -337,12 +338,32 @@ public sealed class Room3Rules
         return directionLock.Cycle(positionIndex, delta);
     }
 
+    public Room3ActionResult OpenDrawer()
+    {
+        if (!IsDrawerUnlocked)
+            return Room3ActionResult.MissingPrerequisite;
+        if (IsDrawerOpen)
+            return Room3ActionResult.AlreadyComplete;
+
+        IsDrawerOpen = true;
+        return Room3ActionResult.Success;
+    }
+
+    public Room3ActionResult CloseDrawer()
+    {
+        if (!IsDrawerUnlocked || !IsDrawerOpen)
+            return Room3ActionResult.MissingPrerequisite;
+
+        IsDrawerOpen = false;
+        return Room3ActionResult.Success;
+    }
+
     public Room3ActionResult CanAcquireNotice()
     {
         if (IsNoticeAcquired)
             return Room3ActionResult.AlreadyComplete;
 
-        if (!IsDrawerUnlocked)
+        if (!IsDrawerUnlocked || !IsDrawerOpen)
             return Room3ActionResult.MissingPrerequisite;
 
         return Room3ActionResult.Success;
@@ -435,9 +456,10 @@ public sealed class Room3Rules
 
     public static bool IsCalendarInRange(Room3CalendarValue value)
     {
-        return value.Year >= 2014 && value.Year <= 2016
-            && value.Month >= 1 && value.Month <= 12
-            && value.Day >= 1 && value.Day <= 31;
+        if (value.Year < 2014 || value.Year > 2016 || value.Month < 1 || value.Month > 12)
+            return false;
+
+        return value.Day >= 1 && value.Day <= DateTime.DaysInMonth(value.Year, value.Month);
     }
 
     private void UpdateFaceMatch()

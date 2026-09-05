@@ -30,6 +30,7 @@ internal sealed class Room3EvidenceFlow
     private Text interviewNoticeText;
     private Text mirrorEvidenceText;
     private Text faceMatchText;
+    private bool isNoticePreviewOpen;
     private bool ownsInventoryPresentationOverrides;
 
     public Room3EvidenceFlow(
@@ -172,9 +173,9 @@ internal sealed class Room3EvidenceFlow
             return;
         }
 
-        fieldChoiceModal.Bind("서랍 속 종이", "열린 서랍 안에 접힌 종이가 있다. 학생과 관련된 안내문처럼 보인다.",
-            "확인한다", () => { host.ShowMessage("접힌 안내문이다. 자세한 날짜는 펼쳐 확인해야 알 수 있을 것 같다."); host.CloseFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireNotice(); ShowNoticeAcquireResult(result); host.CloseFieldModal(); host.RefreshView(); },
+        fieldChoiceModal.Bind("서랍 속 종이", "열린 서랍 안에 접힌 학생 면담 통지서가 있다.",
+            "확인하기", OpenNoticePreview,
+            "획득하기", () => { Room3ControllerActionResult result = controller.AcquireNotice(); isNoticePreviewOpen = false; ShowNoticeAcquireResult(result); host.CloseFieldModal(); host.RefreshView(); },
             "취소", host.CloseFieldModal);
         fieldChoiceModal.Open();
         host.RefreshHotspots();
@@ -187,6 +188,20 @@ internal sealed class Room3EvidenceFlow
             host.ShowMessage("아직 통지서를 읽을 수 없다.");
             return;
         }
+        isNoticePreviewOpen = false;
+        host.Navigate(Room3ViewSurface.InterviewNotice);
+    }
+
+    private void OpenNoticePreview()
+    {
+        if (controller == null || !controller.Rules.IsDrawerOpen || controller.Rules.IsNoticeAcquired)
+        {
+            host.ShowMessage("지금은 통지서를 확인할 수 없다.");
+            host.CloseFieldModal();
+            return;
+        }
+
+        isNoticePreviewOpen = true;
         host.Navigate(Room3ViewSurface.InterviewNotice);
     }
 
@@ -248,18 +263,18 @@ internal sealed class Room3EvidenceFlow
     {
         bool albumVisible = currentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
         bool placed = albumVisible && controller.Rules.IsCombinedPhotoPlaced;
-        bool inspected = placed && controller.Rules.IsCompletedPhotoInspected;
         SetOverlay(activityAlbumEarnedText, albumVisible, "2014 축제 준비위원회\n행사일 2014.09.21");
         SetOverlay(activityAlbumCutoutText, albumVisible && !placed, "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다.");
         SetOverlay(completedPhotoText, placed, "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.");
-        SetOverlay(gazeClueText, inspected, "다섯 사람의 시선(왼쪽부터): ↑ ↓ ← ↓ →");
+        SetOverlay(gazeClueText, false, string.Empty);
         RefreshFaceMatchOverlay(currentSurface);
     }
 
     private void RefreshInterviewNoticeOverlay(Room3ViewSurface currentSurface)
     {
         bool visible = currentSurface == Room3ViewSurface.InterviewNotice && controller != null &&
-            controller.Rules.IsNoticeAcquired && (imageLibrary == null || imageLibrary.studentInterviewNotice == null);
+            (controller.Rules.IsNoticeAcquired || isNoticePreviewOpen) &&
+            (imageLibrary == null || imageLibrary.studentInterviewNotice == null);
         SetOverlay(interviewNoticeText, visible, "학생 면담 통지서\n작성일: 2015-05-17\n실제 면담일: 2015-05-20");
     }
 
@@ -329,8 +344,8 @@ internal sealed class Room3EvidenceFlow
     {
         if (result == Room3ActionResult.Success)
             host.ShowMessage(controller != null && controller.Rules.IsFaceMatchEstablished
-                ? "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ↑ ↓ ← ↓ → 거울 속 얼굴과 사진 속 다섯 번째 인물이 일치한다."
-                : "왼쪽부터 다섯 사람의 시선 방향을 확인했다: ↑ ↓ ← ↓ →");
+                ? "사진 속 인물들의 시선을 자세히 확인했다. 거울 속 얼굴과 사진 속 다섯 번째 인물이 일치한다."
+                : "사진 속 인물들의 시선을 자세히 확인했다.");
         else if (result == Room3ActionResult.MissingPrerequisite)
             host.ShowMessage("아직 완성된 사진이 없다.");
         else

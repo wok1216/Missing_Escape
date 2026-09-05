@@ -84,7 +84,11 @@ public static class Room3CabinetAlbumBatchTest
         Require(RenderedLock(view) == solved && controller.Rules.IsCabinetUnlocked, "Post-unlock button mutation relocked or changed values.");
         Require(!controller.Rules.IsBoardComplete && controller.Rules.IsCabinetUnlocked, "Board completion and cabinet unlock were not separate facts.");
 
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Back did not return CabinetLock to CenterWall.");
+        Require(view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.CabinetLock,
+            "Cabinet unlock did not hold the solved lock view for release feedback.");
+        view.CompletePendingReleaseForTesting();
+        Require(!view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.CenterWall,
+            "Cabinet unlock did not return automatically to CenterWall after feedback.");
         Require(view.CurrentBackgroundSprite == library.centerWall && view.IsCenterWallCabinetOpenLayerVisible,
             "CenterWall did not retain its base while showing the cabinet-open layer.");
         Require(!view.ActivateHotspot("GoCabinetLock"), "Retired cabinet lock hotspot remained manipulable.");
@@ -121,7 +125,8 @@ public static class Room3CabinetAlbumBatchTest
         Require(!view.ActivateHotspot("GoActivityAlbum"), "Album hotspot activated before unlock.");
         Require(view.ActivateHotspot("GoCabinetLock"), "Could not navigate to CabinetLock for album test.");
         SolveWithActualButtons(view);
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.CenterWall, "Could not return to CenterWall after unlock.");
+        view.CompletePendingReleaseForTesting();
+        Require(view.CurrentSurface == Room3ViewSurface.CenterWall, "Cabinet unlock did not return to CenterWall after feedback.");
         Require(view.ActivateHotspot("GoActivityAlbum"), "Album hotspot did not navigate after unlock.");
         Require(view.CurrentSurface == Room3ViewSurface.ActivityAlbum && view.HistoryDepth >= 2, "ActivityAlbum navigation/history failed.");
         Require(view.IsBackgroundPlaceholderVisible, "ActivityAlbum null art did not show localized placeholder.");

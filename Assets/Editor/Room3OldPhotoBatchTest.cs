@@ -147,6 +147,11 @@ public static class Room3OldPhotoBatchTest
         view.Refresh();
         Require(view.CurrentBackgroundSprite == library.activityAlbumEmpty, "Album did not use empty cut-out art before placement.");
         Require(view.IsAlbumCutoutTargetActive && !view.IsCompletedPhotoHotspotAvailable, "Discovered cut-out target inactive or completed photo prematurely active.");
+        RectTransform albumArea = view.GetHotspotRect("ActivityAlbumInvestigation");
+        RectTransform completedPhotoArea = view.GetHotspotRect("CompletedPhotoHotspot");
+        Require(albumArea != null && completedPhotoArea != null && albumArea.anchorMin == completedPhotoArea.anchorMin &&
+                albumArea.anchorMax == completedPhotoArea.anchorMax,
+            "Album investigation, photo drop, and completed-photo inspection did not share one image-aligned area.");
         view.RefreshDragTargetAffordancesForTesting(InventoryItemType.PhotoFragment);
         Require(!view.IsAlbumCutoutTargetHighlighted, "Separate old-photo piece highlighted the cut-out.");
         view.RefreshDragTargetAffordancesForTesting(InventoryItemType.SinkPhoto2);
@@ -155,7 +160,7 @@ public static class Room3OldPhotoBatchTest
         Require(!view.IsAlbumCutoutTargetHighlighted,
             "Unowned CombinedOldPhoto highlighted the active cut-out.");
 
-        Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumCutoutDropTarget");
+        Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumInvestigation");
         Vector2 outsideDrop = new Vector2(8f, 8f);
         int countBeforeUnowned = inventory.ItemCount;
         Require(view.HandleInventoryReleaseForTesting(InventoryItemType.CombinedOldPhoto, cutoutDrop) == ItemUseResult.WrongItem &&
@@ -225,16 +230,16 @@ public static class Room3OldPhotoBatchTest
             "Cancel completed-photo action mutated state or inventory.");
         Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Completed-photo hotspot did not reopen for detailed inspection.");
         view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsCompletedPhotoInspected && controller.Rules.IsGazeAvailable && view.IsGazeClueVisible &&
-                view.GazeClueText.Contains("다섯 사람") && view.GazeClueText.Contains("왼쪽부터") && view.GazeClueText.Contains("↑ ↓ ← ↓ →"),
-            "Detailed inspection did not reveal the exact earned five-person left-to-right gaze clue.");
+        Require(controller.Rules.IsCompletedPhotoInspected && controller.Rules.IsGazeAvailable && !view.IsGazeClueVisible &&
+                string.IsNullOrEmpty(view.GazeClueText) && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
+            "Detailed inspection exposed a text answer instead of leaving the gaze clue in the photo art.");
         Require(inventory.ItemCount == countAfterPlacement && !controller.Rules.IsFaceMatchEstablished,
             "Detailed inspection changed inventory or established face match without mirror evidence.");
         Require(view.IsCompletedPhotoHotspotAvailable, "Completed-photo reinspection was not available after detailed inspection.");
         Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Completed-photo reinspection hotspot failed.");
         view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsCompletedPhotoInspected && view.IsGazeClueVisible && inventory.ItemCount == countAfterPlacement && !controller.Rules.IsFaceMatchEstablished,
-            "Completed-photo reinspection was not idempotent.");
+        Require(controller.Rules.IsCompletedPhotoInspected && !view.IsGazeClueVisible && inventory.ItemCount == countAfterPlacement && !controller.Rules.IsFaceMatchEstablished,
+            "Completed-photo reinspection was not idempotent or restored the text answer.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
         UnityEngine.Object.DestroyImmediate(inventoryRoot);
