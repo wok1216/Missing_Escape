@@ -24,7 +24,9 @@ public sealed class Room2SurfacePresentation
             case Room2ViewSurface.ComputerArea:
                 return library.computerAreaDrawerClosed;
             case Room2ViewSurface.ComputerCloseup:
-                return library.computerCloseup;
+                return controller.Rules.IsMemoAvailable && library.computerCloseupUsbInserted != null
+                    ? library.computerCloseupUsbInserted
+                    : library.computerCloseup;
             case Room2ViewSurface.SinkArea:
                 return library.sinkEnlargerArea;
             case Room2ViewSurface.SinkCloseup:

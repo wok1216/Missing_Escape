@@ -35,7 +35,7 @@ public static class Room2PlayerNavigationViewTest
 
         GameObject root = new GameObject("Room2PlayerNavigationViewTest_View");
         FakeInventoryAccess inventory = new FakeInventoryAccess();
-        Room2GameController controller = new Room2GameController(inventory);
+        Room2GameController controller = new Room2GameController(inventory, inventorySpriteResolver: library.InventoryInspectionFor);
         Room2View view = root.AddComponent<Room2View>();
         view.Initialize(controller, null, library);
 
@@ -84,42 +84,54 @@ public static class Room2PlayerNavigationViewTest
 
     private static void AssertComputerContext(Room2View view, Room2GameController controller, FakeInventoryAccess inventory)
     {
+        Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
+        Require(inventory.GetSprite(InventoryItemType.OldMetalHook) == library.oldMetalHook,
+            "Acquired hook did not use the delivered cutout as its inventory image.");
         Require(view.ActivateHotspot("ComputerArea"), "Computer area was not reachable from overview hotspot.");
-        Sprite computerBase = view.CurrentBackgroundSprite;
+        Require(view.CurrentBackgroundSprite == library.computerAreaDrawerClosed,
+            "Closed computer-area state did not use its delivered full-frame image.");
         Require(view.HasBackControl && HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "Drawer"),
             "Computer area did not expose only computer and drawer hotspots.");
         Require(view.ActivateHotspot("Drawer") && controller.IsDrawerOpen,
             "Drawer hotspot did not open the controller-owned drawer fact.");
-        Require(view.CurrentBackgroundSprite == computerBase && view.IsDrawerLayerVisible,
-            "Drawer open was encoded by a whole-background switch instead of a localized patch.");
+        Require(view.CurrentBackgroundSprite == library.computerAreaDrawerClosed && view.IsDrawerLayerVisible,
+            "Opening the drawer did not preserve the stable background and show the delivered drawer crop.");
+        Require(view.IsRightPhotoLayerVisible && view.RightPhotoLayerSprite == library.rightOldPhotoFragmentDrawerLayer &&
+                SameRect(view.transform, "RightPhotoLayer", "Hotspot_ComputerArea_DrawerRightPhoto"),
+            "Delivered right-photo art and its acquisition hotspot were not aligned inside the open drawer.");
         Require(HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "Drawer", "DrawerRightPhoto"),
             "Open drawer did not contextually expose the right old-photo piece.");
         Require(view.ActivateHotspot("DrawerRightPhoto"), "Right old-photo piece was not clickable only from the open drawer.");
         int itemCount = inventory.ItemCount;
         Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount && controller.IsDrawerOpen,
             "Right old-photo inspect acquired inventory or closed the drawer.");
-        Require(view.AcquireCollection() == Room2ActionResult.Success && controller.IsDrawerOpen && view.CurrentBackgroundSprite == computerBase,
-            "Right old-photo acquire closed the drawer or swapped the computer-area base image.");
+        Require(view.AcquireCollection() == Room2ActionResult.Success && controller.IsDrawerOpen &&
+                view.CurrentBackgroundSprite == library.computerAreaDrawerClosed && view.IsDrawerLayerVisible &&
+                !view.IsRightPhotoLayerVisible,
+            "Right old-photo acquire closed the drawer, changed its stable background, or left the item art visible.");
         Require(!Contains(view.ActiveHotspotIds, "DrawerRightPhoto"), "Acquired right old-photo piece stayed interactable.");
 
         Require(view.ActivateHotspot("ComputerCloseup"), "Computer closeup was not reachable from the computer area.");
-        Sprite computerCloseupBase = view.CurrentBackgroundSprite;
-        Require(HasExactly(view.ActiveHotspotIds, "ComputerUsbTarget"),
-            "Computer closeup should expose only the contextual future USB target before USB success.");
+        Require(view.CurrentBackgroundSprite == library.computerCloseup,
+            "Computer closeup did not start with the USB-unplugged image.");
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerUsbTarget") &&
+                MatchesPixelRect(view.transform, "Hotspot_ComputerCloseup_ComputerUsbTarget", 870f, 740f, 175f, 145f),
+            "Computer USB target was not aligned to the right-hand rectangular I/O panel.");
         inventory.AddItemOnce(InventoryItemType.USB, null);
         Vector2 computerDrop = CenterOf(root: view.transform, objectName: "Hotspot_ComputerCloseup_ComputerUsbTarget");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.Phone, computerDrop) == ItemUseResult.WrongItem && !controller.Rules.IsMemoAvailable,
             "Wrong item changed computer state through the drag adapter.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.USB, computerDrop) == ItemUseResult.Success,
             "Player drag adapter could not reveal the memo with a carried USB.");
-        Require(view.CurrentBackgroundSprite == computerCloseupBase && view.IsComputerMemoLayerVisible,
-            "USB success did not preserve the computer closeup with a localized memo-screen patch.");
+        Require(view.CurrentBackgroundSprite == library.computerCloseupUsbInserted && view.IsComputerMemoLayerVisible &&
+                view.ComputerMemoText.Contains("① X가 죽었을 때") && view.ComputerMemoText.Contains("④ W가 죽었을 때"),
+            "USB success did not select the inserted image and render the clue inside the monitor.");
         Require(!inventory.HasItem(InventoryItemType.USB),
             "USB success did not consume the carried inventory entry.");
         Require(HasExactly(view.ActiveHotspotIds, "ComputerMemo"),
             "Memo was not reopened from the computer-screen hotspot after the consumed USB target disappeared.");
-        Require(view.ActivateHotspot("ComputerMemo") && view.MessageText.Contains("① X가 죽었을 때"),
-            "Computer memo hotspot did not show the specified memo text.");
+        Require(view.ActivateHotspot("ComputerMemo") && view.MessageText.Contains("모니터 화면"),
+            "Computer memo hotspot did not direct the player back to the persistent monitor clue.");
     }
 
     private static void AssertSinkAndEnlargerContext(Room2View view, Room2GameController controller, FakeInventoryAccess inventory)
@@ -302,6 +314,8 @@ public static class Room2PlayerNavigationViewTest
         Require(library.overviewHookAvailable != null, "legacy overview hook-available source has no purpose.");
         Require(library.overviewHookCollected != null, "hook-removed overview must be the stable playable background.");
         Require(library.oldMetalHook != null, "Delivered hook art is not mapped.");
+        Require(library.InventoryInspectionFor(InventoryItemType.OldMetalHook) == library.oldMetalHook,
+            "Delivered hook cutout is not the inventory inspection image.");
         Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
         Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
         Require(library.computerCloseup != null, "computer closeup base has no purpose.");
@@ -355,6 +369,15 @@ public static class Room2PlayerNavigationViewTest
         Require(first != null && second != null, "Could not compare object regions for " + firstName + " and " + secondName + ".");
         return Approximately(first.anchorMin, second.anchorMin) && Approximately(first.anchorMax, second.anchorMax) &&
             Approximately(first.offsetMin, second.offsetMin) && Approximately(first.offsetMax, second.offsetMax);
+    }
+
+    private static bool MatchesPixelRect(Transform root, string objectName, float x, float y, float width, float height)
+    {
+        RectTransform rect = FindByName(root, objectName)?.GetComponent<RectTransform>();
+        Require(rect != null, "Could not inspect object region for " + objectName + ".");
+        Vector2 expectedMin = new Vector2(x / 1402f, 1f - (y + height) / 1122f);
+        Vector2 expectedMax = new Vector2((x + width) / 1402f, 1f - y / 1122f);
+        return Approximately(rect.anchorMin, expectedMin) && Approximately(rect.anchorMax, expectedMax);
     }
 
     private static bool Approximately(Vector2 a, Vector2 b)
@@ -425,10 +448,22 @@ public static class Room2PlayerNavigationViewTest
     private sealed class FakeInventoryAccess : IInventoryAccess
     {
         private readonly HashSet<InventoryItemType> items = new HashSet<InventoryItemType>();
+        private readonly Dictionary<InventoryItemType, Sprite> sprites = new Dictionary<InventoryItemType, Sprite>();
         public int ItemCount => items.Count;
         public bool HasItem(InventoryItemType type) => items.Contains(type);
-        public bool AddItemOnce(InventoryItemType type, Sprite sprite) => items.Add(type);
-        public bool TryRemoveItem(InventoryItemType type) => items.Remove(type);
+        public bool AddItemOnce(InventoryItemType type, Sprite sprite)
+        {
+            if (!items.Add(type))
+                return false;
+            sprites[type] = sprite;
+            return true;
+        }
+        public Sprite GetSprite(InventoryItemType type) => sprites.TryGetValue(type, out Sprite sprite) ? sprite : null;
+        public bool TryRemoveItem(InventoryItemType type)
+        {
+            sprites.Remove(type);
+            return items.Remove(type);
+        }
         public bool TryReplacePair(
             InventoryItemType first,
             InventoryItemType second,

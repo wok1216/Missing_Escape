@@ -101,6 +101,10 @@ public static class Room1BatchSmokeTest
 
             controller.TryExitRoom();
             Require(controller.RoomCleared, "Room clear state was not reached.");
+            Require(GameObject.Find("ContinueToRoom2Button") != null,
+                "ROOM1 clear overlay did not expose the ROOM2 continuation control.");
+            Require(UnityEngine.SceneManagement.SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Room2.unity") >= 0,
+                "Room2 scene is not available in Build Settings for ROOM1 continuation.");
 
             Debug.Log("[Room1SmokeTest] PASS - Room 1 full state flow completed.");
             Exit(0);

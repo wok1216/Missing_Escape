@@ -79,12 +79,12 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.Overview, "DoorArea", 575f, 300f, 275f, 500f, "철문 쪽으로 간다", () => navigate(Room2ViewSurface.DoorCloseup));
         Register(register, Room2ViewSurface.Overview, "FloorHook", 760f, 925f, 320f, 115f, "바닥의 금속 고리를 확인한다", () => beginChoice(Room2FieldChoice.Hook), () => !controller.Rules.HasHook);
 
-        Register(register, Room2ViewSurface.ComputerArea, "ComputerCloseup", 150f, 145f, 355f, 245f, "컴퓨터 화면을 가까이 본다", () => navigate(Room2ViewSurface.ComputerCloseup));
-        Register(register, Room2ViewSurface.ComputerArea, "Drawer", 730f, 455f, 365f, 330f, "서랍을 열어 본다", ToggleDrawer);
-        Register(register, Room2ViewSurface.ComputerArea, "DrawerRightPhoto", 805f, 570f, 150f, 120f, "열린 서랍 안의 사진 조각", () => beginChoice(Room2FieldChoice.RightOldPhotoPiece), () => controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
+        Register(register, Room2ViewSurface.ComputerArea, "ComputerCloseup", 140f, 135f, 480f, 390f, "컴퓨터 화면을 가까이 본다", () => navigate(Room2ViewSurface.ComputerCloseup));
+        Register(register, Room2ViewSurface.ComputerArea, "Drawer", 925f, 430f, 450f, 560f, "서랍을 열어 본다", ToggleDrawer);
+        Register(register, Room2ViewSurface.ComputerArea, "DrawerRightPhoto", 1000f, 700f, 220f, 180f, "열린 서랍 안의 사진 조각", () => beginChoice(Room2FieldChoice.RightOldPhotoPiece), () => controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
 
-        Register(register, Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 215f, 600f, 365f, 170f, "USB를 이곳에 끌어 놓으면 컴퓨터의 메모를 열 수 있다", () => showMessage("인벤토리의 USB를 이곳으로 끌어 놓자."), () => !controller.Rules.IsMemoAvailable);
-        Register(register, Room2ViewSurface.ComputerCloseup, "ComputerMemo", 220f, 110f, 760f, 430f, "화면의 메모를 읽는다", ShowComputerMemo, () => controller.Rules.IsMemoAvailable);
+        Register(register, Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 870f, 740f, 175f, 145f, "오른쪽 연결 패널에 USB를 끌어 놓는다", () => showMessage("인벤토리의 USB를 오른쪽 연결 패널에 끌어 놓자."), () => !controller.Rules.IsMemoAvailable);
+        Register(register, Room2ViewSurface.ComputerCloseup, "ComputerMemo", 220f, 100f, 720f, 470f, "화면의 메모를 읽는다", ShowComputerMemo, () => controller.Rules.IsMemoAvailable);
 
         Register(register, Room2ViewSurface.SinkArea, "SinkCloseup", 155f, 545f, 500f, 300f, "물이 찬 싱크대를 자세히 본다", () => navigate(Room2ViewSurface.SinkCloseup));
         Register(register, Room2ViewSurface.SinkArea, "EnlargerCloseup", 875f, 210f, 410f, 610f, "확대기를 자세히 본다", () => navigate(Room2ViewSurface.EnlargerCloseup));
@@ -114,7 +114,7 @@ public sealed class Room2HotspotMap
 
     private void ShowComputerMemo()
     {
-        showMessage("① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다. ② X와 Z는 연달아 죽지 않았다. ③ Y와 Z는 연달아 죽지 않았다. ④ W가 죽었을 때 X와 Y는 모두 살아 있었다.");
+        showMessage("USB의 메모가 모니터 화면에 열려 있다.");
     }
 
     private void ShowDoorExitStatus()

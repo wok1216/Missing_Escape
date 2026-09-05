@@ -65,7 +65,10 @@ public sealed class Room2View : MonoBehaviour
     public bool IsHookPlaceholderVisible => presentationLayers != null && presentationLayers.IsHookPlaceholderVisible;
     public Sprite HookLayerSprite => presentationLayers != null ? presentationLayers.HookLayerSprite : null;
     public bool IsDrawerLayerVisible => presentationLayers != null && presentationLayers.IsDrawerLayerVisible;
+    public bool IsRightPhotoLayerVisible => presentationLayers != null && presentationLayers.IsRightPhotoLayerVisible;
+    public Sprite RightPhotoLayerSprite => presentationLayers != null ? presentationLayers.RightPhotoLayerSprite : null;
     public bool IsComputerMemoLayerVisible => presentationLayers != null && presentationLayers.IsComputerMemoLayerVisible;
+    public string ComputerMemoText => presentationLayers != null ? presentationLayers.ComputerMemoText : string.Empty;
     public bool IsSinkDrainedLayerVisible => presentationLayers != null && presentationLayers.IsSinkDrainedLayerVisible;
     public bool IsRevealedMappingLayerVisible => presentationLayers != null && presentationLayers.IsRevealedMappingLayerVisible;
     public bool IsEnlargerLoadedPlaceholderVisible => presentationLayers != null && presentationLayers.IsEnlargerLoadedPlaceholderVisible;
@@ -122,6 +125,12 @@ public sealed class Room2View : MonoBehaviour
         InstallRoom2InventoryPresentationPolicy();
         if (inventory != null)
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
+
+        // A previous scene may load ROOM2 on pointer-down. Keep that gesture blocked
+        // through its release frame so it cannot immediately activate an Overview hotspot.
+        roomPointerGestureBlocked = Pointer.current != null &&
+            (Pointer.current.press.isPressed || Pointer.current.press.wasPressedThisFrame ||
+             Pointer.current.press.wasReleasedThisFrame);
         Navigate(Room2ViewSurface.Overview, false);
     }
 

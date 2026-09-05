@@ -57,6 +57,16 @@ public sealed class Room2ImageLibrary : ScriptableObject
 
     public Sprite EnlargedEmptyFloorBase => enlargedEmptyFloorBase != null ? enlargedEmptyFloorBase : enlargerReveal;
 
+    public Sprite InventoryInspectionFor(InventoryItemType itemType)
+    {
+        switch (itemType)
+        {
+            case InventoryItemType.OldMetalHook: return oldMetalHook;
+            case InventoryItemType.RightOldPhotoFragment: return rightOldPhotoFragmentInventoryInspection;
+            default: return null;
+        }
+    }
+
     public bool IsRoom2ReplacementArtComplete => oldMetalHook != null &&
         rightOldPhotoFragmentDrawerLayer != null && rightOldPhotoFragmentInventoryInspection != null &&
         computerMemoScreenBase != null && sinkCloseupDrained != null && sinkCloseupDrainedWithPhotos != null &&

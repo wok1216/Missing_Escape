@@ -67,6 +67,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private GameObject doorStatusObject;
     private Text doorStatusText;
     private GameObject clearOverlay;
+    private RectTransform clearContinueButton;
     private RectTransform magnifierButton;
     private Text magnifierButtonText;
     private RectTransform magnifierRoot;
@@ -146,8 +147,16 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             UpdateHotspotHighlight(pointerPosition);
         }
 
-        if (!Pointer.current.press.wasPressedThisFrame || clearOverlay.activeSelf)
+        if (!Pointer.current.press.wasPressedThisFrame)
             return;
+
+        if (clearOverlay.activeSelf)
+        {
+            if (clearContinueButton != null && RectTransformUtility.RectangleContainsScreenPoint(
+                    clearContinueButton, pointerPosition, canvas.worldCamera))
+                controller.ContinueToRoom2();
+            return;
+        }
 
         if (pointerOverBack)
         {
@@ -341,9 +350,17 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         SetAnchoredRect(title.rectTransform, new Vector2(0.5f, 0.58f), new Vector2(900f, 120f));
 
         Text body = CreateText(overlay.rectTransform, "ClearBody",
-            "전자 잠금장치를 풀고 필요한 단서를 모두 챙겼다.\n문 너머에는 또 다른 방이 기다리고 있다.",
+            "전자 잠금장치를 풀고 필요한 단서를 모두 챙겼다.\n문 너머의 암실로 이동할 수 있다.",
             31, TextAnchor.MiddleCenter, new Color(0.9f, 0.88f, 0.82f, 1f));
-        SetAnchoredRect(body.rectTransform, new Vector2(0.5f, 0.43f), new Vector2(900f, 190f));
+        SetAnchoredRect(body.rectTransform, new Vector2(0.5f, 0.46f), new Vector2(900f, 150f));
+
+        Image continueBackground = CreateImage(overlay.rectTransform, "ContinueToRoom2Button",
+            new Color(0.28f, 0.20f, 0.07f, 0.98f));
+        clearContinueButton = continueBackground.rectTransform;
+        SetAnchoredRect(clearContinueButton, new Vector2(0.5f, 0.30f), new Vector2(360f, 86f));
+        Text continueText = CreateText(clearContinueButton, "Label", "2번 방으로", 31,
+            TextAnchor.MiddleCenter, Color.white);
+        Stretch(continueText.rectTransform, 8f);
 
         clearOverlay.SetActive(false);
     }

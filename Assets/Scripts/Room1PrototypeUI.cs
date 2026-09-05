@@ -457,10 +457,13 @@ public class Room1PrototypeUI : MonoBehaviour, IRoom1View
             Vector2.zero, new Vector2(850f, 130f));
 
         Text body = CreateText(clearModal.GetComponent<RectTransform>(), "ClearBody",
-            "휴대전화의 문 열기 앱으로 잠금을 풀었다.\n문 너머에는 또 다른 방이 기다리고 있다.\n\n(2번 방 씬 연결 예정)",
+            "필요한 단서를 모두 챙기고 출입문을 열었다.\n문 너머의 암실로 이동할 수 있다.",
             33, TextAnchor.MiddleCenter, TextColor);
-        SetRect(body.rectTransform, new Vector2(0.5f, 0.43f), new Vector2(0.5f, 0.43f),
-            Vector2.zero, new Vector2(820f, 280f));
+        SetRect(body.rectTransform, new Vector2(0.5f, 0.46f), new Vector2(0.5f, 0.46f),
+            Vector2.zero, new Vector2(820f, 220f));
+
+        CreateModalButton(clearModal.GetComponent<RectTransform>(), "ContinueToRoom2", "2번 방으로",
+            new Vector2(0.5f, 0.28f), new Vector2(360f, 90f), controller.ContinueToRoom2);
 
         clearModal.SetActive(false);
     }

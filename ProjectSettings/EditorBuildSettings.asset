@@ -6,8 +6,8 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 8c9cfa26abfee488c85f1582747f6a02
+    path: Assets/Scenes/HorrorRoom.unity
+    guid: 057e32cba2c9e4c0ea7348add802383a
   - enabled: 1
     path: Assets/Scenes/Room2.unity
     guid: 2a3bf2d54a9247b8b47fc4c15995c107

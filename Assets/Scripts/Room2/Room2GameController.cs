@@ -79,16 +79,21 @@ public readonly struct Room2EnlargerWorkspaceState
 public sealed class Room2GameController
 {
     private readonly IInventoryAccess inventory;
+    private readonly System.Func<InventoryItemType, UnityEngine.Sprite> inventorySpriteResolver;
     private readonly IItemUseTarget computerTarget;
     private readonly IItemUseTarget sinkTarget;
     private readonly IItemUseTarget enlargerTarget;
 
-    public Room2GameController(IInventoryAccess inventory, Room2Rules rules = null)
+    public Room2GameController(
+        IInventoryAccess inventory,
+        Room2Rules rules = null,
+        System.Func<InventoryItemType, UnityEngine.Sprite> inventorySpriteResolver = null)
     {
         if (inventory == null)
             throw new System.ArgumentNullException(nameof(inventory));
 
         this.inventory = inventory;
+        this.inventorySpriteResolver = inventorySpriteResolver;
         Rules = rules ?? new Room2Rules();
         computerTarget = new ComputerItemUseTarget(this);
         sinkTarget = new SinkItemUseTarget(this);
@@ -244,7 +249,11 @@ public sealed class Room2GameController
 
     private bool EnsureOwned(InventoryItemType itemType)
     {
-        return HasItem(itemType) || inventory.AddItemOnce(itemType, null);
+        if (HasItem(itemType))
+            return true;
+
+        UnityEngine.Sprite sprite = inventorySpriteResolver != null ? inventorySpriteResolver(itemType) : null;
+        return inventory.AddItemOnce(itemType, sprite);
     }
 
     private bool HasItem(InventoryItemType itemType)

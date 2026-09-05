@@ -15,6 +15,8 @@ public class Room1GameController : MonoBehaviour
     public bool NewspaperCollected => inventory != null && inventory.HasItem(InventoryItemType.Newspaper);
     public bool PhotoFragmentCollected => inventory != null && inventory.HasItem(InventoryItemType.PhotoFragment);
 
+    public const string NextRoomSceneName = "Room2";
+
     private const string PhonePassword = "5711";
     private const string DoorPassword = "736";
     private const float RoomDurationSeconds = 12f * 60f;
@@ -23,6 +25,7 @@ public class Room1GameController : MonoBehaviour
     private IRoom1View roomUI;
     private Room1ImageLibrary imageLibrary;
     private RoomCountdownTimer countdownTimer;
+    private bool roomTransitionStarted;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInHorrorRoom()
@@ -235,8 +238,19 @@ public class Room1GameController : MonoBehaviour
 
         RoomCleared = true;
         countdownTimer?.StopTimer();
+        inventory?.CloseInventory();
         roomUI.ShowRoomClear();
         Debug.Log("1번 방 클리어!", this);
+    }
+
+    public void ContinueToRoom2()
+    {
+        if (!RoomCleared || roomTransitionStarted)
+            return;
+
+        roomTransitionStarted = true;
+        inventory?.CloseInventory();
+        SceneManager.LoadScene(NextRoomSceneName);
     }
 
     public void ReadNewspaper()

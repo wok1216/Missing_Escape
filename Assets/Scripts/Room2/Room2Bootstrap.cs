@@ -46,8 +46,8 @@ public sealed class Room2Bootstrap : MonoBehaviour
         if (Application.isPlaying && inventory.ItemCount == 0)
             SeedRoom1CarryoverForStandaloneStart(
                 inventory, Resources.Load<Room1ImageLibrary>("Room1ImageLibrary"));
-        Controller = new Room2GameController(inventory);
         Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
+        Controller = new Room2GameController(inventory, inventorySpriteResolver: library != null ? library.InventoryInspectionFor : null);
         View = gameObject.AddComponent<Room2View>();
         View.Initialize(Controller, inventory, library, () => SceneManager.LoadScene("Room3"));
     }

@@ -8,15 +8,16 @@ public sealed class Room2PresentationLayers
     private readonly Room2ImageLibrary library;
     private readonly GameObject hookObjectLayer;
     private readonly Text hookPlaceholderLabel;
-    private readonly GameObject drawerOpenPatch;
-    private readonly GameObject rightPhotoPatch;
-    private readonly GameObject computerMemoPatch;
+    private readonly RawImage drawerOpenLayer;
+    private readonly Image rightPhotoLayer;
+    private readonly Text computerMemoText;
     private readonly GameObject drainedSinkPatch;
     private readonly GameObject sinkPhotosPatch;
     private readonly GameObject keypadUnlockedPatch;
     private readonly GameObject enlargerLoadedPlaceholderPatch;
     private readonly GameObject revealedMappingPatch;
     private readonly Text revealedMappingLabel;
+    private bool drawerVisualOpen;
 
     public Room2PresentationLayers(
         RectTransform imageFrame,
@@ -30,9 +31,33 @@ public sealed class Room2PresentationLayers
         this.library = library;
 
         hookObjectLayer = CreateHookObjectLayer(imageFrame, font, out hookPlaceholderLabel);
-        drawerOpenPatch = CreatePatch(imageFrame, "DrawerOpenPatch", 730f, 525f, 340f, 230f, "열린 서랍", font);
-        rightPhotoPatch = CreatePatch(imageFrame, "RightPhotoPatch", 812f, 590f, 125f, 82f, "사진 조각", font);
-        computerMemoPatch = CreatePatch(imageFrame, "ComputerMemoScreenPatch", 300f, 690f, 220f, 54f, "메모 화면", font);
+
+        drawerOpenLayer = CreateRawImage(imageFrame, "DrawerOpenLayer");
+        SetPixelRect(drawerOpenLayer.rectTransform, 922f, 665f, 480f, 320f);
+        drawerOpenLayer.texture = library != null && library.computerAreaDrawerOpen != null
+            ? library.computerAreaDrawerOpen.texture
+            : null;
+        drawerOpenLayer.uvRect = new Rect(750f / 1140f, 1f - 800f / 911f, 390f / 1140f, 260f / 911f);
+        drawerOpenLayer.gameObject.SetActive(false);
+
+        rightPhotoLayer = CreateImage(imageFrame, "RightPhotoLayer", Color.white);
+        SetPixelRect(rightPhotoLayer.rectTransform, 1000f, 700f, 220f, 180f);
+        rightPhotoLayer.preserveAspect = true;
+        rightPhotoLayer.useSpriteMesh = true;
+        rightPhotoLayer.sprite = library != null ? library.rightOldPhotoFragmentDrawerLayer : null;
+        rightPhotoLayer.gameObject.SetActive(false);
+
+        computerMemoText = CreateText(imageFrame, "ComputerMemoText",
+            "① X가 죽었을 때 Y와 W 중 정확히 한 명만 살아 있었다.\n" +
+            "② X와 Z는 연달아 죽지 않았다.\n" +
+            "③ Y와 Z는 연달아 죽지 않았다.\n" +
+            "④ W가 죽었을 때 X와 Y는 모두 살아 있었다.", font);
+        SetPixelRect(computerMemoText.rectTransform, 270f, 150f, 610f, 350f);
+        computerMemoText.fontSize = 26;
+        computerMemoText.alignment = TextAnchor.MiddleLeft;
+        computerMemoText.color = new Color(.92f, .95f, 1f, 1f);
+        computerMemoText.lineSpacing = 1.2f;
+        computerMemoText.gameObject.SetActive(false);
         drainedSinkPatch = CreatePatch(imageFrame, "DrainedSinkPatch", 325f, 730f, 360f, 82f, "물이 빠진 싱크대", font);
         sinkPhotosPatch = CreatePatch(imageFrame, "SinkPhotosPatch", 350f, 700f, 270f, 70f, "젖은 사진 네 장", font);
         keypadUnlockedPatch = CreatePatch(imageFrame, "KeypadUnlockedPatch", 760f, 382f, 190f, 52f, "해제됨", font);
@@ -45,8 +70,11 @@ public sealed class Room2PresentationLayers
     public bool IsHookLayerVisible => hookObjectLayer.activeSelf;
     public bool IsHookPlaceholderVisible => hookObjectLayer.activeSelf && library != null && library.oldMetalHook == null;
     public Sprite HookLayerSprite => hookObjectLayer.GetComponent<Image>().sprite;
-    public bool IsDrawerLayerVisible => drawerOpenPatch.activeSelf;
-    public bool IsComputerMemoLayerVisible => computerMemoPatch.activeSelf;
+    public bool IsDrawerLayerVisible => drawerVisualOpen && drawerOpenLayer.gameObject.activeSelf;
+    public bool IsRightPhotoLayerVisible => rightPhotoLayer.gameObject.activeSelf;
+    public Sprite RightPhotoLayerSprite => rightPhotoLayer.sprite;
+    public bool IsComputerMemoLayerVisible => computerMemoText.gameObject.activeSelf;
+    public string ComputerMemoText => computerMemoText.text;
     public bool IsSinkDrainedLayerVisible => drainedSinkPatch.activeSelf;
     public bool IsRevealedMappingLayerVisible => revealedMappingPatch.activeSelf;
     public bool IsEnlargerLoadedPlaceholderVisible => enlargerLoadedPlaceholderPatch.activeSelf;
@@ -55,9 +83,11 @@ public sealed class Room2PresentationLayers
     {
         RefreshActiveMapping();
         RefreshHook(surface);
-        drawerOpenPatch.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen);
-        rightPhotoPatch.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
-        computerMemoPatch.SetActive(surface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
+        drawerVisualOpen = surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen;
+        drawerOpenLayer.gameObject.SetActive(drawerVisualOpen && drawerOpenLayer.texture != null);
+        rightPhotoLayer.gameObject.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen &&
+            !controller.Rules.HasRightOldPhotoPiece && rightPhotoLayer.sprite != null);
+        computerMemoText.gameObject.SetActive(surface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);
         drainedSinkPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained &&
             (library == null || library.sinkCloseupDrained == null));
         sinkPhotosPatch.SetActive(surface == Room2ViewSurface.SinkCloseup && controller.Rules.IsSinkDrained &&
@@ -121,6 +151,16 @@ public sealed class Room2PresentationLayers
         go.transform.SetParent(parent, false);
         Image image = go.GetComponent<Image>();
         image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static RawImage CreateRawImage(RectTransform parent, string name)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(RawImage));
+        go.transform.SetParent(parent, false);
+        RawImage image = go.GetComponent<RawImage>();
+        image.color = Color.white;
         image.raycastTarget = false;
         return image;
     }
