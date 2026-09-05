@@ -32,4 +32,4 @@ MonoBehaviour:
   redBarColor: {r: 0.78, g: 0.035, b: 0.05, a: 0.9}
   walkerSize: {x: 42, y: 78}
   walkerY: 7
-  animationFramesPerSecond: 8
+  animationFramesPerSecond: 4

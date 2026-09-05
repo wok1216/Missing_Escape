@@ -120,6 +120,12 @@ public static class InventoryItemPresentationCatalog
                     "작성일과 실제 면담일이 적힌 학생 면담 안내문이다.",
                     "작성일은 2015-05-17이고, 실제 면담일은 2015-05-20로 적혀 있다.",
                     InventoryCardAction.Read);
+            case InventoryItemType.Film:
+                return new InventoryItemPresentation(
+                    "투명 필름",
+                    "지도 위에 겹칠 수 있을 듯한 투명 필름이다.",
+                    "불완전한 숫자 표시가 그려진 투명 필름이다. 맞는 표면에 올리면 숨은 단서가 드러날 것 같다.",
+                    InventoryCardAction.Use);
             case InventoryItemType.InterviewRecord:
                 return new InventoryItemPresentation(
                     "면담 기록",

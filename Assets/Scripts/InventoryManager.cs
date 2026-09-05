@@ -28,7 +28,8 @@ public enum InventoryItemType
     Room3LetterM = 19,
     CombinedOldPhoto = 20,
     CleanTissue = 21,
-    StudentInterviewNotice = 22
+    StudentInterviewNotice = 22,
+    Film = 23
 }
 
 // Inventory must claim pointer-down before room views evaluate the same frame.
@@ -654,7 +655,8 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             return;
         }
 
-        if (presentation.Action != InventoryCardAction.Use || type != InventoryItemType.Phone)
+        if (presentation.Action != InventoryCardAction.Use ||
+            (type != InventoryItemType.Phone && type != InventoryItemType.Film))
             return;
 
         Close();
@@ -1325,7 +1327,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         SetInventoryOpen(false);
         CloseItemPreview();
 
-        if (entry.type == InventoryItemType.Phone && ItemUsed != null)
+        if ((entry.type == InventoryItemType.Phone || entry.type == InventoryItemType.Film) && ItemUsed != null)
         {
             ItemUsed.Invoke(entry.type);
             return;
@@ -1410,6 +1412,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             case InventoryItemType.InterviewRecord: return "면담\n기록";
             case InventoryItemType.BetrayalNote: return "배신\n쪽지";
             case InventoryItemType.StudentId: return "민준\n학생증";
+            case InventoryItemType.Film: return "투명\n필름";
             default: return InventoryItemPresentationCatalog.Get(type).DisplayName;
         }
     }

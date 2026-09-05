@@ -88,7 +88,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
         initialized = true;
         SetView(RoomView.Overview, false);
-        ShowMessage("5번 방 시작. 칠판, 책상, 캐비넷을 조사하자. 제한 시간은 12분이다.");
+        ShowMessage("5번 방 시작. 칠판, 책상, 캐비넷을 조사하자. 남은 시간은 앞 방과 공유된다.");
     }
 
     private void Update()
@@ -359,10 +359,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
             "닫힌 오른쪽 칠판을 자세히 살펴보기", () => SetView(RoomView.RightWall, true));
         AddPixelHotspot(RoomView.Overview, 375f, 455f, 790f, 510f,
             "책상을 위에서 살펴보기", () => SetView(RoomView.Desks, true));
-        AddPixelHotspot(RoomView.Overview, 720f, 600f, 125f, 105f,
-            "책상 위 면담 기록 습득", controller.CollectInterviewRecord,
-            () => !controller.InterviewRecordCollected);
-
         AddPixelHotspot(RoomView.RightWall, 335f, 165f, 900f, 620f,
             "칠판 뒤의 글씨 확인", controller.OpenBlackboard);
 

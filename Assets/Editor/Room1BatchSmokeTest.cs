@@ -58,8 +58,15 @@ public static class Room1BatchSmokeTest
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
             Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
-            Require(GameObject.Find("RoomTimerCanvas") != null,
-                "Shared 12-minute timer was not created in Room 1.");
+            Require(!imageUI.IsScreenTitleVisible,
+                "Room 1 screen title UI should be disabled.");
+            RoomCountdownTimer roomTimer = UnityEngine.Object.FindFirstObjectByType<RoomCountdownTimer>();
+            Require(roomTimer != null && GameObject.Find("RoomTimerCanvas") != null,
+                "Shared one-hour timer was not created in Room 1.");
+            Require(Mathf.Abs(roomTimer.TotalSeconds - 3600f) < 0.1f,
+                "Shared timer duration is not one hour.");
+            Require(RoomCountdownTimer.HasSharedSession,
+                "Shared timer session was not initialized.");
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
@@ -77,6 +84,8 @@ public static class Room1BatchSmokeTest
             controller.OpenPhone();
             Require(InventoryManager.Instance.HasItem(InventoryItemType.Phone),
                 "Phone was not added to the inventory.");
+            Require(imageUI.UsesPhoneFreeOverview,
+                "Phone-free overview image was not selected after collecting the phone.");
             Require(InventoryManager.Instance.OpenItem(InventoryItemType.Phone),
                 "Phone could not be opened from the inventory.");
             Require(imageUI.IsPhoneInterfaceOpen,

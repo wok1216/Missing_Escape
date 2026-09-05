@@ -29,6 +29,8 @@ public static class Room1ImageLibraryBuilder
         }
 
         library.overview = FindRoomSprite("1번방_전체", "/1번방/0831/");
+        library.overviewWithoutPhone = FindRoomSprite(
+            "1번방_전체_휴대폰 없음", "/1번방/0903 추가/");
         library.desk = FindRoomSprite("1번방_책상", "/1번방/0831/");
         library.rightWall = FindRoomSprite("1번방_오른쪽 벽");
         library.door = FindRoomSprite("1번방_문", "/1번방/0831/");
@@ -44,6 +46,8 @@ public static class Room1ImageLibraryBuilder
         library.doorKeypad = FindRoomSprite(
             "ChatGPT Image 2026년 8월 31일 오후 03_26_50", "/1번방/0831/");
         library.usbDrawer = FindRoomSprite("1번방_USB", "/1번방/0831/");
+        library.emptyUsbDrawer = FindRoomSprite(
+            "1번방_USB_없는서랍", "/1번방/0903 추가/");
         library.usbDetail = FindRoomSprite("1번방_usb 확대", "/1번방/0831/");
         library.photoDrawer = FindRoomSprite("1번방_서랍속 사진", "/1번방/0831/");
         library.emptyPhotoDrawer = FindRoomSprite("1번방_왼쪽 서랍  비어있는", "/1번방/0831/");

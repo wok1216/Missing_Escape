@@ -19,7 +19,7 @@ public class Room1GameController : MonoBehaviour
 
     private const string PhonePassword = "5711";
     private const string DoorPassword = "736";
-    private const float RoomDurationSeconds = 12f * 60f;
+    private const float RoomDurationSeconds = 60f * 60f;
 
     private InventoryManager inventory;
     private IRoom1View roomUI;
@@ -295,8 +295,8 @@ public class Room1GameController : MonoBehaviour
 
     private void HandleTimeExpired()
     {
-        roomUI.ShowMessage("12분이 모두 지났다. 1번 방을 다시 시작해야 한다.");
-        Debug.LogWarning("1번 방 실패: 제한 시간 종료", this);
+        roomUI.ShowMessage("전체 제한 시간 1시간이 모두 지났다. 게임을 다시 시작해야 한다.");
+        Debug.LogWarning("게임 실패: 전체 제한 시간 종료", this);
     }
 
     private void RestartRoom()

@@ -5,8 +5,8 @@ public class Room5GameController : MonoBehaviour
 {
     public static Room5GameController Instance { get; private set; }
 
-    public const float RoomDurationSeconds = 12f * 60f;
-    private const string DoyunPassword = "2129";
+    public const float RoomDurationSeconds = 60f * 60f;
+    private const string DoyunPassword = "3142";
     private const int MinjunDeskNumber = 3;
 
     public bool BlackboardOpened { get; private set; }
@@ -85,7 +85,7 @@ public class Room5GameController : MonoBehaviour
         roomUI.Initialize(this, inventory, library);
         countdownTimer = gameObject.AddComponent<RoomCountdownTimer>();
         countdownTimer.Initialize(RoomDurationSeconds, ExpireTime, RestartRoom);
-        Debug.Log("5번 방 시작: 제한 시간은 12분입니다.", this);
+        Debug.Log("5번 방 시작: 전체 방에서 공유하는 제한 시간은 1시간입니다.", this);
     }
 
     private void OnDestroy()
@@ -133,8 +133,8 @@ public class Room5GameController : MonoBehaviour
         }
 
         DoyunLockerOpened = true;
-        roomUI.ShowMessage("2129. 도윤의 사물함이 열렸다.");
-        Debug.Log("5번 방 진행: 도윤 사물함 2129 해제", this);
+        roomUI.ShowMessage("3142. 도윤의 사물함이 열렸다.");
+        Debug.Log("5번 방 진행: 도윤 사물함 3142 해제", this);
         return true;
     }
 
@@ -237,6 +237,9 @@ public class Room5GameController : MonoBehaviour
 
     public void RestartRoom()
     {
+        if (EndingStarted)
+            RoomCountdownTimer.ResetSharedSession(RoomDurationSeconds);
+
         if (inventory != null)
         {
             inventory.RemoveItem(InventoryItemType.InterviewRecord);

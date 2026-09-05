@@ -5,6 +5,8 @@ public class Room1ImageLibrary : ScriptableObject
 {
     [Header("기본 화면")]
     public Sprite overview;
+    [Tooltip("휴대폰을 습득한 뒤 표시할 전체 화면입니다.")]
+    public Sprite overviewWithoutPhone;
     public Sprite desk;
     public Sprite rightWall;
     public Sprite door;
@@ -22,6 +24,8 @@ public class Room1ImageLibrary : ScriptableObject
     public Sprite phoneGallery;
     public Sprite doorKeypad;
     public Sprite usbDrawer;
+    [Tooltip("USB를 습득한 뒤 표시할 빈 서랍입니다. 이미지가 추가되기 전에는 기존 서랍 화면을 사용합니다.")]
+    public Sprite emptyUsbDrawer;
     public Sprite usbDetail;
     public Sprite photoDrawer;
     public Sprite emptyPhotoDrawer;
@@ -46,6 +50,7 @@ public class Room1ImageLibrary : ScriptableObject
 
     public bool IsReady =>
         overview != null &&
+        overviewWithoutPhone != null &&
         desk != null &&
         rightWall != null &&
         door != null &&
