@@ -36,7 +36,7 @@ This Spec freezes the adopted shared inventory contract for this integration pha
 - Support ROOM2/3 drag-release routing for owned inventory items without confusing item dragging with dragging the inventory window/header.
 - While an item drag is active or released, room click/hotspot handling must remain blocked for the same gesture, and the room may resolve the release against room-owned drop targets.
 - Preserve room-owned item presentation overrides needed by ROOM2/3: rooms may change display/action text or inspection/read/combine presentation for their own context without rewriting baseline labels globally.
-- Preserve room-owned combination policy outcomes needed by ROOM2/3: a room may accept/refuse/not-handle specific combinations, but inventory must not decide puzzle truth that belongs to that room.
+- Preserve room-owned combination policy outcomes needed by ROOM2/3: a room may accept/refuse/not-handle specific combinations, but inventory must not decide puzzle truth that belongs to that room. After an accepted combination replaces its inputs, the obsolete item card/detail closes while the inventory window itself remains available.
 - The built-in ROOM1 newspaper combination is an explicitly preserved baseline exception. Do not add new room puzzle combinations as built-in shared-inventory truth.
 - Inventory may expose ownership operations needed by current ROOM2/3 (`add once`, `try remove`, `replace pair`) only as shared ownership mechanics; progression, correctness, and rollback decisions remain in room Rules/Controllers.
 - Do not invent item consumption, puzzle advancement, navigation, or story progression behavior in inventory.
@@ -47,7 +47,7 @@ This Spec freezes the adopted shared inventory contract for this integration pha
 - Missing item refuses preview/open/remove requests without creating or consuming items.
 - Unsupported combinations do not consume either item.
 - Missing whole-newspaper sprite refuses the baseline newspaper combination without ownership mutation.
-- Presentation or combination extension failures must fail closed: preserve existing ownership and transient UI state unless the room controller explicitly owns and accepts a state transition.
+- Presentation or combination extension failures must fail closed: preserve existing ownership and transient UI state unless the room controller explicitly owns and accepts a state transition. A successful combination must not leave a card/detail window bound to an input item that no longer exists.
 - If a room-specific policy owner is gone or invalid, its override/policy must not continue to affect other rooms.
 
 ## Acceptance scenarios
@@ -58,6 +58,7 @@ This Spec freezes the adopted shared inventory contract for this integration pha
 - Pointer presses on the inventory button/window/header/preview do not trigger room hotspots in the same gesture.
 - ROOM2/3 can drag an owned item out of inventory, have the room resolve the release, and keep ordinary room clicks blocked during that gesture.
 - ROOM2/3 can keep their current rule-owned outcomes for USB/computer, hook/sink, sink photos/enlarger, old photo combination, letters/board, combined photo/album, tissue/mirror, and notice reading without moving those truths into inventory.
+- A successful room-owned old-photo combination replaces the two input items, raises one completion event, clears selection, and closes the stale input card/detail without closing the inventory window.
 
 ## Evidence / oracles
 

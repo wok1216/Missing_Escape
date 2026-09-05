@@ -84,11 +84,10 @@ Use explicit typed state instead of stringly progress facts.
 - A composed `CyclingLock<char>` holding the cabinet-lock value/solution/retirement state; cabinet unlocked.
 - Album available, cut-out discovered, old-photo combination enabled.
 - Combined photo created; combined photo placed; completed-photo inspected.
-- Gaze clue inspected.
-- A composed `CyclingLock<Room3Direction>` holding the direction-lock value/solution/retirement state; drawer unlocked.
-- Notice acquired and reinspectable in ROOM3.
-- Tissue acquired, tissue consumed, mirror cleaned.
-- Mirror evidence inspected, completed-photo inspected, face-match established.
+- Completed-photo gaze arrangement inspected without a rendered text answer.
+- A composed `CyclingLock<Room3Direction>` holding the direction-lock value/solution/retirement state; drawer unlocked; drawer open/closed.
+- Notice acquired and reinspectable from inventory in ROOM3.
+- Tissue acquired, tissue consumed, mirror cleaned into a non-interactive result.
 - Calendar value, exit open, completion/transition requested.
 - Cross-room left/right old-photo availability is queried through controller inventory, not faked inside Rules.
 
@@ -98,20 +97,20 @@ Use explicit typed state instead of stringly progress facts.
 |---|---|---|---|
 | Move/open letter source | Source not already moved/open | Source moved/open = true; matching letter revealed = true | Already moved/open returns `AlreadyComplete` and preserves reveal |
 | Collect revealed letter | Source revealed, not already owned/fixed | Add matching inventory item through controller, then set owned fact | Hidden source -> `MissingPrerequisite`; duplicate -> `AlreadyComplete` |
-| Place board letter | Owns current expected letter | Remove carried letter, fix it, advance expected index; if all fixed, board complete/reinspectable | Wrong, out-of-order, unowned, already fixed, unrelated -> no mutation/loss |
+| Place board letter | Owns current expected letter | Remove carried letter, fix it, advance expected index; if all fixed, board completes and its hotspot retires | Wrong, out-of-order, unowned, already fixed, unrelated -> no mutation/loss |
 | Change cabinet lock position | Cabinet not unlocked and target not retired | Shared `CyclingLock` advances/reverses one position; auto-evaluates | Retired/unlocked -> ignored/refused without relock |
 | Cabinet lock reaches `ALBUM` | Exact value `A/L/B/U/M` | Cabinet unlocked = true; lock retired = true; unlock feedback event | Any other value remains adjustable |
 | Open/inspect album | Cabinet unlocked | Album available/reinspectable = true; cut-out discovered = true; combination enabled = true | Locked cabinet -> `MissingPrerequisite` |
-| Combine old photos | Cut-out discovered; inventory has actual left and right pieces | Transaction removes both pieces then adds combined item; combined exists = true | Before discovery, missing piece, sink photo, or unrelated item -> no mutation |
-| Place combined photo | Cut-out discovered; combined carried | Remove combined item; placed = true; completed photo available | Separate piece/wrong item/wrong target -> no mutation |
-| Inspect completed photo | Combined photo placed | Completed photo inspected = true; gaze clue inspectable; if mirror evidence already inspected, face-match established | Before placed -> no gaze solution |
+| Combine old photos | Cut-out discovered; inventory has actual left and right pieces | Transaction removes both pieces, adds combined item, and closes the obsolete input card/detail | Before discovery, missing piece, sink photo, or unrelated item -> no mutation |
+| Place combined photo | Cut-out discovered; combined carried; pointer released on the shared album photo-frame region | Remove combined item; placed = true; the same region becomes completed-photo inspection | Separate piece/wrong item/wrong target -> no mutation |
+| Inspect completed photo | Combined photo placed | Completed photo inspected = true; image-based gaze clue remains available without a text answer overlay | Before placed -> no gaze solution |
 | Change direction lock | Drawer not unlocked and target not retired | Shared `CyclingLock` advances/reverses one position; auto-evaluates | Retired/unlocked -> ignored/refused without relock |
-| Direction lock reaches `↑↓←↓→` | Exact five-position value | Drawer unlocked = true; direction target retired = true; unlock feedback event | Any other value remains adjustable |
-| Collect notice | Drawer unlocked; not already acquired | Add notice once; notice acquired = true | Locked -> `MissingPrerequisite`; duplicate -> `AlreadyComplete` |
+| Direction lock reaches `↑↓←↓→` | Exact five-position value | Drawer unlocked = true; direction target retired = true; View holds `풀렸다` for one second, clears it, then returns to CenterWall | Any other value remains adjustable |
+| Open drawer | Drawer unlocked; currently closed | Drawer open = true; navigate from CenterWall drawer region to open-drawer closeup | Locked -> `MissingPrerequisite`; already open -> stable |
+| Collect notice | Drawer unlocked and open; not already acquired | Add notice once; notice acquired = true; open drawer switches to empty art without auto-reading | Locked/closed -> `MissingPrerequisite`; duplicate -> `AlreadyComplete` |
 | Collect tissue | Tissue not already acquired/consumed | Add tissue once; tissue acquired = true | Duplicate -> `AlreadyComplete` |
-| Use tissue on mirror | Owns tissue; mirror not cleaned | Remove tissue; tissue consumed = true; mirror cleaned = true | Wrong target or missing tissue -> no mutation |
-| Inspect cleaned mirror | Mirror cleaned | Mirror evidence inspected = true; if completed photo already inspected, face-match established | Dirty mirror -> no face/neck evidence |
-| Set calendar | Within allowed range | Set value; if `2015/05/20`, exit open = true | Wrong date leaves exit closed and value adjustable |
+| Use tissue on mirror | Owns tissue; mirror not cleaned | Remove tissue; tissue consumed = true; mirror cleaned = true; View switches art and retires mirror hotspots | Wrong target or missing tissue -> no mutation |
+| Set calendar | Real date in 2014-2016 | Set value; if `2015/05/20`, exit open = true and View returns to RightWall after one-second feedback | Wrong valid date leaves exit closed and adjustable; impossible date is not committed |
 | Use exit | Exit open | Mark ROOM3 completion/transition requested; placeholder reports ROOM4 seam | Closed -> refused |
 
 ## 5. Sequential letter-board drop resolution
@@ -233,8 +232,8 @@ Design-owned concrete choices:
 - Initial value: `C, D, E, R, C` (deterministic and not `ALBUM`).
 - Controls: primary interaction is a short vertical drag/swipe on one ring, snapping one candidate per threshold step; upper/lower click zones provide previous/next fallback. Keyboard is test-only.
 - Evaluation: after each accepted drag/click step; no submit.
-- Unlock feedback seam: controller emits `CabinetUnlockedNow`; view shows short message plus unlocked patch/sound hook if asset exists.
-- Retired behavior: control rects become inactive immediately after unlock; non-interactive unlocked visual may remain.
+- Unlock feedback: control rects retire immediately; the View holds `풀렸다` on the solved lock for one second, clears the message, then returns to CenterWall where the opened cabinet and album hotspot are available.
+- Optional sound/animation may supplement but not replace that fixed transition.
 
 ### Direction lock adapter
 
@@ -244,40 +243,25 @@ Design-owned concrete choices:
 - Five-position solution: `Up, Down, Left, Down, Right` (`↑ ↓ ← ↓ →`), matching the supplied five-slot lock and the five-person left-to-right gaze clue.
 - Initial value: `Up, Up, Up, Up, Up` (deterministic and not solution).
 - Controls: the same vertical drag/swipe plus upper/lower click fallback as the cabinet lock.
-- Evaluation, feedback, and retired behavior match the cabinet adapter but report `DrawerUnlockedNow`.
+- On solution, controls retire and the View holds `풀렸다` for one second before returning to CenterWall with the drawer still closed. Clicking the unlocked drawer region explicitly opens its notice/empty closeup.
 
 The candidate order is shared in the sense that every position within a lock uses one order, and both adapters use the same module semantics. Letter and direction candidate sets remain distinct by type.
 
 ## 10. Calendar design
 
-Use a simple analog numeric control with three independently adjustable fields.
+Use an eight-digit seven-segment numeric control.
 
-- Year range: `2014-2016`.
-- Month range: `1-12`.
-- Day range: `1-31`.
-- Initial value: fixed arbitrary date `2014 / 08 / 03`, intentionally far from both dates printed on the notice. It is deterministic for reproducible play and tests.
-- Controls: previous/next buttons per field.
-- Wrap behavior: wrap within each range (`2016 -> 2014`, `1 -> 12`, `31 -> 1`) so the player is never stuck at an edge.
-- Evaluation: after every field change; no submit button.
-- Exit opens only when value equals `2015 / 05 / 20`; all other dates leave exit closed and adjustable.
+- Valid range: real dates from `2014-01-01` through `2016-12-31`, including month-length validation.
+- Initial value: fixed date `2014 / 08 / 03`, intentionally far from both dates printed on the notice.
+- Controls: `▲` increases and `▼` decreases the selected digit; invalid intermediate calendar dates are skipped rather than committed.
+- Evaluation: after every accepted digit change; no submit button.
+- Exit opens only when value equals `2015 / 05 / 20`. The View then disables controls, holds `풀렸다` for one second, clears the message, and returns to RightWall.
 
-Invalid real-world dates are allowed in this first-pass numeric control; month-length validation is not part of this Design.
+## 11. Mirror and completed-photo presentation
 
-## 11. Mirror/photo branch facts
-
-Keep these facts separate so either branch order works:
-
-- `IsMirrorCleaned`: tissue has successfully cleaned the mirror.
-- `IsMirrorEvidenceInspected`: cleaned face and neck mark have actually been inspected.
-- `IsCompletedPhotoInspected`: completed five-person photo has actually been inspected.
-- `IsFaceMatchEstablished`: both observations have occurred; player is established as fifth person.
-
-Transition rule:
-
-- Inspecting cleaned mirror sets `IsMirrorEvidenceInspected`; if `IsCompletedPhotoInspected`, also set `IsFaceMatchEstablished`.
-- Inspecting completed photo sets `IsCompletedPhotoInspected` and reveals gaze clue; if `IsMirrorEvidenceInspected`, also set `IsFaceMatchEstablished`.
-
-Do not establish the match from cleaning alone, from photo placement alone, or from hidden internal state.
+- `IsMirrorCleaned` records successful tissue use. The View immediately switches to the supplied cleaned-mirror image and retires both mirror hotspots; only Back remains.
+- `IsCompletedPhotoInspected` records close inspection of the completed group photo. The photo art itself communicates the five gazes; the View must not render the direction answer as a green sentence or glyph sequence.
+- Legacy evidence/match facts may remain internal for compatibility, but no post-cleaning mirror inspection path is exposed by the current product contract.
 
 ## 12. Notice inventory presentation and ROOM3-only reinspection
 
@@ -286,7 +270,8 @@ Add `StudentInterviewNotice` as an inventory item. Its default catalog entry may
 - Display name: `학생 면담 통지서`.
 - Short description: identifies it as a ROOM3 clue document.
 - Detail text includes both labels distinctly: creation date `2015-05-17`, actual interview date `2015-05-20`.
-- Action: `Read`; it opens the ROOM3 notice surface and remains repeatable while the item is owned.
+- Before acquisition, the drawer modal's `확인하기` opens the notice without changing ownership; `획득하기` adds it without auto-reading.
+- After acquisition, Action `Read` opens the ROOM3 notice surface from inventory and remains repeatable while the item is owned. No room reinspection hotspot duplicates this path.
 
 Clear the override on destroy, following ROOM2's phone override pattern. Do not add ROOM4 semantics.
 
@@ -305,7 +290,7 @@ Bind supplied art from `Assets/Art/Room3/` where available:
 - `Reference/PrefilledControls` is visual reference only and must not be bound as live lock state.
 - Feedback hooks may remain null.
 
-Missing-final-art registry for the post-functional request: clean mirror, student interview notice, open exit, transparent tissue item, and any rough-rendered state discovered during player-path QA.
+Missing-final-art registry for later polish: open exit, transparent tissue item, and any rough-rendered state discovered during player-path QA. Clean-mirror and student-interview-notice art are already mapped.
 
 Null-art behavior:
 
@@ -332,11 +317,11 @@ Do not show hidden answer strings before the player has earned them. `ALBUM`, `�
 ### Module/interface tests
 
 - `CyclingLockBatchTest`: candidate order, deterministic initial values, next/previous wrap, auto-unlock on solution, no mutation after retirement, invalid index refusal.
-- `Room3RulesBatchTest`: all transition-table requests, branch order for mirror/photo match, board order refusals, lock retired facts, calendar wrong/correct boundaries.
-- `Room3ControllerBatchTest`: inventory add/remove transactions, direct old-photo policy gating and atomic pair-replacement failure without event-dependent Rules state, sink-photo refusal, board letter removal ordering, tissue consumption, notice acquisition once.
+- `Room3RulesBatchTest`: all transition-table requests, board order refusals, drawer open/closed facts, lock retirement, and real-date calendar boundaries.
+- `Room3ControllerBatchTest`: inventory add/remove transactions, old-photo policy gating and atomic replacement/card cleanup, sink-photo refusal, board letter removal ordering, tissue consumption, and notice acquisition only from an open drawer.
 - `Room3ViewBootstrapBatchTest`: placeholder UI creates surfaces/hotspots without art; modal blocks raycasts; Back history works.
 - `ContextualImageSurfaceBatchTest`, `FieldChoiceModalBatchTest`, and `InventoryDragTargetResolverBatchTest`: exercise each extracted module through its small interface plus ROOM1/ROOM2 preserving adapters.
-- `Room3InventoryDragBatchTest`: release adapter resolves board, album cut-out, mirror; invalid releases do not mutate; highlights match compatible targets.
+- `Room3InventoryDragBatchTest`: release adapter resolves board, the unified album photo-frame region, and mirror; invalid releases do not mutate; highlights match compatible targets.
 
 ### Batch smoke/player path
 
@@ -347,12 +332,12 @@ Add an editor smoke that starts with both actual old-photo pieces carried and ex
 3. Solve cabinet lock to `ALBUM` through cycling controls.
 4. Inspect album/cut-out.
 5. Combine old-photo pieces and place combined photo.
-6. Inspect completed photo/gaze.
-7. Solve the five-position direction lock.
-8. Acquire/reinspect notice.
-9. Set `2015/05/17` and verify closed; set `2015/05/20` and verify open/completion placeholder.
+6. Inspect the completed photo without rendering the direction answer as text.
+7. Solve the five-position direction lock; verify one-second feedback, CenterWall return, and explicit drawer opening.
+8. Preview the notice without acquisition, acquire it without auto-reading, then reread it from inventory.
+9. Set `2015/05/17` and verify closed; set `2015/05/20` and verify one-second feedback, RightWall return, and open/completion state.
 
-Add a separate mirror smoke for both branch orders.
+Add a separate mirror smoke for tissue consumption, cleaned-image replacement, and hotspot retirement.
 
 ### ROOM1/ROOM2 regressions
 
@@ -376,10 +361,10 @@ Manual QA should capture visible evidence, not success logs alone:
 - Board refuses wrong order; completing the board alone leaves the cabinet locked, and only setting the separate cabinet lock to `ALBUM` unlocks it.
 - Cabinet lock has exactly nine candidates per position, initial `CDERC`, and no full alphabet.
 - Album title/page/cut-out identity, post-discovery photo combination, and sink-photo refusal.
-- Direction clue absent before completed photo and present after completed photo inspection.
-- The five-position direction lock reaches `↑↓←↓→`, auto-unlocks, and retires.
-- Notice dates are labeled distinctly and reinspectable.
-- Mirror branch works in both orders and does not gate exit.
+- Direction clue is absent before completed-photo placement and remains image-only after inspection; no green answer sentence appears.
+- The five-position direction lock reaches `↑↓←↓→`, holds feedback for one second, returns to CenterWall without opening the drawer, and retires.
+- Clicking the unlocked drawer region opens it; notice preview does not acquire, acquisition does not auto-read, and inventory reinspection shows both labeled dates.
+- Mirror cleaning consumes tissue, switches art, retires hotspots, and does not gate exit.
 - Calendar creation date stays closed; actual date opens exit automatically.
 
 ## 16. Phased implementation and commit order

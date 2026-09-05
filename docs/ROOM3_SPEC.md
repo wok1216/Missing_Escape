@@ -1,13 +1,13 @@
 # ROOM3 Gameplay/Product Specification
 
-**Status:** Approved for implementation. This is the observable gameplay/product contract; Unity structure remains in `ROOM3_DESIGN.md`.
+**Status:** Confirmed implemented ROOM3 gameplay/product baseline. Remaining room-local work is presentation and hotspot optimization; Unity structure remains in `ROOM3_DESIGN.md`.
 
 ## 1. Source and context binding
 
 This specification is bound to:
 
-- the confirmed ROOM3 intent on branch `room2-minju`;
-- the curated ROOM3 asset set at commit `a970bb1`, whose visible object locations, five-slot direction lock, and `2014 축제 준비위원회` album identity are approved product inputs;
+- the confirmed ROOM3 intent on the current integration line;
+- the curated ROOM3 asset set, whose visible object locations, five-slot direction lock, and `2014 축제 준비위원회` album identity are approved product inputs;
 - [`ROOM2_SPEC.md`](ROOM2_SPEC.md), especially its fixed compact inventory drag/drop, item-family separation, one-time acquisition, refusal, reinspection, and progress-state conventions; and
 - the cross-room continuity context in [`ROOM2_ROOM3_IMPLEMENTATION_PLAN.md`](ROOM2_ROOM3_IMPLEMENTATION_PLAN.md) only where it states already-confirmed product behavior rather than Design or implementation shape.
 
@@ -27,8 +27,8 @@ Define the bounded ROOM3 living-room experience as two distinct cabinet-related 
 
 1. collect and place `L`, `B`, `U`, and `M` on the central room letter board, where `A` starts fixed and the completed board visibly yields the clue word `ALBUM`;
 2. use that clue on a separate five-position English combination lock on the china cabinet;
-3. after the cabinet unlocks, discover the activity-album cut-out, combine the two actual old-photo pieces in inventory, place the combined old photo into the cut-out, read the gaze clue, set the direction drawer lock, acquire the interview notice/date clue, set the calendar to `2015 / 05 / 20`, and leave for ROOM4;
-4. support the independent tissue/mirror story branch without making it an exit gate.
+3. after the cabinet unlocks, discover the activity-album cut-out, combine the two actual old-photo pieces in inventory, place the combined old photo into the cut-out, inspect the image-based gaze clue, set the direction drawer lock, acquire the interview notice/date clue, set the calendar to `2015 / 05 / 20`, and leave for ROOM4;
+4. support the independent tissue/mirror cleaning branch without making it an exit gate.
 
 ### Player-visible success terminal
 
@@ -73,7 +73,7 @@ ROOM3 must preserve these conventions where applicable:
 - item-to-target use uses the proven fixed-inventory drag/drop grammar rather than adding a second selected-item normal path;
 - one-time acquisitions do not duplicate on repeat inspection;
 - refused attempts are observable and do not silently succeed;
-- clues and progressed surfaces remain reinspectable;
+- clues and progressed surfaces remain reinspectable unless their confirmed terminal presentation intentionally retires interaction, as with the completed letter board and cleaned mirror;
 - item families remain separate and cannot substitute for each other;
 - presentation is replaceable without changing puzzle meaning;
 - the supplied ROOM3 art fixes the visible letter-source mapping, five-slot direction lock, and `2014 축제 준비위원회` album identity;
@@ -109,7 +109,7 @@ Drag combined old photo onto the album cut-out area
         ↓
 Completed clear five-person photo
         ↓
-Inspect the five-person gaze arrangement clue from left to right: ↑ ↓ ← ↓ →
+Inspect the five-person gaze arrangement in the photo itself from left to right; no text overlay prints the direction answer
         ↓
 Set five-position direction drawer lock to ↑ / ↓ / ← / ↓ / →
         ↓
@@ -123,7 +123,7 @@ Exit opens automatically → ROOM4 transition
 A separate branch is independently completable:
 
 ```text
-Collect clean tissue → use it on obscured mirror → inspect face match and neck mark
+Collect clean tissue → use it on obscured mirror → switch to the cleaned-mirror image and retire mirror interaction
 ```
 
 Letter items may be collected in any order, but board placement order is strict. Completing the board yields the clue `ALBUM`; it does not itself unlock the china cabinet. The cabinet unlocks only through the separate five-position combination lock. The tissue/mirror branch may occur whenever its own prerequisite is met and is non-gating. Objects such as the letter board, combination lock, direction lock, mirror, calendar, and exit may be inspected or attempted early; they advance only when their contracts are satisfied.
@@ -132,9 +132,9 @@ Letter items may be collected in any order, but board placement order is strict.
 
 | Object/item | Initial/source state | Required observable role and persistence | Acquisition / use status |
 |---|---|---|---|
-| Central room letter board `A` | `A` starts fixed on the board | Shows the start of the clue word; accepts later letters only in expected order; completed board visibly reads `ALBUM` | Fixed room state |
+| Central room letter board `A` | `A` starts fixed on the board | Shows the start of the clue word; accepts later letters only in expected order; completed board visibly reads `ALBUM` and retires its interaction/drop hotspot | Fixed room state |
 | Sofa cushion | Initially covers the `U` item and its hotspot | Moving it slightly changes and persists the cushion presentation, immediately revealing a separate `U` item layer/hotspot | Stateful room object; exact move gesture is Design-owned |
-| Coffee-table magazine | Initially covers the `M` item and its hotspot | Moving it changes and persists the magazine presentation, immediately revealing a separate `M` item layer/hotspot | Stateful room object; exact move gesture is Design-owned |
+| Coffee-table magazine | Initially covers the `M` item and its hotspot | Moving it upward changes and persists the magazine presentation, reveals a separate `M` item layer/hotspot, and avoids covering the central letter board | Stateful room object |
 | Picture frame | Initially covers/obscures the `L` item and its hotspot | Moving/offsetting it changes and persists the frame presentation, immediately revealing a separate `L` item layer/hotspot | Stateful room object; exact move gesture is Design-owned |
 | Ordinary TV-cabinet compartment/object | Initially covers/contains the `B` item and its hotspot; this is not the separately locked china cabinet | Opening or moving it changes and persists its presentation, immediately revealing a separate `B` item layer/hotspot | Stateful room object; exact open/move gesture is Design-owned |
 | Letter `L` | Initially hidden behind the unshifted picture frame | After the frame is moved, appears as a separate collectible item/layer; accepted only as the first placed movable board letter | One-time acquisition; acquiring it removes only the `L` item/layer; source object remains moved; accepted board placement later fixes it to board state and it is no longer carried/draggable |
@@ -148,11 +148,11 @@ Letter items may be collected in any order, but board placement order is strict.
 | ROOM2 right old-photo piece | Carried distinct blurry item; one person | Remains separate until the activity album/event page and empty cut-out area are discovered; then can combine only with the ROOM1 left piece | Cross-room retained item; replaced by the combined old photo only on valid post-discovery combination |
 | Combined old photo | Created only by combining the ROOM1 left piece and ROOM2 right piece after cut-out discovery | Draggable inventory item accepted by the album cut-out area; wrong targets preserve ownership | One-time combined item; removed from carried inventory only after successful cut-out placement |
 | Completed group photo | Produced only when the combined old photo is placed into the discovered album cut-out | Clear five-person committee photo; all faces identifiable; remains closely inspectable | Persistent album clue; exact representation Design/TBD |
-| Directional drawer lock | Separate locked drawer with five adjustable/cycling direction positions | Auto-unlocks immediately when the five positions align as `↑ / ↓ / ← / ↓ / →`; any other arrangement remains locked and adjustable | Room object; positions remain adjustable until solved, then the lock target/control is retired as inactive |
-| `학생 면담 통지서` | Inside directional drawer | One-time acquired ROOM3 inventory item; shows creation and actual interview dates; remains inspectable/reinspectable during ROOM3 | Retained ROOM3 inventory clue; no ROOM4 use/carry prerequisite is specified |
+| Directional drawer lock | Separate locked drawer with five adjustable/cycling direction positions | When the five positions align as `↑ / ↓ / ← / ↓ / →`, shows `풀렸다` for one second, retires the controls, clears the message, and returns to the center-wall view; the drawer remains closed until its region is clicked | Room object |
+| `학생 면담 통지서` | Inside directional drawer | Clicking the unlocked drawer region opens the drawer closeup. `확인하기` reads the notice without acquiring it; `획득하기` adds it without auto-opening it. After acquisition, it is reinspected only through its inventory card | Retained ROOM3 inventory clue; no ROOM4 use/carry prerequisite is specified |
 | Clean tissue | On coffee table | Collectible once and applicable to the mirror | One-time acquisition; consumed only on successful mirror cleaning while cleaned state persists |
-| Mirror | Initially obscured by dust/stains | Cannot identify the face until cleaned; cleaned state and discovery persist | Room object; transformed state |
-| Analog numeric calendar | Wall-mounted | Adjustable year/month/day control for the exit date | Room object; input may be retried |
+| Mirror | Initially obscured by dust/stains | Successful tissue use switches to the supplied cleaned-mirror image and retires the mirror cleaning/inspection hotspot; Back remains available | Room object; transformed non-interactive state |
+| Eight-digit numeric calendar | Wall-mounted | Seven-segment year/month/day control constrained to real dates from 2014 through 2016; `▲` increases and `▼` decreases a digit | Room object; input may be retried until solved |
 | Exit door and formula | Door initially closed; `yyyy + mm + dd` displayed above it | Opens automatically only at the actual interview date; permits ROOM4 transition | Persistent room progress |
 
 **Separation rule:** ROOM2's sink photos `X/Y/Z/W` are a separate code-clue set. They are not accepted by the old-photo combine action, activity-album cut-out area, central letter board, or china-cabinet lock and must never be conflated with either old-photo piece, the combined old photo, or the completed group photo.
@@ -181,7 +181,7 @@ Letter items may be collected in any order, but board placement order is strict.
 - Only the current expected letter is accepted, and only if the player owns that distinct letter item.
 - A wrong, out-of-order, already-fixed, unowned, or unrelated item is refused without loss, duplication, or progress rollback.
 - Each accepted letter becomes fixed board state and is no longer carried or draggable as a reusable item.
-- Completing the board visibly yields the clue word `ALBUM` and remains reinspectable.
+- Completing the board visibly yields the clue word `ALBUM`; the completed image remains visible while the board interaction/drop hotspot retires.
 - Completing the board does not unlock the china cabinet, open the activity album, or bypass the cabinet combination lock.
 
 ### 6.2 China-cabinet English combination lock
@@ -193,9 +193,9 @@ Letter items may be collected in any order, but board placement order is strict.
 - The exact decoy identities, candidate order, initial non-solution value, gesture/control widgets, font, snap behavior, and animation are Design/TBD.
 - The initial lock value must not already be `ALBUM`.
 - As soon as the full five-position arrangement matches `A/L/B/U/M`, the lock auto-unlocks immediately and releases the cabinet; no separate submit or confirm action is required.
-- Successful unlock must provide clear perceptible feedback that the lock released, then remain unlocked. The exact combination of visual state, short message, sound, and animation belongs to Design.
+- Successful unlock displays `풀렸다` on the solved lock for one second with its controls inactive, then clears the message and automatically returns to the center-wall view.
 - After successful unlock, the lock is retired as an interaction target: its adjustment hotspot/control becomes inactive and cannot receive further input.
-- The newly unlocked china cabinet becomes the relevant active object.
+- The opened china cabinet is visible on the returned center-wall view without additional automatic hotspot emphasis; its activity-album hotspot becomes available.
 - The retired lock may disappear or remain as a non-interactive unlocked visual per Design.
 - Any other combination leaves the cabinet locked and adjustable without false-success feedback or progress loss.
 - Once unlocked, the cabinet remains unlocked and repeat lock manipulation is impossible; repeat cabinet interaction does not relock it or duplicate unlock progress.
@@ -205,8 +205,8 @@ Letter items may be collected in any order, but board placement order is strict.
 - In this slice, the unlocked cabinet exposes no selectable/investigable content other than the school-related `2014 축제 준비위원회` activity album.
 - It is a school-event activity record, not an official graduation album.
 - Opening it exposes the `2014 축제 준비위원회` event page dated `2014.09.21`.
-- The group-photo area on that page is empty because the photo was deliberately cut out. The player can learn both the album's identity and that the group photo was intentionally removed.
-- The album and this information remain available for later reinspection.
+- The group-photo area on that page is empty because the photo was deliberately cut out. One image-aligned photo-frame region owns click investigation and valid combined-photo drag/drop; these are not separate competing hotspot regions.
+- After placement, the same photo-frame region owns completed-photo inspection. The album and its information remain available for later reinspection.
 
 ### 6.4 Old-photo discovery, inventory combination, and album placement
 
@@ -214,25 +214,20 @@ Letter items may be collected in any order, but board placement order is strict.
 - Discovering the unlocked activity album/event page and its empty cut-out photo area is the observable trigger that enables inventory combination for the old-photo pieces.
 - Before that cut-out discovery, the ROOM1 left old-photo piece and ROOM2 right old-photo piece remain separate and cannot be combined prematurely.
 - After cut-out discovery, exactly the ROOM1 left old-photo piece plus the ROOM2 right old-photo piece can combine in inventory into one combined old-photo item.
-- A valid combination removes/replaces the two separate old-photo pieces with the combined old-photo inventory item.
+- A valid combination removes/replaces the two separate old-photo pieces with the combined old-photo inventory item, clears the old selection, and closes the obsolete input card/detail while leaving the inventory window available.
 - ROOM2 sink photos and any unrelated items are rejected by the old-photo combine action without loss, consumption, substitution, or progress.
 - The player then drags the combined old photo onto the album cut-out area using fixed-inventory drag/drop item-to-target use.
-- Successful placement removes the combined old photo from carried inventory, displays the completed newly clear five-person group photo in the album, and enables reinspection and the gaze clue.
+- Successful placement removes the combined old photo from carried inventory, displays the completed newly clear five-person group photo in the album, and enables reinspection through the same photo-frame region.
 - A wrong target or wrong item preserves ownership and does not advance album/photo progress.
 - If either actual old-photo piece is missing, the chosen continuity policy preserves a route to recover the actual piece rather than fabricating or directly granting one.
 - The completed photo establishes that the four missing people and the previously unidentified fifth person belonged to the same `2014 축제 준비위원회`.
 
 ### 6.5 Gaze-direction clue
 
-- Close inspection of the completed five-person group photo exposes one cardinal gaze direction for each person, read from left to right:
-  - person 1 = left
-  - person 2 = up
-  - person 3 = down
-  - person 4 = right
-  - person 5 = left
+- Close inspection of the completed five-person group photo lets the player read one cardinal gaze direction for each person from the image, left to right: up, down, left, down, right.
 - The resulting drawer-lock arrangement is exactly `↑ ↓ ← ↓ →`.
-- The clue is unavailable as a completed-photo observation before the combined old photo has been placed into the album cut-out.
-- The photo and direction information remain reinspectable after discovery.
+- No green sentence, glyph sequence, or other text overlay prints that answer after `자세히 본다`; feedback only confirms that the player inspected the figures' gazes.
+- The clue is unavailable before the combined old photo has been placed into the album cut-out. The completed photo remains reinspectable.
 
 ### 6.6 Directional drawer lock
 
@@ -240,21 +235,23 @@ Letter items may be collected in any order, but board placement order is strict.
 - The lock is analogous to the china-cabinet English combination lock, but each position cycles only the four direction candidates: up, right, down, and left.
 - Each of the five positions is independently adjustable/cyclable.
 - As soon as the full five-position arrangement aligns as up, down, left, down, right (`↑ ↓ ← ↓ →`), the lock auto-unlocks immediately and releases the drawer; no separate submit or confirm action is required.
-- Successful unlock must provide clear perceptible feedback that the lock released, then remain unlocked. The exact combination of visual state, short message, sound, and animation belongs to Design.
+- Successful unlock displays `풀렸다` on the solved lock for one second with its controls inactive, then clears the message and returns to the center-wall view without opening the drawer.
 - After successful unlock, the lock is retired as an interaction target: its adjustment hotspot/control becomes inactive and cannot receive further input.
-- The newly unlocked directional drawer becomes the relevant active object.
-- The retired lock may disappear or remain as a non-interactive unlocked visual per Design.
+- Clicking the drawer region on the returned center-wall view explicitly opens the drawer and navigates to its closeup; unlock alone must not show the open-drawer image.
+- After the notice is acquired, the closeup uses the empty-drawer image. Closing the drawer returns to the center-wall view, and the empty drawer may be reopened from there.
 - Any other arrangement leaves the drawer locked and adjustable without false-success feedback or progress loss.
 - Exact pointer gesture, arrow assets/font, snap controls, and feedback presentation are Design concerns.
-- Once unlocked, the drawer remains unlocked, repeat lock manipulation is impossible, and the drawer exposes the notice for one-time acquisition without duplicating it.
+- Once unlocked, the drawer remains unlocked and repeat lock manipulation is impossible. Opening the drawer exposes the notice for one-time acquisition without duplicating it.
 
 ### 6.7 Interview notice
 
-- The drawer contains a one-time acquired inventory item, `학생 면담 통지서`.
+- The opened drawer contains a one-time acquired inventory item, `학생 면담 통지서`.
+- Before acquisition, `확인하기` opens the readable notice surface without changing ownership; Back returns to the open-drawer closeup.
+- `획득하기` adds the notice to inventory, removes it from the drawer, and leaves the empty-drawer closeup visible without automatically reading it.
 - The notice states both:
   - document creation date: `2015-05-17`;
   - actual interview date: `2015-05-20`.
-- It must remain in ROOM3 inventory and be inspectable/reinspectable with both dates distinguishable during ROOM3.
+- After acquisition, room hotspots do not reopen the notice. Its inventory card displays the exact name `학생 면담 통지서`, exposes the read/confirm action, and remains reusable without consumption or duplication.
 - The actual interview date, not the creation date, is the final calendar clue.
 - ROOM3 exit must not be gated by any future notice use; later-room notice semantics remain outside this Spec.
 
@@ -264,20 +261,20 @@ Letter items may be collected in any order, but board placement order is strict.
 - Before cleaning, dust/stains prevent identification of the player's face in the mirror.
 - Attempting to clean or resolve the mirror without the tissue does not reveal the face or neck evidence.
 - Using the clean tissue successfully on the mirror cleans the mirror and consumes the tissue.
-- The cleaned mirror reveals the player's face and a clear pressure/strangulation-like mark on the player's neck.
-- Face-match recognition requires both observations: the cleaned-mirror face and the completed group photo. If the completed photo was already inspected, cleaning and inspecting the mirror establishes that the player is the previously unidentified fifth person. If the mirror is cleaned first, the face and neck mark remain reinspectable, and the match becomes establishable only after the completed photo is later inspected.
-- The supported inference after the neck mark is observed is that the player was also attacked. The interaction must not identify an attacker or assert an exact event beyond that inference.
-- Once cleaned, repeating the interaction does not dirty the mirror, require another tissue, or duplicate story progress; the revealed state remains inspectable.
-- This branch is important story content but does not gate the exit under the current requirements.
+- The cleaned-mirror image reveals the player's face and the supplied story evidence.
+- On successful cleaning, the image changes immediately and both the cleaning target and mirror inspection hotspot retire. The cleaned image persists as a non-interactive result; only Back remains available.
+- No extra `확인한다` or `자세히 본다` step follows cleaning, and repeating the interaction cannot dirty the mirror, require another tissue, or duplicate story progress.
+- This branch is story content but does not gate the exit under the current requirements.
 
 ### 6.9 Calendar and exit
 
-- The wall-mounted analog numeric calendar permits adjustment of year, month, and day.
+- The wall-mounted numeric calendar permits eight-digit adjustment of year, month, and day. `▲` increases the selected digit and `▼` decreases it.
+- Every retained value must be a real date from `2014-01-01` through `2016-12-31`; impossible month/day combinations are skipped rather than committed.
 - The text above the exit reads exactly `yyyy + mm + dd`.
 - Setting the calendar to `2015 / 05 / 20` opens the exit automatically. No separate password submission is required.
-- Setting it to the creation date `2015 / 05 / 17`, or any other date, does not open the exit and allows continued adjustment.
-- The player need not complete the mirror branch for the correct date to open the exit.
-- Once open, the exit remains open, permits ROOM4 transition, and repeat interaction does not relock it or trigger duplicate completion.
+- On the correct date, the calendar displays `풀렸다` for one second with its controls inactive, then clears the message and automatically returns to the right-wall view.
+- Setting it to the creation date `2015 / 05 / 17`, or any other valid date, does not open the exit and allows continued adjustment.
+- The player need not complete the mirror branch for the correct date to open the exit. Once open, the exit remains open, permits ROOM4 transition, and repeat interaction does not relock it or trigger duplicate completion.
 
 ## 7. Required domain progress facts
 
@@ -298,14 +295,13 @@ ROOM3 must preserve the following gameplay facts for the required play/session c
 - availability/separate ownership of the left and right old-photo pieces before valid combination;
 - whether the combined old-photo inventory item exists;
 - whether the combined old photo has been placed into the album cut-out;
-- whether the five-person photo is complete/clear and its committee identity and gaze clue are inspectable;
+- whether the five-person photo is complete/clear and its committee identity and image-based gaze clue are inspectable without a text answer overlay;
 - current five-position direction drawer lock arrangement while locked;
 - whether the direction-lock target/control has been retired as inactive;
-- whether the directional drawer is unlocked;
-- whether the interview notice has been acquired into ROOM3 inventory and is available for ROOM3 reinspection;
-- whether the tissue has been acquired, whether it has been consumed by successful mirror cleaning, and whether the mirror has been cleaned;
-- whether the cleaned-mirror face and neck mark have been inspected, and separately whether comparison with the completed group photo has established the fifth-person face match;
-- the calendar's adjustable value;
+- whether the directional drawer is unlocked and whether it is currently open;
+- whether the interview notice is still in the drawer or has been acquired into ROOM3 inventory for inventory-only reinspection;
+- whether the tissue has been acquired, whether it has been consumed by successful mirror cleaning, and whether the mirror has changed to its cleaned non-interactive image;
+- the calendar's current valid value;
 - whether the exit has opened and whether ROOM3 completion/ROOM4 transition has occurred;
 - recoverable access to both actual old-photo pieces until valid combination, under the owner-approved transition-gate or revisit policy.
 
@@ -323,10 +319,10 @@ Feedback wording and audiovisual presentation are Design concerns unless exact c
 | Board attempted with a letter the player has not acquired | The board state does not change; no absent letter is fabricated |
 | Board attempted with the wrong, out-of-order, already-fixed, or unrelated item | The item is not lost or consumed; board progress does not advance; retry remains possible |
 | Accepted board letter targeted again | No duplicate letter, duplicate placement, or rollback occurs |
-| Board completes as `ALBUM` | The clue word remains visibly inspectable, but the china cabinet remains locked until the separate lock is solved |
+| Board completes as `ALBUM` | The clue word remains visible, its interaction/drop hotspot retires, and the china cabinet remains locked until the separate lock is solved |
 | China-cabinet lock value is anything other than `ALBUM` | Cabinet remains locked; the lock remains adjustable/retryable without false-success feedback or progress loss |
 | China-cabinet lock initial state is inspected | It is not already set to `ALBUM` |
-| China-cabinet lock reaches `ALBUM` | Cabinet auto-unlocks immediately without a separate submit/confirm action, provides clear perceptible release feedback, and retires the lock adjustment target/control as inactive |
+| China-cabinet lock reaches `ALBUM` | Solved lock displays `풀렸다` for one second with controls inactive, then clears the message, returns to the center-wall view, shows the open cabinet, and retires the lock target/control |
 | Retired china-cabinet lock manipulated after unlock | Input is ignored/refused without adjustment, relock, duplicate feedback, or duplicate progress; the unlocked cabinet is the active object |
 | Cabinet unlocked and revisited | Cabinet remains unlocked and does not duplicate contents or unlock progress |
 | Old-photo combination attempted before activity-album cut-out discovery | The two pieces remain separate; no combined old photo is created; no item is consumed or lost |
@@ -334,21 +330,23 @@ Feedback wording and audiovisual presentation are Design concerns unless exact c
 | Old-photo combination attempted with a sink photo or unrelated item | Combination is refused; unrelated item is not consumed; old-photo progress does not advance |
 | Separate old-photo piece offered directly to the album cut-out | Placement is refused; ownership is preserved; completed photo is not displayed |
 | Combined old photo offered to the wrong target | Placement is refused; combined old-photo ownership is preserved; album/photo progress does not advance |
-| Combined old photo offered to the discovered album cut-out | Combined old photo is removed from carried inventory; completed clear group photo appears in the album; gaze clue becomes available |
-| Completed photo or album revisited | Album identity, deliberate cut-out, clear group photo, committee relationship, and gaze clue remain inspectable as applicable |
+| Combined old photo offered to the discovered album photo-frame region | Combined old photo is removed from carried inventory; completed clear group photo appears; the same image-aligned region becomes its inspection hotspot |
+| Completed photo inspected | The photo remains visible and its gaze arrangement can be read from the art; no green sentence or arrow sequence prints the answer |
+| Completed photo or album revisited | Album identity, deliberate cut-out, clear group photo, committee relationship, and image-based gaze clue remain inspectable as applicable |
 | Direction drawer lock arrangement is anything other than `↑ ↓ ← ↓ →` | Drawer remains locked; the lock remains adjustable/retryable without false-success feedback or progress loss |
-| Direction drawer lock reaches `↑ ↓ ← ↓ →` | Drawer auto-unlocks immediately without a separate submit/confirm action, provides clear perceptible release feedback, and retires the lock adjustment target/control as inactive |
-| Retired direction lock manipulated after unlock | Input is ignored/refused without adjustment, relock, duplicate feedback, or duplicate progress; the unlocked drawer is the active object |
-| Opened directional drawer revisited | Drawer remains unlocked and does not grant a duplicate notice |
-| Directional drawer notice acquired and revisited | Notice is acquired once into ROOM3 inventory, remains reinspectable during ROOM3, and both dates remain readable and distinguishable |
+| Direction drawer lock reaches `↑ ↓ ← ↓ →` | Solved lock displays `풀렸다` for one second with controls inactive, then clears the message and returns to the center-wall view without opening the drawer |
+| Retired direction lock manipulated after unlock | Input is ignored/refused without adjustment, relock, duplicate feedback, or duplicate progress |
+| Unlocked drawer region clicked on CenterWall | Drawer explicitly opens into the notice/empty closeup; unlock alone never opens it |
+| Directional drawer notice checked before acquisition | `확인하기` opens the readable notice without adding it; Back returns to the open drawer |
+| Directional drawer notice acquired | `획득하기` adds it once without auto-reading it; the open drawer becomes empty and its remaining hotspot closes the drawer |
+| Acquired notice read from inventory | The same notice and both dates reopen without consumption or duplication; no room hotspot provides a second read path |
 | Mirror inspected/used without tissue | Face and neck evidence remain unresolved; mirror does not become clean |
 | Tissue used on a wrong target | Tissue remains owned; mirror does not become clean |
-| Tissue successfully used on mirror | Tissue is consumed; mirror becomes clean and its face/neck evidence becomes inspectable; a photo match is not fabricated before the completed group photo is observed |
-| Completed photo inspected after the mirror evidence, or mirror inspected after the completed photo | The two actual observations establish the fifth-person face match regardless of branch order |
-| Cleaned mirror revisited or cleaning repeated | Mirror remains clean and inspectable; no duplicate tissue use or story progress is required |
+| Tissue successfully used on mirror | Tissue is consumed; mirror changes to the cleaned image; all mirror hotspots retire while Back remains available |
+| Cleaned mirror revisited or cleaning repeated | Mirror remains clean and non-interactive; no duplicate tissue use or story progress is possible |
 | Calendar set to a wrong date | Exit remains closed; calendar remains adjustable; other progress remains intact |
 | Calendar set to `2015 / 05 / 17` | Exit remains closed, specifically guarding against the creation-date trap |
-| Correct date set after wrong attempts | Exit opens automatically without a separate submission |
+| Correct date set after wrong attempts | Calendar displays `풀렸다` for one second with controls inactive, then clears the message and returns to RightWall with the exit open |
 | Advertisement/rewarded-ad hint used, if such assistance exists | It provides location-only guidance, such as `ROOM 1의 서랍을 다시 확인해보세요.`; it does not grant, spawn into inventory, fabricate, or auto-complete a USB or photo piece, and viewing it is never required for solving or recovery |
 | Open exit used repeatedly | Exit remains open; no duplicate completion/transition side effect is required; no future notice use gates ROOM3 exit |
 
@@ -359,8 +357,8 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 ### A. Happy path to ROOM4
 
 **Given** ROOM3 starts with both old-photo pieces carried separately
-**When** the player collects `L`, `B`, `U`, and `M`; places them on the central board in order `L → B → U → M`; observes clue word `ALBUM`; sets the separate cabinet lock to `ALBUM`; opens the cabinet and album; discovers the empty cut-out; combines the two old-photo pieces; drags the combined old photo onto the cut-out; reads `↑ ↓ ← ↓ →`; sets the directional drawer lock to `↑ / ↓ / ← / ↓ / →`; acquires/inspects the notice; and sets the calendar to `2015 / 05 / 20`
-**Then** the board clue, cabinet unlock, completed photo, drawer unlock, notice, exit opening, and ROOM4 transition occur in that dependency order.
+**When** the player collects `L`, `B`, `U`, and `M`; places them on the central board in order `L → B → U → M`; observes clue word `ALBUM`; sets the separate cabinet lock to `ALBUM`; opens the cabinet and album; discovers the empty cut-out; combines the two old-photo pieces; drags the combined old photo onto the shared album photo region; reads the gaze arrangement from the image; sets the directional drawer lock to `↑ / ↓ / ← / ↓ / →`; returns to CenterWall; clicks the unlocked drawer region; acquires/inspects the notice; and sets the calendar to `2015 / 05 / 20`
+**Then** the board clue and hotspot retirement, one-second lock feedback, cabinet unlock, completed photo, drawer unlock without auto-open, explicit drawer opening, notice, one-second calendar feedback, exit opening, and ROOM4 transition occur in that dependency order.
 
 **Evidence/oracle:** direct observation of `A` initially fixed; each letter source object initially hiding its letter; source-object movement/opening persisting while a separate letter Sprite/layer/hotspot appears; separate confirmation/acquisition removing only the letter layer/hotspot; accepted board placement order; board clue `ALBUM`; separate cabinet lock state changing to `ALBUM`; activity-album cut-out discovery before old-photo combination; separate old-photo items replaced by one combined old-photo item; combined item removed only on successful cut-out placement; direction drawer lock state changing to `↑ / ↓ / ← / ↓ / →`; each locked/unlocked state; exact album title, event identity, direction clue, both notice dates, ROOM3 notice inventory/reinspection state, and `yyyy + mm + dd` text; actual open-door navigation/ROOM4 transition after the correct calendar value.
 
@@ -370,7 +368,7 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **When** the player attempts to place a non-current letter, an unowned letter, an already-fixed letter, or an unrelated item on the central board
 **Then** placement is refused without item loss or progress rollback.
 **When** the letters are placed in strict order `L`, `B`, `U`, `M`
-**Then** the board visibly reads `ALBUM`; the accepted letters are no longer carried/draggable; and the china cabinet remains locked until the separate lock is set correctly.
+**Then** the board visibly reads `ALBUM`; its hotspot retires; the accepted letters are no longer carried/draggable; and the china cabinet remains locked until the separate lock is set correctly.
 
 **Evidence/oracle:** before/after board state and inventory ownership for wrong and correct attempts; visible completed board clue; cabinet still locked immediately after board completion.
 
@@ -382,9 +380,9 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **When** any non-`ALBUM` combination is set
 **Then** the cabinet remains locked and adjustable without false-success feedback or progress loss.
 **When** the full arrangement becomes `ALBUM`
-**Then** the cabinet auto-unlocks immediately without a separate submit/confirm action, provides clear perceptible release feedback, retires the lock target/control, and makes the unlocked cabinet the active object.
+**Then** the cabinet unlocks without a separate submit/confirm action, displays `풀렸다` for one second, returns to CenterWall with the message cleared, retires the lock target/control, and exposes the opened cabinet and album.
 
-**Evidence/oracle:** visible/captured candidate cycle for each position; initial value capture; locked state after a wrong combination; immediate unlocked cabinet state and release feedback when the arrangement reaches `ALBUM`; failed/ignored post-unlock manipulation of the retired lock target/control; successful interaction with the unlocked cabinet.
+**Evidence/oracle:** visible/captured candidate cycle for each position; initial value capture; locked state after a wrong combination; timed solved-lock feedback and automatic CenterWall return when the arrangement reaches `ALBUM`; failed/ignored post-unlock manipulation; successful album interaction.
 
 ### D. Cross-room old-photo continuity, discovery-gated combination, and item-set separation
 
@@ -395,8 +393,8 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **Then** combining exactly the ROOM1 left piece and ROOM2 right piece replaces them with one combined old-photo inventory item; ROOM2 sink photos `X/Y/Z/W` and unrelated items are rejected without loss.
 **When** only one actual old-photo piece is available
 **Then** combination and clarification do not occur, no counterpart is fabricated or directly granted, and the selected gate/backtracking policy leaves the actual counterpart recoverable.
-**When** the combined old photo is dragged onto the album cut-out
-**Then** the combined item is removed from carried inventory and one clear, identifiable five-person group photo appears in the album.
+**When** the combined old photo is dragged onto the same image-aligned album region used to inspect the empty photo frame
+**Then** the combined item is removed from carried inventory, its obsolete input card/detail is closed, and one clear, identifiable five-person group photo appears with that same region now serving inspection.
 
 **Evidence/oracle:** inventory/state identity across both transitions; failed pre-discovery combine attempt; cut-out discovery observation; before/after inventory state for valid combination; refusal observation using a sink photo without inventory loss; cut-out placement observation that removes only the combined item and reveals the completed photo.
 
@@ -415,19 +413,23 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **Then** no completed-photo gaze solution is presented.
 **Given** the completed photo exists
 **When** it is closely inspected
-**Then** the five people reveal left/up/down/right/left in left-to-right order.
+**Then** the player can read up/down/left/down/right from the five figures' gazes in the art, while no green hint sentence or arrow-sequence text exposes the answer.
 **When** the five-position direction lock is aligned to any arrangement other than `↑ / ↓ / ← / ↓ / →`
 **Then** the drawer stays locked and permits continued adjustment without false-success feedback or progress loss.
 **When** the full arrangement becomes `↑ / ↓ / ← / ↓ / →`
-**Then** the drawer auto-unlocks immediately without a separate submit/confirm action, provides clear perceptible release feedback, retires the lock target/control, and makes the unlocked drawer the active object.
+**Then** the drawer unlocks without a separate submit/confirm action, displays `풀렸다` for one second, clears the message, returns to CenterWall without opening, and retires the lock controls.
+**When** the player then clicks the drawer region
+**Then** the drawer opens to its closeup and exposes the notice.
 
-**Evidence/oracle:** direct comparison of incomplete and complete inspection states; labeled gaze observations independent of the lock configuration; visible/captured direction candidate cycling for each position; actual drawer lock state after wrong arrangements; immediate unlocked drawer state and release feedback when the arrangement reaches `↑ / ↓ / ← / ↓ / →`; failed/ignored post-unlock manipulation of the retired lock target/control; successful interaction with the unlocked drawer.
+**Evidence/oracle:** direct comparison of incomplete and complete photo states without a textual direction answer; visible/captured direction candidate cycling; locked state after wrong arrangements; timed solved-lock feedback and CenterWall return at `↑ / ↓ / ← / ↓ / →`; failed post-unlock manipulation; explicit drawer-region click before the open-drawer image appears.
 
 ### G. Notice reinspection and creation-date trap
 
-**Given** the direction drawer is unlocked
-**When** the notice is acquired, opened, closed, and reopened after other interactions
-**Then** it is acquired once into ROOM3 inventory, remains reinspectable during ROOM3, `2015-05-17` remains identifiable as creation date, and `2015-05-20` as actual interview date.
+**Given** the direction drawer is unlocked and explicitly opened
+**When** `확인하기` is chosen
+**Then** the notice is readable without acquisition and Back returns to the drawer.
+**When** `획득하기` is chosen
+**Then** it is acquired once without automatic reading, the drawer becomes empty, and later reinspection is available only from the inventory card; `2015-05-17` remains identifiable as creation date and `2015-05-20` as actual interview date.
 **When** the calendar is set to `2015 / 05 / 17` or another incorrect date
 **Then** the exit remains closed and adjustment remains possible.
 **When** it is changed to `2015 / 05 / 20`
@@ -441,20 +443,18 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 **When** the player inspects or attempts to clean it
 **Then** the face and neck evidence are not identifiable.
 **When** the tissue is collected and successfully used on the mirror
-**Then** the tissue is consumed, the mirror remains clean, and its face and neck mark become inspectable without fabricating a comparison to a photo the player has not observed.
-**When** the cleaned mirror and completed group photo have both been inspected in either order
-**Then** the player is established as the fifth photo person, the neck mark supports only the inference that the player was also attacked, and both observations remain reinspectable without duplicate progress.
+**Then** the tissue is consumed, the cleaned-mirror image replaces the dirty state, all mirror hotspots retire, and only Back remains available; no additional mirror inspection step or duplicate progress is possible.
 **And given** this branch is not completed
 **When** the player satisfies the date branch and sets `2015 / 05 / 20`
 **Then** the exit still opens.
 
-**Evidence/oracle:** dirty/clean mirror observations; tissue ownership before and after wrong-target and successful mirror use; separate pre-comparison face/neck observation; the same face-match result after exercising both branch orders; retained cleaned state; successful exit in a run where tissue/mirror progress remains incomplete.
+**Evidence/oracle:** dirty/clean mirror image comparison; tissue ownership before and after wrong-target and successful mirror use; absence of mirror hotspots after cleaning; retained cleaned state; successful exit in a run where tissue/mirror progress remains incomplete.
 
 ### I. Reinspection and one-time stability
 
 **Given** letters, tissue, photo pieces, album clues, completed photo, notice, mirror discovery, letter source-object movement/opening, or unlocks have been obtained
 **When** their source objects and clue surfaces are revisited after intervening actions
-**Then** one-time items are not duplicated, moved/open source objects do not revert, progressed locks do not revert, and all required clues remain available for reinspection.
+**Then** one-time items are not duplicated, moved/open source objects do not revert, progressed locks do not revert, the completed photo and inventory notice remain available through their approved paths, and the cleaned mirror remains visible but non-interactive.
 
 **Evidence/oracle:** item counts/identities and progress facts before and after repetition; repeated visible clue content; persistent board, cabinet, drawer, mirror, and exit states.
 
@@ -474,7 +474,7 @@ The oracle is observed room state, exact visible clue content, distinct item/pro
 4. Which exact decoy letters are used in the china-cabinet lock's shared candidate pool: three decoys for eight total candidates or four decoys for nine total candidates?
 5. What is the candidate order and initial non-`ALBUM` value for the cabinet lock?
 6. What exact ordinary TV-cabinet compartment gesture presents the asset-confirmed `B` reveal? This is separate from the locked china cabinet and does not imply an additional puzzle.
-7. Which final replacement assets will be supplied after the functional placeholder pass for the clean mirror, interview notice, open exit, transparent tissue icon, and any other rough-rendered surface?
+7. Which final open-exit and transparent tissue assets will replace the remaining fallbacks, and which rough-rendered surfaces require later presentation optimization?
 
 ## 11. Design fence
 
@@ -486,8 +486,8 @@ Later Design owns:
 - concrete shared inventory, acquisition/use, timer, transition, and persistence APIs;
 - serialization, save/load, cross-scene persistence, and data ownership;
 - exact pointer gesture, letter source-object move/open gestures, arrow controls, cycling controls, hit targets, hotspot coordinates, snap implementation, input handling, and control layout;
-- exact china-cabinet decoy identities, candidate order, initial non-solution value, font, whether the retired lock disappears or remains as a non-interactive visual, and unlock feedback presentation across visual state, short message, sound, and animation;
-- exact direction-lock pointer gesture, runtime glyph/font, snap controls, candidate cycling presentation, whether the retired lock disappears or remains as a non-interactive visual, and unlock feedback presentation across visual state, short message, sound, and animation;
+- exact china-cabinet decoy identities, candidate order, initial non-solution value, font, and optional audio/animation around the fixed one-second solved feedback and CenterWall return;
+- exact direction-lock pointer gesture, runtime glyph/font, snap controls, candidate cycling presentation, and optional audio/animation around the fixed one-second solved feedback and CenterWall return;
 - visual, animation, audio, camera, lighting, and feedback effects;
 - temporary localized rendering for missing assets during functional implementation, plus later replacement with requested final clue, mirror, notice, exit, tissue, animation, and feedback artwork;
 - test harness structure and automation details.

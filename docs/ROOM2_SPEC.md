@@ -1,6 +1,6 @@
 # ROOM2 Gameplay/Product Specification
 
-**Status:** Confirmed ROOM2 gameplay/UX contract. ROOM1→ROOM2→ROOM3 transition and shared-inventory continuity are integrated. Remaining room-local follow-up is limited to broad hotspot optimization and replacement with the final enlarger asset; timer behavior and save/load persistence remain later shared-integration work.
+**Status:** Confirmed ROOM2 gameplay/UX contract. ROOM1→ROOM2→ROOM3 transition and shared-inventory continuity are integrated. Remaining room-local follow-up is limited to broad hotspot/presentation optimization and replacement with the final enlarger asset; timer behavior and save/load persistence remain later shared-integration work.
 
 ## 1. Source and context binding
 
@@ -168,6 +168,7 @@ This deduction is player reasoning; the specification does not require an additi
 - Entering exactly `3412` unlocks the exit door.
 - Any other submitted code does not unlock it.
 - A wrong attempt does not erase acquired items, revealed clues, drained-sink progress, or story progress.
+- When `3412` is accepted, the keypad remains visible and non-adjustable with `잠금이 풀렸다` feedback for one second, then automatically returns to the door closeup and clears that transient message.
 - Once unlocked, the exit remains unlocked. Until dedicated unlocked-door art exists, a code-rendered unlocked indication is sufficient. ROOM3 transition remains blocked until both old-photo pieces are owned, with precise feedback for the missing left or right piece.
 - No requirement mandates that the system verify the player inspected every clue before accepting `3412`; keypad acceptance and onward-transition eligibility are distinct outcomes.
 
@@ -231,6 +232,7 @@ Feedback wording and presentation are Design concerns unless exact text is speci
 | ROOM1 exit attempted without USB or left old-photo piece | ROOM1 completion/transition is refused until the actual missing item is acquired; no substitute is fabricated or directly granted |
 | `3412` accepted while the right old-photo piece is missing | Keypad unlock remains valid, but ROOM3 transition is refused with precise missing-right-piece feedback until the actual piece is acquired |
 | Advertisement/rewarded-ad hint used, if such assistance exists | It provides location-only guidance, such as `ROOM 1의 서랍을 다시 확인해보세요.`; it does not grant, spawn into inventory, fabricate, or auto-complete a USB or photo piece, and viewing it is never required for solving or recovery |
+| `3412` accepted | Keypad input retires, `잠금이 풀렸다` remains visible for one second, then the view returns to the door closeup and clears the message |
 | Unlocked exit/keypad revisited | Exit does not relock or reject the already-achieved keypad unlock state; onward transition still preserves the continuity invariant |
 
 ## 9. Acceptance scenarios and evidence/oracles
@@ -241,7 +243,7 @@ The oracle must be the observed room state, visible content, inventory/state ins
 
 **Given** ROOM2 starts with the USB and left old-photo piece carried from ROOM1  
 **When** the player drags the USB onto the computer, acquires the independent hook, drains the sink with it, acquires `사진 1`–`사진 4`, loads each photo through direct enlarger drop and/or the continuous workspace, clicks `확대한다` for each magnified reveal, acquires the right old-photo piece, deduces the code, and submits `3412`
-**Then** the memo shows all four exact statements, the photos reveal exactly `Z=3`, `W=4`, `X=1`, `Y=2` in photo 1–4 order, the exit unlocks, and the player can proceed to ROOM3 with both old-photo pieces still distinct.
+**Then** the memo shows all four exact statements, the photos reveal exactly `Z=3`, `W=4`, `X=1`, `Y=2` in photo 1–4 order, the keypad shows its one-second unlock feedback before returning to the door closeup, the exit remains unlocked, and the player can proceed to ROOM3 with both old-photo pieces still distinct.
 
 **Evidence/oracle:** direct capture/assertion of the exact memo and mappings; inventory/progress evidence for acquisitions; door collision/navigation or room-transition evidence showing the player can leave after `3412`.
 
@@ -314,7 +316,7 @@ Only the following unresolved choices remain necessary for later integration:
 
 1. What save/load serialization and persistence lifetime should preserve room progress beyond the active play session?
 2. What timer behavior should ROOM2 use? ROOM1 stops only its own timer during the current transition, and no ROOM2 timer contract is approved.
-3. Replace the current enlarger presentation when its final asset is delivered, then perform broad hotspot optimization as a later polish pass. Existing localized memo and unlocked-door fallbacks are accepted for the current ROOM2 baseline.
+3. Replace the current enlarger presentation when its final asset is delivered, then perform broad hotspot and image-alignment optimization, including the computer closeup, as a later polish pass. Existing localized memo and unlocked-door fallbacks are accepted for the current ROOM2 baseline.
 
 The ROOM1→ROOM2 handoff, ROOM2→ROOM3 item gate, USB consumption, hook/photo retention, shared sink-photo inventory art, and loaded/magnified Back sequence are confirmed and must not be reopened as implementation guesses.
 
