@@ -7,7 +7,7 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 - Preserve existing PNG paths and Unity GUIDs after import.
 - New PNGs receive unique `.meta` GUIDs and must be committed with their `.meta` files.
 - Keep puzzle text in runtime UI except where the delivered final enlargement artwork intentionally contains its own revealed mark/value.
-- The four sink-photo inventory cards currently share one supplied pre-enlargement image. Their runtime item names (`사진 1`–`사진 4`) are handles, not puzzle clues.
+- The four sink-photo inventory cards share the supplied `배수구 사진 아이템 이미지` inspection sprite. Their internal runtime identities remain distinct for enlargement results, but inventory art does not distinguish them.
 - The enlarger uses two photo-specific visual stages:
   1. `room2_enlarger_photoN_loaded.png`: the supplied `확대전` image;
   2. `room2_enlarger_photoN_result.png`: the supplied `2차 확대` image and final result.
@@ -20,6 +20,8 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 
 ## Composition contracts
 
+- `computerAreaDrawerClosed` is the stable computer-area background. Because the delivered open variant has different internal registration despite matching dimensions, only its open-drawer region is cropped over the stable base while the drawer is open.
+- `computerCloseup` is shown before USB use; `computerCloseupUsbInserted` replaces it after successful use, with the exact clue rendered inside the blue monitor area.
 - `sinkCloseupPlugged`: sink before draining.
 - `sinkCloseupDrainedWithPhotos`: full drained-sink frame before the four photos are collected.
 - `sinkCloseupDrained`: full drained-sink frame after collection.
@@ -38,11 +40,11 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 | `Assets/Art/Room2/Views/Overview/room2_overview_hook_collected.png` | `overviewHookCollected` | Playable overview base. |
 | `Assets/Art/Room2/Layers/room2_old_metal_hook.png` | `oldMetalHook` | Delivered hook object and inventory/detail art. |
 | `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_closed.png` | `computerAreaDrawerClosed` | Computer-area base. |
-| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_open.png` | `computerAreaDrawerOpen` | Catalogued full open-drawer variant. |
+| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_open.png` | `computerAreaDrawerOpen` | Source for the localized open-drawer crop over the stable closed base. |
 | `Assets/Art/Room2/Layers/room2_right_old_photo_fragment_drawer.png` | `rightOldPhotoFragmentDrawerLayer` | Delivered right-fragment room layer. |
 | `Assets/Art/Room2/Inventory/room2_right_old_photo_fragment_inspection.png` | `rightOldPhotoFragmentInventoryInspection` | Delivered right-fragment inventory/detail art. |
 | `Assets/Art/Room2/Views/Computer/room2_computer_closeup.png` | `computerCloseup` | Computer closeup base. |
-| `Assets/Art/Room2/Views/Computer/room2_computer_closeup_usb_inserted.png` | `computerCloseupUsbInserted` | USB-inserted state. |
+| `Assets/Art/Room2/Views/Computer/room2_computer_closeup_usb_inserted.png` | `computerCloseupUsbInserted` | Playable post-USB closeup; runtime clue text occupies its blue monitor area. |
 | `Assets/Art/Room2/Layers/room2_computer_memo_screen_base.png` | `computerMemoScreenBase` | Missing; runtime memo UI remains the fallback. |
 | `Assets/Art/Room2/Views/Sink/room2_sink_enlarger_area.png` | `sinkEnlargerArea` | Sink/enlarger route view. |
 | `Assets/Art/Room2/Views/Sink/room2_sink_enlarger_area_closeup.png` | `sinkEnlargerAreaCloseup` | Enlarger route closeup. |
@@ -50,7 +52,7 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 | `Assets/Art/Room2/Views/Sink/room2_sink_closeup_drained_with_photos.png` | `sinkCloseupDrainedWithPhotos` | Delivered drained sink before collection. |
 | `Assets/Art/Room2/Views/Sink/room2_sink_closeup_drained.png` | `sinkCloseupDrained` | Delivered drained sink after collection. |
 | `Assets/Art/Room2/Layers/room2_sink_wet_photos_layer.png` | `sinkWetPhotosLayer` | Legacy optional fallback layer. |
-| `Assets/Art/Room2/Inventory/room2_sink_photo_shared_inspection.png` | `sinkPhoto1InventoryInspection`–`sinkPhoto4InventoryInspection` | One delivered pre-enlargement sprite mapped to all four cards. |
+| `Assets/Art/Room2/Inventory/room2_sink_photo_shared_inspection.png` | `sinkPhoto1InventoryInspection`–`sinkPhoto4InventoryInspection` | One delivered drain-photo inspection sprite mapped to all four cards. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_closeup_before_use.png` | `enlargerCloseupBeforeUse` | Missing dedicated object closeup; route closeup remains fallback. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_reveal.png` | `enlargerReveal`, `enlargedEmptyFloorBase` | Empty workspace and final fallback. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_photo1_loaded.png` | `enlargerPhoto1Loaded` | Delivered photo 1 `확대전`. |

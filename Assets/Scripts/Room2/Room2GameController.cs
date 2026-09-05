@@ -186,6 +186,15 @@ public sealed class Room2GameController
         EnlargerWorkspace = Room2EnlargerWorkspaceState.Closed;
     }
 
+    public bool ReturnMagnifiedPhotoToLoaded()
+    {
+        if (!EnlargerWorkspace.IsMagnified || !EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo))
+            return false;
+
+        EnlargerWorkspace = Room2EnlargerWorkspaceState.ForPhoto(photo, false);
+        return true;
+    }
+
     public bool OpenEnlargerPhotoWorkspace(Room2SinkPhoto photo)
     {
         if (!Rules.IsPhotoRevealed(photo))

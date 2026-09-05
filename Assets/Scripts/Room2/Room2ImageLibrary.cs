@@ -62,6 +62,11 @@ public sealed class Room2ImageLibrary : ScriptableObject
         switch (itemType)
         {
             case InventoryItemType.OldMetalHook: return oldMetalHook;
+            case InventoryItemType.SinkPhoto1:
+            case InventoryItemType.SinkPhoto2:
+            case InventoryItemType.SinkPhoto3:
+            case InventoryItemType.SinkPhoto4:
+                return sinkPhoto1InventoryInspection;
             case InventoryItemType.RightOldPhotoFragment: return rightOldPhotoFragmentInventoryInspection;
             default: return null;
         }

@@ -370,6 +370,12 @@ public sealed class Room2View : MonoBehaviour
         if (navigationSurface == null || !navigationSurface.CanGoBack)
             return;
         ClearMessage();
+        if (CurrentSurface == Room2ViewSurface.EnlargerReveal && controller.ReturnMagnifiedPhotoToLoaded())
+        {
+            CloseFieldModal();
+            Refresh();
+            return;
+        }
         if (CurrentSurface == Room2ViewSurface.Keypad)
             keypadPanel?.ClearInput();
         bool leavingWorkspace = CurrentSurface == Room2ViewSurface.EnlargerReveal;

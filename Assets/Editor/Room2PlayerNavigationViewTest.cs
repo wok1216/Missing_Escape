@@ -143,8 +143,9 @@ public static class Room2PlayerNavigationViewTest
             "Sink area did not expose only sink and enlarger routes.");
         Require(view.ActivateHotspot("SinkCloseup"), "Sink closeup was not reachable contextually.");
         Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
-        Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget"),
-            "Plugged sink exposed actions unrelated to the current image.");
+        Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget") &&
+                MatchesPixelRect(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget", 85f, 300f, 1190f, 700f),
+            "Plugged sink did not expose one drain target covering the full rectangular basin.");
         Require(view.ActivateHotspot("SinkDrainTarget") && !controller.Rules.IsSinkDrained,
             "Clicking the sink by hand should not drain it in this no-drag slice.");
         Vector2 sinkDrop = CenterOf(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget");
@@ -166,6 +167,11 @@ public static class Room2PlayerNavigationViewTest
         Require(view.AcquireCollection() == Room2ActionResult.Success && !Contains(view.ActiveHotspotIds, "SinkPhotos") &&
                 view.CurrentBackgroundSprite == library.sinkCloseupDrained,
             "Sink-photo acquisition did not select the delivered drained-empty sink frame.");
+        Require(inventory.GetSprite(InventoryItemType.SinkPhoto1) == library.sinkPhoto1InventoryInspection &&
+                inventory.GetSprite(InventoryItemType.SinkPhoto2) == library.sinkPhoto1InventoryInspection &&
+                inventory.GetSprite(InventoryItemType.SinkPhoto3) == library.sinkPhoto1InventoryInspection &&
+                inventory.GetSprite(InventoryItemType.SinkPhoto4) == library.sinkPhoto1InventoryInspection,
+            "The four internal photo identities did not share the delivered drain-photo inventory image.");
 
         view.NavigateBack();
         Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
@@ -241,9 +247,16 @@ public static class Room2PlayerNavigationViewTest
         view.NavigateBack();
         Require(view.InspectRevealedPhoto(Room2SinkPhoto.Photo1) && view.ActiveMappingLabel == "Z=3",
             "Previously revealed photo 1 did not reopen with hidden mark X mapping.");
+        int reinspectionHistoryDepth = view.HistoryDepth;
         view.NavigateBack();
-        Require(view.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
-            "Back from reinspection did not return to the enlarger closeup.");
+        Require(view.CurrentSurface == Room2ViewSurface.EnlargerReveal && !view.IsEnlargerMagnified &&
+                view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo1 &&
+                view.CurrentBackgroundSprite == library.EnlargerLoadedPresentation(Room2SinkPhoto.Photo1) &&
+                view.IsEnlargeButtonVisible && view.HistoryDepth == reinspectionHistoryDepth,
+            "Back from a magnified result did not return to the same photo's loaded image in place.");
+        view.NavigateBack();
+        Require(view.CurrentSurface == Room2ViewSurface.EnlargerCloseup && !view.IsEnlargerWorkspaceOpen,
+            "Second Back from the loaded photo did not return to the enlarger closeup.");
         enlargerDrop = CenterOf(view.transform, "Hotspot_EnlargerCloseup_EnlargerPhotoTarget");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.SinkPhoto4, enlargerDrop) == ItemUseResult.Success &&
                 view.ActiveMappingLabel == string.Empty && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.Photo4 &&
