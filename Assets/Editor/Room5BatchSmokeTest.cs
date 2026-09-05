@@ -43,6 +43,8 @@ public static class Room5BatchSmokeTest
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
             Require(UnityEngine.Object.FindFirstObjectByType<RoomCountdownTimer>() != null,
                 "Shared room timer was not created.");
+            Require(Mathf.Abs(RoomCountdownTimer.SharedTotalSeconds - 3600f) < 0.1f,
+                "Shared timer duration is not one hour in Room 5.");
 
             Require(!controller.BlackboardOpened, "Blackboard started in the opened state.");
             controller.OpenBlackboard();
@@ -59,7 +61,7 @@ public static class Room5BatchSmokeTest
             InventoryManager.Instance.CloseItemPreview();
 
             Require(!controller.SubmitDoyunPassword("0000"), "Wrong locker password was accepted.");
-            Require(controller.SubmitDoyunPassword("2129"), "Correct locker password was rejected.");
+            Require(controller.SubmitDoyunPassword("3142"), "Correct locker password was rejected.");
             controller.CollectBetrayalNote();
             Require(InventoryManager.Instance.HasItem(InventoryItemType.BetrayalNote),
                 "Betrayal note was not added to inventory.");

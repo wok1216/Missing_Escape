@@ -83,6 +83,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private bool initialized;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
+    public bool IsScreenTitleVisible => screenTitle != null && screenTitle.gameObject.activeInHierarchy;
+    public bool UsesPhoneFreeOverview =>
+        controller != null &&
+        library != null &&
+        controller.PhoneCollected &&
+        library.overviewWithoutPhone != null &&
+        GetSprite(RoomView.Overview) == library.overviewWithoutPhone;
     public bool IsPhoneInterfaceOpen =>
         currentView == RoomView.Phone ||
         currentView == RoomView.PhoneHome ||
@@ -278,6 +285,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         screenTitle = CreateText(titleBackground.rectTransform, "ScreenTitle", string.Empty, 28,
             TextAnchor.MiddleCenter, new Color(0.94f, 0.91f, 0.82f, 1f));
         Stretch(screenTitle.rectTransform, 8f);
+        titleBackground.gameObject.SetActive(false);
 
         Image hintBackground = CreateImage(imageFrame, "HintBackground",
             new Color(0.02f, 0.02f, 0.025f, 0.74f));
@@ -405,7 +413,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.Overview, 1170f, 175f, 366f, 585f,
             "오른쪽 벽의 도구 살펴보기", () => SetView(RoomView.RightWall, true));
         AddPixelHotspot(RoomView.Overview, 710f, 800f, 190f, 170f,
-            "바닥의 휴대전화 줍기", controller.OpenPhone);
+            "바닥의 휴대전화 줍기", controller.OpenPhone,
+            () => !controller.PhoneCollected);
 
         AddPixelHotspot(RoomView.Desk, 548f, 105f, 150f, 205f,
             "To Do List 읽기", () => SetView(RoomView.TodoList, true));
@@ -419,7 +428,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             "오른쪽 첫 번째 서랍 열기", OpenUsbDrawerView);
 
         AddPixelHotspot(RoomView.UsbDrawer, 1040f, 700f, 275f, 230f,
-            "서랍 안 USB 챙기기", CollectUsbAndInspect);
+            "서랍 안 USB 챙기기", CollectUsbAndInspect,
+            () => !controller.UsbCollected);
         AddPixelHotspot(RoomView.PhotoDrawer, 180f, 735f, 260f, 190f,
             "오래된 단체사진 조각 확인", InspectPhotoFragment);
 
@@ -647,7 +657,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         switch (view)
         {
-            case RoomView.Overview: return library.overview;
+            case RoomView.Overview:
+                return controller.PhoneCollected && library.overviewWithoutPhone != null
+                    ? library.overviewWithoutPhone
+                    : library.overview;
             case RoomView.Desk: return library.desk;
             case RoomView.RightWall: return library.rightWall;
             case RoomView.Door: return library.door;
@@ -656,7 +669,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             case RoomView.Newspaper: return library.newspaper;
             case RoomView.DailySchedule: return library.dailySchedule;
             case RoomView.Drawer: return library.drawer;
-            case RoomView.UsbDrawer: return library.usbDrawer;
+            case RoomView.UsbDrawer:
+                return controller.UsbCollected && library.emptyUsbDrawer != null
+                    ? library.emptyUsbDrawer
+                    : library.usbDrawer;
             case RoomView.UsbDetail: return library.usbDetail;
             case RoomView.PhotoDrawer:
                 return controller.PhotoFragmentCollected && library.emptyPhotoDrawer != null

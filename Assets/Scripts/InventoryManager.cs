@@ -15,7 +15,8 @@ public enum InventoryItemType
     PhotoFragment,
     InterviewRecord,
     BetrayalNote,
-    StudentId
+    StudentId,
+    Film
 }
 
 public class InventoryManager : MonoBehaviour
@@ -618,7 +619,8 @@ public class InventoryManager : MonoBehaviour
         SetInventoryOpen(false);
         CloseItemPreview();
 
-        if (entry.type == InventoryItemType.Phone && ItemActivated != null)
+        if ((entry.type == InventoryItemType.Phone || entry.type == InventoryItemType.Film) &&
+            ItemActivated != null)
         {
             ItemActivated.Invoke(entry.type);
             return;
@@ -775,6 +777,7 @@ public class InventoryManager : MonoBehaviour
             case InventoryItemType.InterviewRecord: return "면담\n기록";
             case InventoryItemType.BetrayalNote: return "배신\n쪽지";
             case InventoryItemType.StudentId: return "민준\n학생증";
+            case InventoryItemType.Film: return "투명\n필름";
             default: return type.ToString();
         }
     }

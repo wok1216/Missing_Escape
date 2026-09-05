@@ -33,7 +33,7 @@ public class Room5ImageLibrary : ScriptableObject
     public Sprite betrayalNoteItem;
     public Sprite studentIdItem;
 
-    [Header("12분 타이머")]
+    [Header("1시간 공유 타이머")]
     public Sprite timerGauge;
     public Sprite[] walkingFrames;
 

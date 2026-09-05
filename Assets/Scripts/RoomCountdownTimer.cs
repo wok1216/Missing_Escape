@@ -8,6 +8,20 @@ public class RoomCountdownTimer : MonoBehaviour
 {
     private const float ReferenceWidth = 1536f;
     private const float ReferenceHeight = 1024f;
+    private const float DefaultSessionDurationSeconds = 60f * 60f;
+
+    private static bool sharedSessionInitialized;
+    private static float sharedTotalSeconds;
+    private static float sharedRemainingSeconds;
+    private static int sharedLastAdvanceFrame = -1;
+
+    public static bool HasSharedSession => sharedSessionInitialized;
+    public static float SharedTotalSeconds => sharedSessionInitialized
+        ? sharedTotalSeconds
+        : DefaultSessionDurationSeconds;
+    public static float SharedRemainingSeconds => sharedSessionInitialized
+        ? sharedRemainingSeconds
+        : DefaultSessionDurationSeconds;
 
     public float RemainingSeconds { get; private set; }
     public float TotalSeconds { get; private set; }
@@ -30,10 +44,27 @@ public class RoomCountdownTimer : MonoBehaviour
     private Action retryAction;
     private Font uiFont;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSharedStateOnGameStart()
+    {
+        sharedSessionInitialized = false;
+        sharedTotalSeconds = DefaultSessionDurationSeconds;
+        sharedRemainingSeconds = DefaultSessionDurationSeconds;
+        sharedLastAdvanceFrame = -1;
+    }
+
+    public static void ResetSharedSession(float durationSeconds = DefaultSessionDurationSeconds)
+    {
+        sharedTotalSeconds = Mathf.Max(1f, durationSeconds);
+        sharedRemainingSeconds = sharedTotalSeconds;
+        sharedSessionInitialized = true;
+        sharedLastAdvanceFrame = -1;
+    }
+
     public void Initialize(float durationSeconds, Action onExpired = null, Action onRetry = null)
     {
-        TotalSeconds = Mathf.Max(1f, durationSeconds);
-        RemainingSeconds = TotalSeconds;
+        EnsureSharedSession(durationSeconds);
+        SynchronizeSharedTime();
         expiredAction = onExpired;
         retryAction = onRetry;
         settings = Resources.Load<RoomTimerSettings>("RoomTimerSettings");
@@ -48,7 +79,14 @@ public class RoomCountdownTimer : MonoBehaviour
         CreateTimerCanvas();
         CreateExpiredOverlay();
         RefreshVisual();
-        IsRunning = true;
+        IsExpired = RemainingSeconds <= 0f;
+        IsRunning = !IsExpired;
+
+        if (IsExpired)
+        {
+            expiredOverlay.SetActive(true);
+            expiredAction?.Invoke();
+        }
     }
 
     private void Update()
@@ -67,7 +105,8 @@ public class RoomCountdownTimer : MonoBehaviour
         if (!IsRunning)
             return;
 
-        RemainingSeconds = Mathf.Max(0f, RemainingSeconds - Time.unscaledDeltaTime);
+        AdvanceSharedTime(Time.unscaledDeltaTime);
+        SynchronizeSharedTime();
         RefreshVisual();
 
         if (RemainingSeconds <= 0f)
@@ -79,7 +118,8 @@ public class RoomCountdownTimer : MonoBehaviour
         if (!IsRunning || IsExpired)
             return;
 
-        RemainingSeconds = Mathf.Max(0f, RemainingSeconds - Mathf.Max(0f, seconds));
+        DeductSharedTime(seconds);
+        SynchronizeSharedTime();
         penaltyFlashUntil = Time.unscaledTime + 1.2f;
         RefreshVisual();
 
@@ -98,6 +138,7 @@ public class RoomCountdownTimer : MonoBehaviour
             return;
 
         RemainingSeconds = 0f;
+        sharedRemainingSeconds = 0f;
         IsRunning = false;
         IsExpired = true;
         RefreshVisual();
@@ -118,10 +159,12 @@ public class RoomCountdownTimer : MonoBehaviour
 
         if (retryAction != null)
         {
+            ResetSharedSession(TotalSeconds);
             retryAction.Invoke();
             return;
         }
 
+        ResetSharedSession(TotalSeconds);
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
@@ -185,7 +228,7 @@ public class RoomCountdownTimer : MonoBehaviour
         walker.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         walker.rectTransform.sizeDelta = settings.walkerSize;
 
-        timerText = CreateText(timerRoot, "TimerText", "남은 시간  12:00", 24,
+        timerText = CreateText(timerRoot, "TimerText", "남은 시간  60:00", 24,
             TextAnchor.UpperCenter, Color.white);
         timerText.rectTransform.anchorMin = new Vector2(0f, 0.68f);
         timerText.rectTransform.anchorMax = Vector2.one;
@@ -218,7 +261,7 @@ public class RoomCountdownTimer : MonoBehaviour
         SetNormalizedRect(title.rectTransform, 318f, 245f, 900f, 120f);
 
         Text body = CreateText(background.rectTransform, "Body",
-            "12분이 모두 지났다.\n단서를 다시 확인하고 이 방에 재도전하자.", 32,
+            "전체 제한 시간 1시간이 모두 지났다.\n단서를 다시 확인하고 게임에 재도전하자.", 32,
             TextAnchor.MiddleCenter, new Color(0.9f, 0.87f, 0.83f, 1f));
         SetNormalizedRect(body.rectTransform, 318f, 390f, 900f, 170f);
 
@@ -251,6 +294,38 @@ public class RoomCountdownTimer : MonoBehaviour
 
         float characterX = Mathf.Lerp(settings.trackLeft, settings.trackRight, progress);
         walker.rectTransform.anchoredPosition = new Vector2(characterX, settings.walkerY);
+    }
+
+    private static void EnsureSharedSession(float durationSeconds)
+    {
+        if (sharedSessionInitialized)
+            return;
+
+        ResetSharedSession(durationSeconds);
+    }
+
+    private static void AdvanceSharedTime(float deltaSeconds)
+    {
+        if (!sharedSessionInitialized || sharedRemainingSeconds <= 0f ||
+            sharedLastAdvanceFrame == Time.frameCount)
+            return;
+
+        sharedLastAdvanceFrame = Time.frameCount;
+        sharedRemainingSeconds = Mathf.Max(0f, sharedRemainingSeconds - Mathf.Max(0f, deltaSeconds));
+    }
+
+    private static void DeductSharedTime(float seconds)
+    {
+        if (!sharedSessionInitialized || sharedRemainingSeconds <= 0f)
+            return;
+
+        sharedRemainingSeconds = Mathf.Max(0f, sharedRemainingSeconds - Mathf.Max(0f, seconds));
+    }
+
+    private void SynchronizeSharedTime()
+    {
+        TotalSeconds = SharedTotalSeconds;
+        RemainingSeconds = SharedRemainingSeconds;
     }
 
     private void AnimateWalker()
