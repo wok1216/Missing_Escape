@@ -88,8 +88,8 @@ public sealed class Room2HotspotMap
 
         Register(register, Room2ViewSurface.SinkArea, "SinkCloseup", 155f, 545f, 500f, 300f, "물이 찬 싱크대를 자세히 본다", () => navigate(Room2ViewSurface.SinkCloseup));
         Register(register, Room2ViewSurface.SinkArea, "EnlargerCloseup", 875f, 210f, 410f, 610f, "확대기를 자세히 본다", () => navigate(Room2ViewSurface.EnlargerCloseup));
-        Register(register, Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 85f, 300f, 1190f, 700f, "싱크대의 물을 빼려면 도구가 필요하다", () => showMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
-        Register(register, Room2ViewSurface.SinkCloseup, "SinkPhotos", 350f, 690f, 330f, 150f, "물이 빠진 뒤 드러난 사진을 확인한다", () => beginChoice(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
+        Register(register, Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 145f, 320f, 1065f, 635f, "싱크대의 물을 빼려면 도구가 필요하다", () => showMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
+        Register(register, Room2ViewSurface.SinkCloseup, "SinkPhotos", 145f, 320f, 1065f, 635f, "물이 빠진 뒤 드러난 사진을 확인한다", () => beginChoice(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
         Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 355f, 380f, 530f, "확대기를 확인하거나 젖은 사진을 이곳에 끌어 놓는다", () => beginChoice(Room2FieldChoice.EnlargerObject));
         Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 같은 확대기 대상에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);

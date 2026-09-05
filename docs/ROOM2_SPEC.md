@@ -1,6 +1,6 @@
 # ROOM2 Gameplay/Product Specification
 
-**Status:** Confirmed ROOM2 gameplay/UX contract. ROOM1→ROOM2→ROOM3 transition and shared-inventory continuity are integrated; timer behavior, save/load persistence, and explicitly missing raster art remain open.
+**Status:** Confirmed ROOM2 gameplay/UX contract. ROOM1→ROOM2→ROOM3 transition and shared-inventory continuity are integrated. Remaining room-local follow-up is limited to broad hotspot optimization and replacement with the final enlarger asset; timer behavior and save/load persistence remain later shared-integration work.
 
 ## 1. Source and context binding
 
@@ -118,8 +118,8 @@ The ROOM2 inventory card for the carried phone does not expose its ROOM1-only `�
 - The old metal hook is collectible from an independent room-object image/layer rather than being treated as background state.
 - The sink initially contains water and has a drain plug.
 - Trying to remove the plug by hand does not remove it or drain the sink.
-- The active hook-drop target covers the full rectangular sink basin rather than only the small drain plug. Dragging the hook anywhere onto that basin pulls the plug and drains the water; the hook remains owned.
-- The same sink view refreshes immediately after success. The completed drain target becomes inactive, and the four-photo hotspot becomes active without requiring a Back/re-entry round trip.
+- The active hook-drop target follows the inner rectangular sink-basin boundary rather than only the small drain plug or the oversized outer counter rim. Dragging the hook anywhere onto that basin pulls the plug and drains the water; the hook remains owned.
+- The same sink view refreshes immediately after success. The completed drain target becomes inactive, and the same basin region becomes the four-photo acquisition hotspot without requiring a Back/re-entry round trip.
 - The four sink photos become acquirable only after draining.
 - Once drained, repeat sink interaction does not restore the water, plug, or a duplicate photo set.
 
@@ -314,7 +314,7 @@ Only the following unresolved choices remain necessary for later integration:
 
 1. What save/load serialization and persistence lifetime should preserve room progress beyond the active play session?
 2. What timer behavior should ROOM2 use? ROOM1 stops only its own timer during the current transition, and no ROOM2 timer contract is approved.
-3. Which remaining missing raster assets in [`ROOM2_ASSET_MANIFEST.md`](ROOM2_ASSET_MANIFEST.md) will replace their localized runtime fallbacks?
+3. Replace the current enlarger presentation when its final asset is delivered, then perform broad hotspot optimization as a later polish pass. Existing localized memo and unlocked-door fallbacks are accepted for the current ROOM2 baseline.
 
 The ROOM1→ROOM2 handoff, ROOM2→ROOM3 item gate, USB consumption, hook/photo retention, shared sink-photo inventory art, and loaded/magnified Back sequence are confirmed and must not be reopened as implementation guesses.
 

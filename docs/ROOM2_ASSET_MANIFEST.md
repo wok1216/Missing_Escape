@@ -69,10 +69,10 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 | `Assets/Art/Room2/Views/Door/room2_door_unlocked_closeup.png` | `doorUnlockedCloseup` | Missing; code-rendered unlocked indication remains fallback. |
 | `Assets/Art/Room2/Views/Door/room2_keypad_closeup.png` | `keypadCloseup` | Keypad view. |
 
-## Remaining raster gaps
+## Optional/future raster slots
 
 - `room2_computer_memo_screen_base.png`
 - `room2_enlarger_closeup_before_use.png`
 - `room2_door_unlocked_closeup.png`
 
-These gaps do not block the current playable `IsReady` gate. `IsRoom2ReplacementArtComplete` remains the stricter delivery-completeness signal.
+These slots do not block the current playable baseline. The memo and unlocked-door runtime fallbacks are accepted; only the final enlarger presentation is currently planned for replacement. `IsRoom2ReplacementArtComplete` remains a stricter catalog-completeness signal rather than a ROOM2 completion gate.

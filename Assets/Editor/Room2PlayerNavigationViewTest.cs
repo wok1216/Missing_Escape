@@ -144,8 +144,8 @@ public static class Room2PlayerNavigationViewTest
         Require(view.ActivateHotspot("SinkCloseup"), "Sink closeup was not reachable contextually.");
         Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
         Require(HasExactly(view.ActiveHotspotIds, "SinkDrainTarget") &&
-                MatchesPixelRect(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget", 85f, 300f, 1190f, 700f),
-            "Plugged sink did not expose one drain target covering the full rectangular basin.");
+                MatchesPixelRect(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget", 145f, 320f, 1065f, 635f),
+            "Plugged sink did not expose one drain target aligned to the inner rectangular basin.");
         Require(view.ActivateHotspot("SinkDrainTarget") && !controller.Rules.IsSinkDrained,
             "Clicking the sink by hand should not drain it in this no-drag slice.");
         Vector2 sinkDrop = CenterOf(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget");
@@ -155,8 +155,9 @@ public static class Room2PlayerNavigationViewTest
             "Player drag adapter could not drain the sink with the acquired hook.");
         Require(view.CurrentBackgroundSprite == library.sinkCloseupDrainedWithPhotos && !view.IsSinkDrainedLayerVisible,
             "Draining did not select the delivered full sink frame with photos.");
-        Require(HasExactly(view.ActiveHotspotIds, "SinkPhotos"),
-            "Drained sink did not immediately disable the completed drain target and expose photos on the same surface.");
+        Require(HasExactly(view.ActiveHotspotIds, "SinkPhotos") &&
+                SameRect(view.transform, "Hotspot_SinkCloseup_SinkDrainTarget", "Hotspot_SinkCloseup_SinkPhotos"),
+            "Drained sink did not replace the drain target with a photo target over the same basin region.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.WrongItem &&
                 controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.OldMetalHook),
             "Repeated hook drop after draining regressed state or consumed the hook.");
