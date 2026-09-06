@@ -70,12 +70,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
     [Header("완성 신문 설정 (비워두면 이름으로 자동 탐색)")]
     public SpriteRenderer wholeNewspaperRenderer;
 
-    private const int Columns = 7;
-    private const int Rows = 9;
+    private const int Columns = 4;
+    private const int Rows = 5;
     private const int SlotCount = Columns * Rows;
     private const float DoubleClickInterval = 0.35f;
     private static readonly Vector2 UiReferenceResolution = new Vector2(1080f, 1920f);
-    private static readonly Vector2 InventoryPanelSize = new Vector2(690f, 980f);
+    private static readonly Vector2 InventoryPanelSize = new Vector2(420f, 600f);
 
     private readonly List<InventoryEntry> items = new List<InventoryEntry>();
     private readonly List<Image> slotBackgrounds = new List<Image>();
@@ -411,7 +411,9 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             return true;
         }
 
-        return false;
+        CloseInventory();
+        MarkPointerDownConsumed();
+        return true;
     }
 
     private void MarkPointerDownConsumed()
@@ -1067,8 +1069,9 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         gridRect.anchorMin = new Vector2(0.5f, 0.5f);
         gridRect.anchorMax = new Vector2(0.5f, 0.5f);
         gridRect.pivot = new Vector2(0.5f, 0.5f);
-        gridRect.anchoredPosition = new Vector2(0f, -8f);
-        gridRect.sizeDelta = new Vector2(626f, 814f);
+        gridRect.anchoredPosition = new Vector2(0f, -25f);
+        gridRect.sizeDelta = new Vector2(Columns * 80f + (Columns - 1) * 11f,
+            Rows * 80f + (Rows - 1) * 11f);
         slotGrid = gridObject.AddComponent<GridLayoutGroup>();
         slotGrid.cellSize = new Vector2(80f, 80f);
         slotGrid.spacing = new Vector2(11f, 11f);
@@ -1099,7 +1102,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         Image headerBackground = headerObject.AddComponent<Image>();
         headerBackground.color = new Color(0.095f, 0.09f, 0.11f, 1f);
 
-        Text title = CreateText(inventoryHeaderRect, "InventoryTitle", "INVENTORY   ·   상단 바를 잡아 이동", 24, TextAnchor.MiddleLeft);
+        Text title = CreateText(inventoryHeaderRect, "InventoryTitle", "인벤토리 · 드래그 이동", 20, TextAnchor.MiddleLeft);
         title.rectTransform.anchorMin = Vector2.zero;
         title.rectTransform.anchorMax = Vector2.one;
         title.rectTransform.offsetMin = new Vector2(26f, 0f);

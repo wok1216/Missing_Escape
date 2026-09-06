@@ -107,7 +107,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
             return;
         }
 
-        if (inventory != null && inventory.IsPointerOverInventory(pointerPosition))
+        if (inventory != null && (inventory.ConsumedPointerDownThisFrame ||
+            inventory.IsPointerOverInventory(pointerPosition)))
         {
             ClearHotspotHighlights();
             return;

@@ -47,14 +47,14 @@ This specification does not:
 - ROOM2 is a darkroom whose required prior-room inputs are:
   - the ROOM1 USB;
   - the ROOM1 left/first old-photo piece.
-- ROOM1 completion requires the phone, USB, newspaper, and left old-photo piece before the explicit `2번 방으로` transition becomes available.
+- ROOM1 completion requires the unlocked exit, USB and left old-photo piece before the explicit `2번 방으로` transition becomes available. Phone acquisition is optional; newspaper is field-read-only. See [ROOM1 current spec](ROOM1_CURRENT_SNAPSHOT.md).
 - ROOM1 stops only its own timer, closes the inventory window, preserves inventory ownership, and loads ROOM2.
 - ROOM2 permits keypad unlock independently, but entry into ROOM3 is blocked until both the carried left piece and ROOM2's right piece are owned. Missing items are never fabricated or directly granted.
 
 ### Integration assumptions and TBDs
 
 - **Confirmed inventory continuity:** acquired carried items remain distinct and available across the mechanically connected rooms through the shared persistent inventory instance.
-- **Confirmed inventory continuity:** ROOM2 begins with the ROOM1 phone, USB, newspaper, and left old-photo piece still owned. Only the USB and left piece are required by ROOM2/ROOM3 progression; the phone has completed its standalone role and exposes no `사용` action in ROOM2.
+- **Confirmed inventory continuity:** ROOM2 preserves carried ROOM1 inventory, including required USB and left old-photo piece and the phone only if acquired. The phone exposes no `사용` action in ROOM2. Newspaper ownership is not a normal ROOM1 carryover requirement; standalone bootstrap fixtures may still seed legacy items.
 - **Confirmed interaction:** target-required ROOM2 items use drag/drop from the fixed compact inventory. Selected-item-then-click is not a second normal player path.
 - **Confirmed consumption and retention:** successful computer use removes the USB from inventory after recording memo access. The hook and all four sink photos remain owned after successful use. Room progress is recorded separately from inventory ownership.
 - **Confirmed timer boundary:** ROOM1 stops only its own timer before transition. ROOM2 does not automatically reuse or create that timer; no ROOM2-specific timer behavior is confirmed.
@@ -77,7 +77,7 @@ The computer and sink-photo branches may be explored in either order. The story 
 
 | Object/item | Origin/status | Acquisition or use | Required persistence / inspection behavior | Consumption status |
 |---|---|---|---|---|
-| Phone | Carried from ROOM1 | No standalone use in ROOM2 | Remains owned, but its ROOM1-only `사용` action is hidden in ROOM2 | Retained |
+| Phone | Optionally carried from ROOM1 | No standalone use in ROOM2 | If owned, remains owned, but its ROOM1-only `사용` action is hidden in ROOM2 | Retained if acquired |
 | USB | Carried from ROOM1 | Dragged onto the computer closeup's right-hand rectangular I/O panel before activation | Switches the closeup to the USB-inserted image and renders the memo inside the monitor; after success the USB target is inactive, while repeat computer interaction keeps the memo accessible | Consumed after successful use |
 | Newspaper | Carried from ROOM1 | No new ROOM2 puzzle role | Remains owned without creating a ROOM2 action | Retained |
 | Old-photo left piece | Carried from ROOM1 | Preserved as a separate carried item for ROOM3 | Must remain available through ROOM2 and its transition to ROOM3 | Retained; ROOM3 owns later placement/completion behavior |

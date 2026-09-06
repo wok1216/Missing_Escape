@@ -41,9 +41,9 @@ public static class Room1BatchSmokeTest
             Require(controller != null, "Room1GameController was not created.");
             Require(GameObject.Find("Room1Canvas") != null, "Room1Canvas was not created.");
             Require(InventoryManager.Instance != null, "InventoryManager was not created.");
-            Require(InventoryManager.Instance.SlotColumns == 7 && InventoryManager.Instance.SlotRows == 9 &&
-                    InventoryManager.Instance.SlotCapacity == 63,
-                "ROOM1 baseline 7x9 / 63-slot inventory surface was not created.");
+            Require(InventoryManager.Instance.SlotColumns == 4 && InventoryManager.Instance.SlotRows == 5 &&
+                    InventoryManager.Instance.SlotCapacity == 20,
+                "ROOM1 4x5 / 20-slot inventory surface was not created.");
             Require(InventoryManager.Instance.HasDraggableHeader && InventoryManager.Instance.HasCloseButton,
                 "ROOM1 baseline draggable header and close button were not created.");
             Require(!InventoryManager.Instance.IsBottomAnchored,
@@ -51,9 +51,10 @@ public static class Room1BatchSmokeTest
             InventoryManager.Instance.OpenInventory();
             Require(InventoryManager.Instance.IsOpen,
                 "Inventory window could not be opened.");
-            InventoryManager.Instance.CloseInventory();
-            Require(!InventoryManager.Instance.IsOpen,
-                "Inventory window could not be closed.");
+            Require(InventoryManager.Instance.ProcessPointerDown(new Vector2(-10000f, -10000f)),
+                "Outside dismissal did not consume pointer-down.");
+            Require(!InventoryManager.Instance.IsOpen && InventoryManager.Instance.ConsumedPointerDownThisFrame,
+                "Outside click must close inventory and block underlying hotspots.");
             Room1ImageNavigationUI imageUI = UnityEngine.Object.FindFirstObjectByType<Room1ImageNavigationUI>();
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
@@ -70,7 +71,10 @@ public static class Room1BatchSmokeTest
 
             controller.OpenDrawer();
             Require(controller.DrawerOpened, "Drawer did not open.");
-            controller.CollectUsb();
+            imageUI.OpenItemChoice(InventoryItemType.USB);
+            imageUI.InvokeFieldChoiceAction(0);
+            Require(!controller.UsbCollected, "Inspect acquired USB.");
+            imageUI.InvokeFieldChoiceAction(0);
             Require(InventoryManager.Instance.HasItem(InventoryItemType.USB),
                 "USB was not added to the inventory.");
             Require(InventoryManager.Instance.PreviewItem(InventoryItemType.USB),
@@ -81,7 +85,18 @@ public static class Room1BatchSmokeTest
             Require(!InventoryManager.Instance.IsItemPreviewOpen,
                 "Inventory item preview overlay did not close.");
 
-            controller.OpenPhone();
+            imageUI.OpenItemChoice(InventoryItemType.Phone);
+            imageUI.InvokeFieldChoiceAction(2);
+            Require(!controller.PhoneCollected, "Cancel acquired phone.");
+            imageUI.OpenItemChoice(InventoryItemType.Phone);
+            imageUI.InvokeFieldChoiceAction(0);
+            Require(!controller.PhoneCollected && imageUI.IsPhoneInterfaceOpen,
+                "Use must open phone without acquiring it.");
+            imageUI.ProcessPhonePointer(new Vector2(-10000f, -10000f));
+            Require(!imageUI.IsPhoneInterfaceOpen, "Outside click did not dismiss phone.");
+            imageUI.OpenItemChoice(InventoryItemType.Phone);
+            imageUI.InvokeFieldChoiceAction(1);
+            Require(!imageUI.IsPhoneInterfaceOpen, "Acquire must not open phone UI.");
             Require(InventoryManager.Instance.HasItem(InventoryItemType.Phone),
                 "Phone was not added to the inventory.");
             Require(imageUI.UsesPhoneFreeOverview,
@@ -94,13 +109,36 @@ public static class Room1BatchSmokeTest
             Require(!controller.SubmitPhonePassword("1234"), "Wrong phone password was accepted.");
             Require(controller.SubmitPhonePassword("5711"), "Correct phone password was rejected.");
             Require(controller.PhoneUnlocked, "Phone did not unlock.");
+            Require(imageUI.IsPhoneHomeButtonVisible,
+                "Unlocked phone must expose a visible home button.");
 
+            imageUI.ClosePhone();
             controller.ReadNewspaper();
             Require(controller.NewspaperRead, "Newspaper clue was not recorded.");
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.Newspaper),
-                "Newspaper was not added to the inventory.");
+            Require(!InventoryManager.Instance.HasItem(InventoryItemType.Newspaper),
+                "Field-only newspaper was added to inventory.");
 
-            controller.CollectPhotoFragment();
+            controller.ToggleRightDrawer();
+            Require(controller.RightDrawerCompleted && controller.RightDrawerOpen,
+                "Collected USB drawer must remain open.");
+            controller.ToggleLeftDrawer();
+            controller.ToggleLeftDrawer();
+            Require(!controller.LeftDrawerOpen && controller.RightDrawerOpen,
+                "Uncollected left drawer should still close independently.");
+            controller.ToggleLeftDrawer();
+            Require(controller.LeftDrawerOpen && controller.RightDrawerOpen,
+                "Drawer states must be independent.");
+            imageUI.OpenItemChoice(InventoryItemType.PhotoFragment);
+            imageUI.InvokeFieldChoiceAction(0);
+            Require(!controller.PhotoFragmentCollected, "Inspect acquired photo fragment.");
+            imageUI.InvokeFieldChoiceAction(0);
+            int ownedCount = InventoryManager.Instance.ItemCount;
+            imageUI.OpenItemChoice(InventoryItemType.PhotoFragment);
+            Require(!imageUI.IsFieldChoiceOpen && InventoryManager.Instance.ItemCount == ownedCount,
+                "Owned field item reopened or duplicated.");
+            controller.ToggleLeftDrawer();
+            Require(controller.LeftDrawerCompleted && controller.LeftDrawerOpen && controller.RightDrawerOpen,
+                "Collected photo drawer must remain open without changing right drawer.");
             Require(InventoryManager.Instance.HasItem(InventoryItemType.PhotoFragment),
                 "Photo fragment was not added to the inventory.");
 
@@ -108,6 +146,7 @@ public static class Room1BatchSmokeTest
             Require(controller.SubmitDoorPassword("736"), "Correct door password was rejected.");
             Require(controller.DoorUnlocked, "Door did not unlock.");
 
+            InventoryManager.Instance.RemoveItem(InventoryItemType.Phone);
             controller.TryExitRoom();
             Require(controller.RoomCleared, "Room clear state was not reached.");
             Require(GameObject.Find("ContinueToRoom2Button") != null,

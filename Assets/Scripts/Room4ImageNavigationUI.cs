@@ -124,7 +124,8 @@ public class Room4ImageNavigationUI : MonoBehaviour
         if (controller.TimeExpired)
             return;
 
-        if (inventory != null && inventory.IsPointerOverInventory(pointerPosition))
+        if (inventory != null && (inventory.ConsumedPointerDownThisFrame ||
+            inventory.IsPointerOverInventory(pointerPosition)))
         {
             ClearHotspotHighlights();
             return;

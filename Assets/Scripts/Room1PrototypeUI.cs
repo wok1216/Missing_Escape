@@ -75,7 +75,8 @@ public class Room1PrototypeUI : MonoBehaviour, IRoom1View
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
 
-        if (inventory != null && inventory.IsPointerOverInventory(pointerPosition))
+        if (inventory != null && (inventory.ConsumedPointerDownThisFrame ||
+            inventory.IsPointerOverInventory(pointerPosition)))
             return;
 
         for (int i = hotspots.Count - 1; i >= 0; i--)
