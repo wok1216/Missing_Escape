@@ -82,6 +82,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private string enteredPassword = string.Empty;
     private string enteredDoorPassword = string.Empty;
     private bool initialized;
+    private bool doorUnlockFeedbackPending;
 
     public bool HasMagnifier => magnifierButton != null && magnifierRoot != null;
     public bool IsScreenTitleVisible => screenTitle != null && screenTitle.gameObject.activeInHierarchy;
@@ -152,6 +153,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private void Update()
     {
         if (!initialized || Pointer.current == null)
+            return;
+
+        if (doorUnlockFeedbackPending)
             return;
 
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
@@ -801,14 +805,25 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void SubmitDoorPassword()
     {
+        if (doorUnlockFeedbackPending) return;
         if (controller.SubmitDoorPassword(enteredDoorPassword))
         {
-            GoBack();
+            doorUnlockFeedbackPending = true;
+            doorPasswordDisplayText.text = "잠금 해제";
+            StartCoroutine(ReturnAfterDoorUnlock());
             return;
         }
 
         enteredDoorPassword = string.Empty;
         RefreshDoorPasswordDisplay();
+    }
+
+    private IEnumerator ReturnAfterDoorUnlock()
+    {
+        yield return new WaitForSecondsRealtime(1f);
+        doorUnlockFeedbackPending = false;
+        if (currentView == RoomView.DoorKeypad)
+            GoBack();
     }
 
     private void RefreshDoorPasswordDisplay()
