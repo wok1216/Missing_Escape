@@ -27,4 +27,4 @@ MonoBehaviour:
   map: {fileID: 7268285732780872624, guid: e5eb63f246db1422dbdee2b491956ae9, type: 3}
   mapWithFilm: {fileID: -7029962292616798907, guid: 4b6f131b7dd9e4304a9df3b7b9c44c4a, type: 3}
   doorKeypad: {fileID: 7427263623007206932, guid: 122b5883082134cb6afb24b69276f9c9, type: 3}
-  filmItem: {fileID: -7967696901848880825, guid: d01ef1c54edf548199660932ce62898e, type: 3}
+  filmItem: {fileID: 21300000, guid: 761a86ee5a04454e8e968e39fb4d920a, type: 3}

@@ -91,7 +91,7 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.SinkCloseup, "SinkDrainTarget", 145f, 320f, 1065f, 635f, "싱크대의 물을 빼려면 도구가 필요하다", () => showMessage("손으로는 마개를 빼기 어렵다. 고리 같은 도구가 필요하다."), () => !controller.Rules.IsSinkDrained);
         Register(register, Room2ViewSurface.SinkCloseup, "SinkPhotos", 145f, 320f, 1065f, 635f, "물이 빠진 뒤 드러난 사진을 확인한다", () => beginChoice(Room2FieldChoice.SinkPhotos), () => controller.Rules.IsSinkDrained && !controller.Rules.AreSinkPhotosCollected);
 
-        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 905f, 355f, 380f, 530f, "확대기를 확인하거나 젖은 사진을 이곳에 끌어 놓는다", () => beginChoice(Room2FieldChoice.EnlargerObject));
+        Register(register, Room2ViewSurface.EnlargerCloseup, "EnlargerPhotoTarget", 450f, 180f, 670f, 710f, "확대기를 확인하거나 젖은 사진을 이곳에 끌어 놓는다", () => beginChoice(Room2FieldChoice.EnlargerObject));
         Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 같은 확대기 대상에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);
 
         Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad), () => !controller.Rules.IsExitUnlocked);
@@ -127,15 +127,15 @@ public sealed class Room2HotspotMap
 
         Room2OnwardResult eligibility = controller.CheckOnwardEligibility();
         if (eligibility == Room2OnwardResult.MissingLeftPiece)
-            showMessage("문은 열렸지만 ROOM1의 왼쪽 사진 조각이 필요하다.");
+            showMessage("아직 확인하지 않은 게 있는 것 같다.");
         else if (eligibility == Room2OnwardResult.MissingRightPiece)
-            showMessage("문은 열렸지만 서랍의 오른쪽 사진 조각을 챙겨야 한다.");
+            showMessage("아직 확인하지 않은 게 있는 것 같다.");
         else
         {
             if (onwardTransitionDispatched)
                 return;
             onwardTransitionDispatched = true;
-            showMessage("ROOM2 완료. 두 사진 조각을 가지고 ROOM3로 진행한다.");
+            showMessage("문이 열렸다.");
             transitionToRoom3?.Invoke();
         }
     }

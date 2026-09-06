@@ -59,6 +59,7 @@ public sealed class Room3ImageLibrary : ScriptableObject
     public Sprite tissueRawWhiteBackgroundReference;
 
     [Header("Missing/replaceable placeholder hooks")]
+    public Sprite dirtyMirror;
     public Sprite cleanMirror;
     public Sprite studentInterviewNotice;
     public Sprite openExit;
@@ -89,6 +90,7 @@ public sealed class Room3ImageLibrary : ScriptableObject
             case Room3ViewSurface.CenterWall: return centerWall;
             case Room3ViewSurface.RightWall: return rightWall;
             case Room3ViewSurface.CoffeeTable: return coffeeTable;
+            case Room3ViewSurface.Mirror: return dirtyMirror;
             default: return null;
         }
     }

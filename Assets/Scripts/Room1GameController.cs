@@ -264,7 +264,7 @@ public class Room1GameController : MonoBehaviour
 
         if (!UsbCollected || !PhotoFragmentCollected)
         {
-            ShowMessage("다음 방으로 가기 전에 USB, 사진 조각을 모두 챙겨야 한다.");
+            ShowMessage("아직 확인하지 않은 게 있는 것 같다.");
             return;
         }
 
@@ -272,7 +272,6 @@ public class Room1GameController : MonoBehaviour
             return;
 
         RoomCleared = true;
-        countdownTimer?.StopTimer();
         inventory?.CloseInventory();
         roomUI.ShowRoomClear();
         Debug.Log("1번 방 클리어!", this);
@@ -280,7 +279,7 @@ public class Room1GameController : MonoBehaviour
 
     public void ContinueToRoom2()
     {
-        if (!RoomCleared || roomTransitionStarted)
+        if (!RoomCleared || roomTransitionStarted || RoomCountdownTimer.SharedRemainingSeconds <= 0f)
             return;
 
         roomTransitionStarted = true;

@@ -130,7 +130,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         CreateDoorStatus();
         CreateClearOverlay();
         RegisterHotspots();
-        CreateMagnifier();
         CreateDrawerObjects();
         CreatePhoneObject();
         fieldChoiceModal = new FieldChoiceModal(imageFrame, uiFont,
@@ -152,6 +151,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void Update()
     {
+        if (SceneEntryInputGuard.IsBlocked) return;
         if (!initialized || Pointer.current == null)
             return;
 
@@ -163,14 +163,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         if (inventory != null && (inventory.ConsumedPointerDownThisFrame ||
             inventory.IsPointerOverInventory(pointerPosition)))
         {
-            magnifierRoot.gameObject.SetActive(false);
             ClearHotspotHighlights();
             return;
         }
 
         if (IsPhoneInterfaceOpen)
         {
-            magnifierRoot.gameObject.SetActive(false);
             ClearHotspotHighlights();
             if (Pointer.current.press.wasPressedThisFrame)
                 ProcessPhonePointer(pointerPosition);
@@ -179,7 +177,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         if (IsFieldChoiceOpen)
         {
-            magnifierRoot.gameObject.SetActive(false);
             ClearHotspotHighlights();
             if (Pointer.current.press.wasPressedThisFrame)
                 for (int i = 0; i < 3; i++)
@@ -195,22 +192,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         bool pointerOverBack = backButton.gameObject.activeSelf &&
             RectTransformUtility.RectangleContainsScreenPoint(backButton, pointerPosition, canvas.worldCamera);
-        bool pointerOverMagnifierButton = RectTransformUtility.RectangleContainsScreenPoint(
-            magnifierButton, pointerPosition, canvas.worldCamera);
-
-        UpdateMagnifier(pointerPosition, pointerOverBack || pointerOverMagnifierButton);
-
-        if (magnifierEnabled)
-        {
-            ClearHotspotHighlights();
-            hintText.text = magnifierHiddenImage.sprite != null
-                ? "렌즈 안에서만 보이는 단서를 찾아보자 · 돋보기 끄기로 이동 모드 복귀"
-                : "화면을 움직이며 확대해서 살펴보자 · 돋보기 끄기로 이동 모드 복귀";
-        }
-        else
-        {
-            UpdateHotspotHighlight(pointerPosition);
-        }
+        UpdateHotspotHighlight(pointerPosition);
 
         if (!Pointer.current.press.wasPressedThisFrame)
             return;
@@ -228,16 +210,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             GoBack();
             return;
         }
-
-        if (pointerOverMagnifierButton)
-        {
-            ToggleMagnifier();
-            return;
-        }
-
-        // 돋보기로 조사하는 동안에는 아래의 화면 이동 지점이 실수로 눌리지 않습니다.
-        if (magnifierEnabled)
-            return;
 
         for (int i = hotspots.Count - 1; i >= 0; i--)
         {
@@ -756,7 +728,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             fieldChoiceModal.Close();
             acquire();
             sceneImage.sprite = GetSprite(currentView);
-            magnifierSceneImage.sprite = sceneImage.sprite;
             RefreshDrawerObjects();
         };
         fieldChoiceModal.Bind(title, string.Empty,
@@ -897,9 +868,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         hasCurrentView = true;
         RefreshDrawerObjects();
         sceneImage.sprite = GetSprite(nextView);
-        magnifierSceneImage.sprite = sceneImage.sprite;
-        magnifierHiddenImage.sprite = GetHiddenSprite(nextView);
-        magnifierHiddenImage.gameObject.SetActive(magnifierHiddenImage.sprite != null);
         screenTitle.text = GetViewTitle(nextView);
         backButton.gameObject.SetActive(history.Count > 0);
         hintText.text = GetViewHint(nextView);

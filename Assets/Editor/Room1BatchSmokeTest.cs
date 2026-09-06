@@ -58,7 +58,7 @@ public static class Room1BatchSmokeTest
             Room1ImageNavigationUI imageUI = UnityEngine.Object.FindFirstObjectByType<Room1ImageNavigationUI>();
             Require(imageUI != null,
                 "Room1ImageNavigationUI was not created.");
-            Require(imageUI.HasMagnifier, "Magnifier UI was not created.");
+            Require(!imageUI.HasMagnifier, "Magnifier UI should not be created.");
             Require(!imageUI.IsScreenTitleVisible,
                 "Room 1 screen title UI should be disabled.");
             RoomCountdownTimer roomTimer = UnityEngine.Object.FindFirstObjectByType<RoomCountdownTimer>();

@@ -4,7 +4,7 @@ using UnityEngine;
 public class Room4PuzzleSettings : ScriptableObject
 {
     [Header("비밀번호")]
-    [Tooltip("신문 낱말퀴즈로 알아내는 서랍 비밀번호입니다. 숫자 다섯 자리로 입력하세요.")]
+    [Tooltip("신문 낱말퀴즈로 알아내는 서랍 비밀번호입니다. 숫자 네 자리로 입력하세요.")]
     public string drawerPassword = string.Empty;
 
     [Tooltip("지도와 필름 단서로 알아내는 출입문 비밀번호입니다. 숫자 네 자리로 입력하세요.")]
@@ -31,7 +31,7 @@ public class Room4PuzzleSettings : ScriptableObject
 
     public Color mapClueColor = new Color(0.88f, 0.04f, 0.03f, 1f);
 
-    public bool IsDrawerPasswordConfigured => IsDigitPassword(drawerPassword, 5);
+    public bool IsDrawerPasswordConfigured => IsDigitPassword(drawerPassword, 4);
     public bool IsDoorPasswordConfigured => IsDigitPassword(doorPassword, 4);
 
     private static bool IsDigitPassword(string value, int requiredLength)

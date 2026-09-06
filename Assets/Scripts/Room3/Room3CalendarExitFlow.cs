@@ -115,14 +115,15 @@ internal sealed class Room3CalendarExitFlow
         exitPanel.color = openSprite != null ? Color.white : new Color(.02f, .02f, .025f, .84f);
         exitPlaceholder.gameObject.SetActive(openSprite == null);
         exitPlaceholder.text = open ? "열린 출구" : "닫힌 출구";
-        completionText.text = controller != null && controller.Rules.IsExitUsed ? "ROOM3 완료. ROOM4 전환 지점입니다." : string.Empty;
+        completionText.text = string.Empty;
         if (controller != null && controller.Rules.IsExitUsed)
             completionObserved = true;
     }
 
     private void AdjustDigit(int index, int delta)
     {
-        if (index < 0 || index >= digits.Length)
+        if ((RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) ||
+            index < 0 || index >= digits.Length)
             return;
 
         int original = digits[index];
@@ -190,9 +191,10 @@ internal sealed class Room3CalendarExitFlow
 
     private void UseExit()
     {
-        if (host.Controller == null || !host.Controller.Rules.IsExitOpen)
+        if (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) return;
+        if (host.Controller == null || !host.Controller.Rules.IsExitOpen || !host.Controller.HasRequiredCarryover)
         {
-            host.ShowMessage("아직 문은 열리지 않는다.");
+            host.ShowMessage("아직 확인하지 않은 게 있는 것 같다.");
             host.RefreshView();
             return;
         }
@@ -201,7 +203,7 @@ internal sealed class Room3CalendarExitFlow
         if (result == Room3ActionResult.Success || result == Room3ActionResult.AlreadyComplete)
         {
             completionObserved = true;
-            host.ShowMessage(result == Room3ActionResult.Success ? "ROOM3 완료. ROOM4 전환 지점입니다." : "이미 ROOM3를 완료했다. ROOM4 전환 지점입니다.");
+            host.ShowMessage("문이 열렸다.");
         }
         host.RefreshView();
     }

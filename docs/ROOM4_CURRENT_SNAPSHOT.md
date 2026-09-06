@@ -6,7 +6,7 @@
 
 **Purpose:** preserve current behavior before playtest-driven fixes and later refactoring. This is a snapshot of the implementation as-is, not a target design.
 
-**Verification:** Code-reading snapshot only. Unity compilation and actual play have not been verified for this snapshot.
+**Verification:** Updated runtime/editor C# direct compilation passes. Actual play, keypad alignment and transition/inventory regression checks remain pending.
 
 Shared behavior and refactor boundary: [Shared snapshot](SHARED_CURRENT_SNAPSHOT.md).
 
@@ -32,6 +32,10 @@ Primary files:
   - `TimeExpired`
 - `Room4ImageNavigationUI` owns the image views, hotspots, drawer keypad UI, door keypad UI, map clue overlay, clear overlay, and next-room button.
 - `Room4PuzzleSettings` owns configurable passwords and map clue display settings.
+- `DrawerUnlocked` is independent of `DrawerOpened`. Right-wall drawer interaction toggles open/closed after unlocking and before film acquisition. Back navigation does not close it. Film acquisition locks it open and disables drawer/item hotspots.
+- Right-wall object hotspots survive background changes. Film is shown as an independent item layer; shared `FieldChoiceModal` separates inspect/acquire/cancel. Inspection never acquires it.
+- The drawer keypad is an object overlay over the wall, with its 3×3 digits 1–9 artwork and separate delete/confirm controls; the zero button is removed. Success shows unlock feedback for one realtime second before returning.
+- The top screen-title panel is hidden.
 
 ### Current player flow
 
@@ -46,40 +50,36 @@ Primary files:
    - crossword newspaper
    - W memo
    - X memo
-   - memo pad message
+   - memo pad: text-only click message `세상에 공짜는 없다. 시작의 숫자를 순서대로`; no closeup. W/X memo closeups are unchanged.
    - drawer keypad
    - drawer
    - door
    - door keypad
-4. Drawer password is read from `Room4PuzzleSettings.drawerPassword` and must be five digits.
+4. Drawer password is read from `Room4PuzzleSettings.drawerPassword` and must be four digits.
 5. Door password is read from `Room4PuzzleSettings.doorPassword` and must be four digits.
-6. Current asset snapshot has both `drawerPassword` and `doorPassword` empty, so password submission currently reports configuration errors unless set by editor tooling or smoke-test override.
-7. After drawer password succeeds, drawer opens and film can be collected.
+6. User-confirmed passwords are now configured in the asset: drawer `4657` (the former leading zero is removed), door `8276`. This setting update has not yet been verified in play.
+7. After drawer password succeeds and one-second feedback completes, the right-wall view shows the open drawer. The film opens inspect/acquire/cancel choices; acquire alone adds it to inventory.
 8. Film collection adds `InventoryItemType.Film` to inventory.
-9. Film use succeeds only while the current UI view is the map.
+9. Drag film from inventory and release over the enlarged map target. Clicking the map or activating the inventory card no longer applies film. Other items, outside-map releases, inventory-covered positions, completion screens and expired sessions do not consume it.
 10. Correct film placement:
     - sets `FilmPlacedOnMap = true`
     - removes `Film` from inventory
     - refreshes the map view
-    - displays map clues from settings, currently `Z8` and `Y6`
-11. Door password success:
-    - sets `DoorUnlocked = true`
-    - sets `RoomCleared = true`
-    - stops timer
-    - closes inventory
-    - shows room clear overlay
-12. Clear overlay button calls `MoveToNextRoom()` and loads `Room5` if the scene is available in Build Settings.
+    - displays map clues from settings, currently `Z8` and `Y6`, as visual overlay content only; the explanatory message and persistent hint text repeating them are removed
+11. Door password success sets `DoorUnlocked = true` only. One-second feedback returns to the door. Using the exit then sets `RoomCleared`, closes inventory and shows the completion screen; the timer keeps running.
+12. `RoomExitOverlay` follows ROOM1's completion-screen layout. Only its next-room button calls `MoveToNextRoom()` and loads `Room5` once if available and time remains. No inventory reset or blanket deletion occurs. ROOM3 uses the same exit-confirmation flow before ROOM4.
 
 ### Current image/state behavior
 
-- Right wall uses `rightWallDrawerOpened` after drawer opens.
-- Map uses `mapWithFilm` after film is placed.
+- Right wall uses `rightWallDrawerOpened` after drawer opens. Memo-pad artwork replacement is deferred until the user supplies full-wall replacement art. The interim generated wall patches and separate memo-pad object were rejected and removed; original wall art stays. The updated text-only click message remains.
+- Map investigation contract: first valid film drop consumes the inventory film and starts with film ON. Thereafter the map exposes an ON/OFF toggle. `FilmPlacedOnMap` records permanent use; `FilmOverlayVisible` controls only presentation. ON shows `mapWithFilm` plus film clues and hides routes; OFF shows the original map and permits clicking its ten named buildings to connect a free-form line. Drawing and clearing are unavailable before film use or while ON. `경로 지우기` clears the entire route; no undo or automatic answer recognition. Switching film or navigating away/back preserves state and route points. Toggle and clear controls are at the lower left. The map's empty hint-bar background is hidden. The missing route renderer was corrected by requiring `CanvasRenderer`. The user confirmed route rendering works after that correction. This confirms visible lines, not all building hit areas, route shapes or an executed automated test.
 - Drawer uses `drawerWithFilm` before film collection and `drawerEmpty` after film collection.
 - Door and drawer keypad overlays are programmatically created over art-aligned keypad sprites.
+- Film artwork: original `Assets/4번방/오른쪽벽 부근/필름.png` has fully opaque alpha (255 throughout); no separate supplied cutout was found. Derived `필름_아이템.png` preserves the original marks with a translucent sheet, subtle edge and transparent 16px margin. `filmItem` and the project builder now prefer this derivative for the field object, inspection and acquired inventory sprite. The inventory card inspects; applying remains drag-and-drop only. Visual acceptance and the user's reported broken rendering remain to be checked in Unity.
 
 ### Regression points to verify before refactor
 
-- `Room4PuzzleSettings.asset` needs real drawer/door passwords before production playtest.
+- Verify drawer `4657` and door `8276` from `Room4PuzzleSettings.asset` in actual play, without smoke-test password overrides.
 - Film can be placed by map click and by inventory item activation while on map.
 - Film activation outside map shows the “not here” message and does not consume the film.
 - Film is not duplicated on repeated drawer clicks.

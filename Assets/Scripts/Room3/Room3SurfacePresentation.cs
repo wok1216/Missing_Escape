@@ -49,6 +49,7 @@ internal sealed class Room3SurfacePresentation
         title = CreateText(imageFrame, "ScreenTitle", string.Empty, 31, TextAnchor.MiddleCenter,
             new Color(.94f, .9f, .78f, 1f), font);
         SetPixelRect(title.rectTransform, 460f, 22f, 616f, 62f);
+        title.gameObject.SetActive(false);
         hintText = CreateText(imageFrame, "ContextHint", string.Empty, 23, TextAnchor.MiddleCenter,
             new Color(.86f, .82f, .72f, 1f), font);
         SetPixelRect(hintText.rectTransform, 250f, 930f, 1036f, 46f);

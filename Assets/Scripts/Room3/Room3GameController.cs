@@ -109,7 +109,13 @@ public sealed class Room3GameController : IInventoryCombinationPolicy, IDisposab
         : Room3ActionResult.MissingPrerequisite;
     public Room3ActionResult InspectMirrorEvidence() => Rules.InspectMirrorEvidence();
     public Room3ActionResult SetCalendar(Room3CalendarValue value) => Rules.SetCalendar(value);
-    public Room3ActionResult UseExit() => Rules.UseExit();
+    public bool HasRequiredCarryover => inventory.HasItem(InventoryItemType.StudentInterviewNotice);
+
+    public Room3ActionResult UseExit()
+    {
+        if (!HasRequiredCarryover) return Room3ActionResult.MissingPrerequisite;
+        return Rules.UseExit();
+    }
 
     public Room3ControllerActionResult AcquireTissue()
     {

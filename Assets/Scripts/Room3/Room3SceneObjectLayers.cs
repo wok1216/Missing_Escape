@@ -16,7 +16,6 @@ internal sealed class Room3SceneObjectLayers
 
     private readonly IRoom3SceneObjectLayerState state;
     private readonly SceneObjectLayer tissueField;
-    private readonly SceneObjectLayer noticeField;
     private readonly SceneObjectLayer mirrorState;
     private readonly SpriteCropLayer cabinetOpenCrop;
     private readonly SpriteCropLayer drawerOpenCrop;
@@ -36,7 +35,6 @@ internal sealed class Room3SceneObjectLayers
         // Supplied board progress art is a full-canvas transparent overlay already registered
         // to the 1536x1024 coffee-table base, so present the entire texture without recropping.
         coffeeTableBoardProgressCrop = SpriteCropLayer.Create(parent, "CoffeeTableBoardProgressCrop", 0f, 0f, ImageWidth, ImageHeight);
-        noticeField = SceneObjectLayer.Create(parent, "NoticeFieldLayer", 640f, 806f, 220f, 92f, "접힌 학생 안내문", font);
         mirrorState = SceneObjectLayer.Create(parent, "MirrorStateLayer", 468f, 132f, 600f, 560f, "먼지가 낀 거울", font);
     }
 
@@ -69,7 +67,6 @@ internal sealed class Room3SceneObjectLayers
             cabinetOpenCrop.Refresh(false, null);
             drawerOpenCrop.Refresh(false, null);
             coffeeTableBoardProgressCrop.Refresh(false, null);
-            noticeField.Refresh(false, null, Color.clear);
             mirrorState.Refresh(false, null, Color.clear);
             return;
         }
@@ -92,16 +89,11 @@ internal sealed class Room3SceneObjectLayers
             state.CurrentSurface == Room3ViewSurface.CoffeeTable && boardProgress != null,
             boardProgress);
 
-        noticeField.Refresh(
-            state.CurrentSurface == Room3ViewSurface.CenterWall && rules.IsDrawerUnlocked && !rules.IsNoticeAcquired,
-            null,
-            new Color(.18f, .15f, .10f, .82f));
-
         bool mirrorCleaned = rules.IsMirrorCleaned;
-        bool hasCleanMirrorArt = mirrorCleaned && library != null && library.cleanMirror != null;
+        bool hasMirrorArt = library != null && (mirrorCleaned ? library.cleanMirror != null : library.dirtyMirror != null);
         mirrorState.SetLabel(mirrorCleaned ? "닦인 거울" : "먼지가 낀 거울");
         mirrorState.Refresh(
-            state.CurrentSurface == Room3ViewSurface.Mirror && !hasCleanMirrorArt,
+            state.CurrentSurface == Room3ViewSurface.Mirror && !hasMirrorArt,
             null,
             mirrorCleaned ? new Color(.10f, .14f, .16f, .78f) : new Color(.08f, .07f, .055f, .82f));
     }

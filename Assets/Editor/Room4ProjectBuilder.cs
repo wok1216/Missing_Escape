@@ -67,7 +67,8 @@ public static class Room4ProjectBuilder
         library.map = FindSprite("지도v2", "/4번방/왼쪽벽 부근/");
         library.mapWithFilm = FindSprite("지도 위에 필름을 올린 결과 v2", "/4번방/왼쪽벽 부근/");
         library.doorKeypad = FindSprite("키패드", "/4번방/문 근처/");
-        library.filmItem = FindSprite("필름", "/4번방/오른쪽벽 부근/");
+        library.filmItem = FindSprite("필름_아이템", "/4번방/오른쪽벽 부근/")
+            ?? FindSprite("필름", "/4번방/오른쪽벽 부근/");
 
         EditorUtility.SetDirty(library);
         AssetDatabase.SaveAssets();

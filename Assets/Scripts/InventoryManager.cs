@@ -299,6 +299,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
 
     private void Update()
     {
+        if (SceneEntryInputGuard.IsBlocked) return;
         if (Pointer.current == null)
             return;
 

@@ -241,12 +241,17 @@ public static class Room3ControllerBatchTest
 
     private static void TestCalendarExit()
     {
-        Room3GameController controller = new Room3GameController(new FakeInventory());
+        FakeInventory inventory = new FakeInventory();
+        Room3GameController controller = new Room3GameController(inventory);
         Require(controller.SetCalendar(new Room3CalendarValue(2015, 5, 17)) == Room3ActionResult.Success && !controller.Rules.IsExitOpen,
             "Creation date should remain closed.");
         Require(controller.SetCalendar(new Room3CalendarValue(2015, 5, 20)) == Room3ActionResult.Success && controller.Rules.IsExitOpen,
             "Interview date should open exit.");
+        Require(controller.UseExit() == Room3ActionResult.MissingPrerequisite && !controller.Rules.IsExitUsed,
+            "Exit must reject a player without the notice, even when the calendar is solved.");
+        inventory.AddItemOnce(InventoryItemType.StudentInterviewNotice, null);
         Require(controller.UseExit() == Room3ActionResult.Success && controller.Rules.IsExitUsed, "Exit use failed.");
+        Require(inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Exit consumed the required carryover notice.");
         Require(controller.UseExit() == Room3ActionResult.AlreadyComplete, "Exit completion should be idempotent.");
     }
 

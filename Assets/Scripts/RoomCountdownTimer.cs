@@ -13,15 +13,21 @@ public class RoomCountdownTimer : MonoBehaviour
     private static bool sharedSessionInitialized;
     private static float sharedTotalSeconds;
     private static float sharedRemainingSeconds;
-    private static int sharedLastAdvanceFrame = -1;
+    private static double sharedLastClockTime;
+    private static bool sharedSessionStopped;
 
     public static bool HasSharedSession => sharedSessionInitialized;
     public static float SharedTotalSeconds => sharedSessionInitialized
         ? sharedTotalSeconds
         : DefaultSessionDurationSeconds;
-    public static float SharedRemainingSeconds => sharedSessionInitialized
-        ? sharedRemainingSeconds
-        : DefaultSessionDurationSeconds;
+    public static float SharedRemainingSeconds
+    {
+        get
+        {
+            AdvanceSharedTime();
+            return sharedSessionInitialized ? sharedRemainingSeconds : DefaultSessionDurationSeconds;
+        }
+    }
 
     public float RemainingSeconds { get; private set; }
     public float TotalSeconds { get; private set; }
@@ -50,7 +56,8 @@ public class RoomCountdownTimer : MonoBehaviour
         sharedSessionInitialized = false;
         sharedTotalSeconds = DefaultSessionDurationSeconds;
         sharedRemainingSeconds = DefaultSessionDurationSeconds;
-        sharedLastAdvanceFrame = -1;
+        sharedLastClockTime = Time.realtimeSinceStartupAsDouble;
+        sharedSessionStopped = false;
     }
 
     public static void ResetSharedSession(float durationSeconds = DefaultSessionDurationSeconds)
@@ -58,7 +65,8 @@ public class RoomCountdownTimer : MonoBehaviour
         sharedTotalSeconds = Mathf.Max(1f, durationSeconds);
         sharedRemainingSeconds = sharedTotalSeconds;
         sharedSessionInitialized = true;
-        sharedLastAdvanceFrame = -1;
+        sharedLastClockTime = Time.realtimeSinceStartupAsDouble;
+        sharedSessionStopped = false;
     }
 
     public void Initialize(float durationSeconds, Action onExpired = null, Action onRetry = null)
@@ -80,7 +88,7 @@ public class RoomCountdownTimer : MonoBehaviour
         CreateExpiredOverlay();
         RefreshVisual();
         IsExpired = RemainingSeconds <= 0f;
-        IsRunning = !IsExpired;
+        IsRunning = !IsExpired && !sharedSessionStopped;
 
         if (IsExpired)
         {
@@ -102,10 +110,10 @@ public class RoomCountdownTimer : MonoBehaviour
             return;
         }
 
-        if (!IsRunning)
+        if (!IsRunning || sharedSessionStopped)
             return;
 
-        AdvanceSharedTime(Time.unscaledDeltaTime);
+        AdvanceSharedTime();
         SynchronizeSharedTime();
         RefreshVisual();
 
@@ -129,6 +137,8 @@ public class RoomCountdownTimer : MonoBehaviour
 
     public void StopTimer()
     {
+        AdvanceSharedTime();
+        sharedSessionStopped = true;
         IsRunning = false;
     }
 
@@ -304,18 +314,20 @@ public class RoomCountdownTimer : MonoBehaviour
         ResetSharedSession(durationSeconds);
     }
 
-    private static void AdvanceSharedTime(float deltaSeconds)
+    private static void AdvanceSharedTime()
     {
-        if (!sharedSessionInitialized || sharedRemainingSeconds <= 0f ||
-            sharedLastAdvanceFrame == Time.frameCount)
+        if (!sharedSessionInitialized || sharedSessionStopped || sharedRemainingSeconds <= 0f)
             return;
 
-        sharedLastAdvanceFrame = Time.frameCount;
-        sharedRemainingSeconds = Mathf.Max(0f, sharedRemainingSeconds - Mathf.Max(0f, deltaSeconds));
+        double now = Time.realtimeSinceStartupAsDouble;
+        float elapsed = (float)System.Math.Max(0d, now - sharedLastClockTime);
+        sharedLastClockTime = now;
+        sharedRemainingSeconds = Mathf.Max(0f, sharedRemainingSeconds - elapsed);
     }
 
     private static void DeductSharedTime(float seconds)
     {
+        AdvanceSharedTime();
         if (!sharedSessionInitialized || sharedRemainingSeconds <= 0f)
             return;
 

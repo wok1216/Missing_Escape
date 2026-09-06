@@ -138,8 +138,17 @@ public sealed class Room2View : MonoBehaviour
         Navigate(Room2ViewSurface.Overview, false);
     }
 
+    public bool ExitConfirmationVisible { get; set; }
+    private bool SessionExpired => RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f;
+
     private void Update()
     {
+        if (SceneEntryInputGuard.IsBlocked) return;
+        if (SessionExpired || ExitConfirmationVisible)
+        {
+            ClearHotspotHighlights();
+            return;
+        }
         AdvanceKeypadRelease(Time.unscaledDeltaTime);
 
         if (Pointer.current == null || inventory == null || canvas == null)
@@ -180,7 +189,7 @@ public sealed class Room2View : MonoBehaviour
 
     public ItemUseResult UseItemOnTargetAtScreenPosition(InventoryItemType itemType, Vector2 screenPosition)
     {
-        return inventoryDropFlow != null
+        return !SessionExpired && !ExitConfirmationVisible && inventoryDropFlow != null
             ? inventoryDropFlow.HandleRelease(itemType, screenPosition)
             : ItemUseResult.WrongItem;
     }
@@ -317,6 +326,7 @@ public sealed class Room2View : MonoBehaviour
 
         title = CreateText(imageFrame, "ScreenTitle", string.Empty, 28, TextAnchor.MiddleCenter, new Color(.94f, .9f, .78f, 1f), font);
         SetPixelRect(title.rectTransform, 450f, 26f, 500f, 58f);
+        title.gameObject.SetActive(false);
         hintText = CreateText(imageFrame, "ContextHint", string.Empty, 23, TextAnchor.MiddleCenter, new Color(.86f, .82f, .72f, 1f), font);
         SetPixelRect(hintText.rectTransform, 250f, 1030f, 900f, 56f);
         message = CreateText(imageFrame, "Message", string.Empty, 24, TextAnchor.MiddleCenter, new Color(.96f, .91f, .82f, 1f), font);
@@ -431,7 +441,8 @@ public sealed class Room2View : MonoBehaviour
 
     private bool CanProcessRoomUiAction()
     {
-        if (roomPointerGestureBlocked || keypadReleasePending)
+        if (SceneEntryInputGuard.IsBlocked) return false;
+        if (SessionExpired || ExitConfirmationVisible || roomPointerGestureBlocked || keypadReleasePending)
             return false;
         if (Pointer.current == null)
             return true;
@@ -440,7 +451,7 @@ public sealed class Room2View : MonoBehaviour
 
     private bool IsRoomInteractionBlockedForHotspots()
     {
-        return IsFieldModalOpen || roomPointerGestureBlocked || keypadReleasePending;
+        return SessionExpired || ExitConfirmationVisible || IsFieldModalOpen || roomPointerGestureBlocked || keypadReleasePending;
     }
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)

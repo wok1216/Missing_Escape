@@ -175,8 +175,13 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         Navigate(Room3ViewSurface.Overview, false);
     }
 
+    private bool ExitConfirmationVisible => controller != null && controller.Rules.IsExitUsed;
+
     private void Update()
     {
+        if (SceneEntryInputGuard.IsBlocked) return;
+        if (ExitConfirmationVisible) return;
+        if (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) return;
         float deltaTime = Time.unscaledDeltaTime;
         letterFlow?.Update(deltaTime);
         AdvanceReleaseTransition(deltaTime);
@@ -572,6 +577,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private bool CanProcessRoomUiAction()
     {
+        if (SceneEntryInputGuard.IsBlocked) return false;
+        if (ExitConfirmationVisible) return false;
+        if (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) return false;
         if (roomPointerGestureBlocked || IsFieldModalOpen || pendingReleaseTransition != PendingReleaseTransition.None)
             return false;
         if (Pointer.current == null)
@@ -581,7 +589,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private bool IsRoomInteractionBlockedForHotspots()
     {
-        return IsFieldModalOpen || roomPointerGestureBlocked;
+        return ExitConfirmationVisible || IsFieldModalOpen || roomPointerGestureBlocked;
     }
 
     private void RefreshDragTargetAffordances(InventoryItemType itemType)
@@ -597,6 +605,11 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void HandleInventoryItemDragReleased(InventoryItemType itemType, Vector2 screenPosition)
     {
+        if (ExitConfirmationVisible || (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f))
+        {
+            LastDragReleaseResult = ItemUseResult.WrongItem;
+            return;
+        }
         roomPointerGestureBlocked = true;
         ClearHotspotHighlights();
         Room3InventoryDropOutcome outcome = inventoryDropFlow.HandleRelease(itemType, screenPosition);

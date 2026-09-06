@@ -8,8 +8,18 @@ public class Room4GameController : MonoBehaviour
     public const float SessionDurationSeconds = 60f * 60f;
 
     public bool DrawerOpened { get; private set; }
+    public bool DrawerUnlocked { get; private set; }
+    private bool roomTransitionStarted;
     public bool FilmCollected { get; private set; }
     public bool FilmPlacedOnMap { get; private set; }
+    public bool FilmOverlayVisible { get; private set; }
+
+    public void ToggleMapFilm()
+    {
+        if (!FilmPlacedOnMap || !roomUI.IsMapView || TimeExpired || RoomCleared || RemainingSeconds <= 0f) return;
+        FilmOverlayVisible = !FilmOverlayVisible;
+        roomUI.RefreshCurrentView();
+    }
     public bool DoorUnlocked { get; private set; }
     public bool RoomCleared { get; private set; }
     public bool TimeExpired { get; private set; }
@@ -29,6 +39,19 @@ public class Room4GameController : MonoBehaviour
     private string testDrawerPassword;
     private string testDoorPassword;
 #endif
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneEntry()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+    }
+
+    private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Single && scene.name == "Room4")
+            AutoCreateInRoom4();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInRoom4()
@@ -90,7 +113,7 @@ public class Room4GameController : MonoBehaviour
         roomUI = gameObject.AddComponent<Room4ImageNavigationUI>();
         roomUI.Initialize(this, inventory, library, settings);
 
-        inventory.ItemActivated += HandleItemActivated;
+        inventory.ItemDragReleased += HandleItemDragReleased;
         countdownTimer = gameObject.AddComponent<RoomCountdownTimer>();
         countdownTimer.Initialize(SessionDurationSeconds, ExpireTime, RestartRoom);
         Debug.Log("4번 방 시작: 전체 방에서 공유하는 1시간 타이머를 이어서 사용합니다.", this);
@@ -99,7 +122,7 @@ public class Room4GameController : MonoBehaviour
     private void OnDestroy()
     {
         if (inventory != null)
-            inventory.ItemActivated -= HandleItemActivated;
+            inventory.ItemDragReleased -= HandleItemDragReleased;
 
         if (Instance == this)
             Instance = null;
@@ -108,9 +131,9 @@ public class Room4GameController : MonoBehaviour
     public bool SubmitDrawerPassword(string enteredPassword)
     {
         string correctPassword = GetDrawerPassword();
-        if (!IsDigitPassword(correctPassword, 5))
+        if (!IsDigitPassword(correctPassword, 4))
         {
-            roomUI.ShowMessage("서랍 비밀번호가 아직 설정되지 않았습니다. Room4PuzzleSettings에 숫자 다섯 자리를 입력하세요.");
+            roomUI.ShowMessage("서랍 비밀번호가 아직 설정되지 않았습니다. Room4PuzzleSettings에 숫자 네 자리를 입력하세요.");
             return false;
         }
 
@@ -120,10 +143,18 @@ public class Room4GameController : MonoBehaviour
             return false;
         }
 
+        DrawerUnlocked = true;
         DrawerOpened = true;
-        roomUI.ShowMessage("키패드에 초록불이 들어오며 서랍이 열렸다. 안쪽에 투명 필름이 있다.");
+        roomUI.ShowMessage("잠금이 풀렸다.");
         Debug.Log("4번 방 진행: 서랍 잠금 해제", this);
         return true;
+    }
+
+    public void ToggleDrawer()
+    {
+        if (!DrawerUnlocked || FilmCollected || TimeExpired) return;
+        DrawerOpened = !DrawerOpened;
+        roomUI.RefreshCurrentView();
     }
 
     public void CollectFilm()
@@ -136,21 +167,25 @@ public class Room4GameController : MonoBehaviour
 
         if (!FilmCollected)
         {
+            if (!inventory.HasItem(InventoryItemType.Film) &&
+                !inventory.AddItem(InventoryItemType.Film, library.filmItem))
+            {
+                roomUI.ShowMessage("인벤토리에 빈칸이 없다.");
+                return;
+            }
             FilmCollected = true;
-            if (!inventory.HasItem(InventoryItemType.Film))
-                inventory.AddItem(InventoryItemType.Film, library.filmItem);
             Debug.Log("4번 방 아이템 획득: 투명 필름", this);
         }
 
         roomUI.RefreshCurrentView();
-        roomUI.ShowMessage("투명 필름을 인벤토리에 넣었다. 왼쪽 벽의 확대된 지도에 사용해 보자.");
+        roomUI.ShowMessage("투명 필름을 획득했다.");
     }
 
     public bool TryPlaceFilmOnMap()
     {
+        if (TimeExpired || RoomCleared || RemainingSeconds <= 0f) return false;
         if (FilmPlacedOnMap)
         {
-            roomUI.ShowMessage("지도 위 필름에서 두 개의 좌표 글자가 보인다.");
             return true;
         }
 
@@ -167,9 +202,10 @@ public class Room4GameController : MonoBehaviour
         }
 
         FilmPlacedOnMap = true;
+        FilmOverlayVisible = true;
         inventory.RemoveItem(InventoryItemType.Film);
         roomUI.RefreshCurrentView();
-        roomUI.ShowMessage($"필름의 붉은 선이 지도와 겹쳤다. {settings.firstMapClue}, {settings.secondMapClue} 글자가 보인다.");
+        roomUI.ClearMessage();
         Debug.Log($"4번 방 단서 확인: 지도 필름 {settings.firstMapClue}, {settings.secondMapClue}", this);
         return true;
     }
@@ -190,21 +226,26 @@ public class Room4GameController : MonoBehaviour
         }
 
         DoorUnlocked = true;
+        return true;
+    }
+
+    public void TryExitRoom()
+    {
+        if (!DoorUnlocked || RoomCleared || TimeExpired || RemainingSeconds <= 0f) return;
         RoomCleared = true;
-        countdownTimer?.StopTimer();
         inventory.CloseInventory();
         roomUI.ShowRoomClear();
-        Debug.Log("4번 방 클리어: 출입문 잠금 해제", this);
-        return true;
     }
 
     public void MoveToNextRoom()
     {
-        if (!RoomCleared)
+        if (!RoomCleared || roomTransitionStarted || RoomCountdownTimer.SharedRemainingSeconds <= 0f)
             return;
 
         if (Application.CanStreamedLevelBeLoaded("Room5"))
         {
+            roomTransitionStarted = true;
+            inventory.CloseInventory();
             SceneManager.LoadScene("Room5");
             return;
         }
@@ -234,9 +275,10 @@ public class Room4GameController : MonoBehaviour
         Debug.LogWarning("4번 방 실패: 전체 제한 시간 종료", this);
     }
 
-    private void HandleItemActivated(InventoryItemType type)
+    private void HandleItemDragReleased(InventoryItemType type, Vector2 screenPosition)
     {
-        if (type == InventoryItemType.Film)
+        if (type == InventoryItemType.Film && roomUI != null &&
+            roomUI.IsFilmDropTarget(screenPosition))
             TryPlaceFilmOnMap();
     }
 

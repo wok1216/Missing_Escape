@@ -5,6 +5,19 @@ public sealed class Room2Bootstrap : MonoBehaviour
 {
     public Room2GameController Controller { get; private set; }
     public Room2View View { get; private set; }
+    public RoomCountdownTimer Timer { get; private set; }
+    public RoomExitOverlay ExitOverlay { get; private set; }
+    private bool transitionStarted;
+
+    private void ContinueToRoom3()
+    {
+        if (transitionStarted || ExitOverlay == null || !ExitOverlay.IsVisible ||
+            RoomCountdownTimer.SharedRemainingSeconds <= 0f ||
+            !Application.CanStreamedLevelBeLoaded("Room3")) return;
+        transitionStarted = true;
+        InventoryManager.Instance?.CloseInventory();
+        SceneManager.LoadScene("Room3");
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInRoom2()
@@ -43,13 +56,29 @@ public sealed class Room2Bootstrap : MonoBehaviour
 
         EnsureRenderingCamera();
         InventoryManager inventory = InventoryManager.GetOrCreate();
-        if (Application.isPlaying && inventory.ItemCount == 0)
-            SeedRoom1CarryoverForStandaloneStart(
-                inventory, Resources.Load<Room1ImageLibrary>("Room1ImageLibrary"));
         Room2ImageLibrary library = Resources.Load<Room2ImageLibrary>("Room2ImageLibrary");
         Controller = new Room2GameController(inventory, inventorySpriteResolver: library != null ? library.InventoryInspectionFor : null);
+        ExitOverlay = gameObject.AddComponent<RoomExitOverlay>();
+        ExitOverlay.Initialize(2, ContinueToRoom3);
         View = gameObject.AddComponent<Room2View>();
-        View.Initialize(Controller, inventory, library, () => SceneManager.LoadScene("Room3"));
+        View.Initialize(Controller, inventory, library, () =>
+        {
+            if (RoomCountdownTimer.SharedRemainingSeconds <= 0f) return;
+            View.ExitConfirmationVisible = true;
+            ExitOverlay.Show();
+        });
+        Timer = gameObject.AddComponent<RoomCountdownTimer>();
+        Timer.Initialize(60f * 60f, () =>
+        {
+            inventory.CloseInventory();
+            Debug.LogWarning("2번 방: 전체 제한 시간 종료", this);
+        }, () =>
+        {
+            // Restart the whole run so consumed carryover items and room progress cannot diverge.
+            inventory.gameObject.SetActive(false);
+            Destroy(inventory.gameObject);
+            SceneManager.LoadScene("HorrorRoom");
+        });
     }
 
     private static void EnsureRenderingCamera()
@@ -65,6 +94,8 @@ public sealed class Room2Bootstrap : MonoBehaviour
         camera.backgroundColor = Color.black;
     }
 
+    // Explicit editor-test fixture only. Runtime entry never supplies missing carryover.
+#if UNITY_EDITOR
     public static void SeedRoom1CarryoverForStandaloneStart(
         IInventoryAccess inventory, Room1ImageLibrary room1Images)
     {
@@ -76,4 +107,5 @@ public sealed class Room2Bootstrap : MonoBehaviour
         inventory.AddItemOnce(InventoryItemType.Newspaper, room1Images != null ? room1Images.newspaperItem : null);
         inventory.AddItemOnce(InventoryItemType.PhotoFragment, room1Images != null ? room1Images.photoFragmentItem : null);
     }
+#endif
 }

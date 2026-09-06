@@ -36,7 +36,9 @@ public sealed class Room2SurfacePresentation
                     return library.sinkCloseupDrainedWithPhotos;
                 return library.sinkCloseupDrained != null ? library.sinkCloseupDrained : library.sinkCloseupPlugged;
             case Room2ViewSurface.EnlargerCloseup:
-                return library.sinkEnlargerAreaCloseup;
+                return library.enlargerCloseupBeforeUse != null
+                    ? library.enlargerCloseupBeforeUse
+                    : library.sinkEnlargerAreaCloseup;
             case Room2ViewSurface.EnlargerReveal:
                 if (controller.EnlargerWorkspace.TryGetPhoto(out Room2SinkPhoto photo))
                 {

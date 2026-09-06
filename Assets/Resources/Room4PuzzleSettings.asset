@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df08d7f398db04ac38fa22e57093316a, type: 3}
   m_Name: Room4PuzzleSettings
   m_EditorClassIdentifier: Assembly-CSharp::Room4PuzzleSettings
-  drawerPassword: 
-  doorPassword: 
+  drawerPassword: "4657"
+  doorPassword: "8276"
   firstMapClue: Z8
   secondMapClue: Y6
   firstMapCluePosition: {x: 380, y: 225}

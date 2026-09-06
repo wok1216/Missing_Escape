@@ -27,7 +27,7 @@ MonoBehaviour:
   phoneGallery: {fileID: -6267930112189802574, guid: c57540533ec344ffb91c0d91902f7702, type: 3}
   doorKeypad: {fileID: 187631402374119461, guid: ffd981eea1cf34ebab071c66eaafa892, type: 3}
   usbDrawer: {fileID: 6115668633436171841, guid: f3456fc0a25024f3eb8bbb196c68b1df, type: 3}
-  emptyUsbDrawer: {fileID: 0}
+  emptyUsbDrawer: {fileID: 21300000, guid: c24ed8cc3d674ce29f512d2cb10e10cc, type: 3}
   usbDetail: {fileID: 8047575590952719462, guid: 358964d2708ed40bdafe5aaa2fb5cce2, type: 3}
   photoDrawer: {fileID: 6395093449262388865, guid: 70229ac05ece84c16b021860892b55a3, type: 3}
   emptyPhotoDrawer: {fileID: 234290298639410450, guid: fa430061243324d0f84e9862575f57fb, type: 3}

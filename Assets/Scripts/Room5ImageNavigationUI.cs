@@ -93,6 +93,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void Update()
     {
+        if (SceneEntryInputGuard.IsBlocked) return;
         if (!initialized || Pointer.current == null)
             return;
 

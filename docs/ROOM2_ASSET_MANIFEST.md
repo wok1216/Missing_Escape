@@ -53,7 +53,7 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 | `Assets/Art/Room2/Views/Sink/room2_sink_closeup_drained.png` | `sinkCloseupDrained` | Delivered drained sink after collection. |
 | `Assets/Art/Room2/Layers/room2_sink_wet_photos_layer.png` | `sinkWetPhotosLayer` | Legacy optional fallback layer. |
 | `Assets/Art/Room2/Inventory/room2_sink_photo_shared_inspection.png` | `sinkPhoto1InventoryInspection`–`sinkPhoto4InventoryInspection` | One delivered drain-photo inspection sprite mapped to all four cards. |
-| `Assets/Art/Room2/Views/Sink/room2_enlarger_closeup_before_use.png` | `enlargerCloseupBeforeUse` | Missing dedicated object closeup; route closeup remains fallback. |
+| `Assets/Art/Room2/Views/Sink/room2_enlarger_closeup_before_use.png` | `enlargerCloseupBeforeUse` | Connected from `ArtSource/사진확대기.png`; closeup background and object hit/drop region updated. Visual QA pending. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_reveal.png` | `enlargerReveal`, `enlargedEmptyFloorBase` | Empty workspace and final fallback. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_photo1_loaded.png` | `enlargerPhoto1Loaded` | Delivered photo 1 `확대전`. |
 | `Assets/Art/Room2/Views/Sink/room2_enlarger_photo2_loaded.png` | `enlargerPhoto2Loaded` | Delivered photo 2 `확대전`. |
@@ -72,7 +72,6 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 ## Optional/future raster slots
 
 - `room2_computer_memo_screen_base.png`
-- `room2_enlarger_closeup_before_use.png`
 - `room2_door_unlocked_closeup.png`
 
-These slots do not block the current playable baseline. The memo and unlocked-door runtime fallbacks are accepted; only the final enlarger presentation is currently planned for replacement. `IsRoom2ReplacementArtComplete` remains a stricter catalog-completeness signal rather than a ROOM2 completion gate.
+These slots do not block the current playable baseline. The memo and unlocked-door runtime fallbacks are accepted; the dedicated enlarger closeup is now connected and awaits visual/input alignment QA. `IsRoom2ReplacementArtComplete` remains a stricter catalog-completeness signal rather than a ROOM2 completion gate.

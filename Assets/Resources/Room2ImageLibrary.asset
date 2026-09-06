@@ -32,7 +32,7 @@ MonoBehaviour:
   sinkPhoto2InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
   sinkPhoto3InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
   sinkPhoto4InventoryInspection: {fileID: 21300000, guid: 0547d0cb5e9141a5b708389ac6146195, type: 3}
-  enlargerCloseupBeforeUse: {fileID: 0}
+  enlargerCloseupBeforeUse: {fileID: 21300000, guid: 8a64f073d8a8438aa78cf474d771cde1, type: 3}
   enlargerReveal: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
   enlargedEmptyFloorBase: {fileID: 21300000, guid: 501806d13d9e6c21c063ebdc5626f6fa, type: 3}
   enlargerPhotoLoaded: {fileID: 0}
