@@ -27,6 +27,7 @@ public class Room5ImageLibrary : ScriptableObject
 
     [Header("면담 기록")]
     public Sprite interviewRecordDetail;
+    public Sprite interviewRecordField;
 
     [Header("인벤토리 아이콘")]
     public Sprite interviewRecordItem;

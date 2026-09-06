@@ -2,13 +2,13 @@
 
 **Branch:** `integration/room1-5-shared`
 
-**Snapshot point:** after merging `origin/inventory-implementation` commit `8c3ce07` (`4번방 완료`) into the integration branch.
+**Snapshot point:** ROOM5 interaction pass following integration checkpoint `56c2166`, including in-place cabinets, independent record interaction and explicit ending confirmation.
 
 **Purpose:** preserve current behavior before playtest-driven fixes and later refactoring. This is a snapshot of the implementation as-is, not a target design.
 
-**Verification:** Code-reading snapshot only. Unity compilation and actual play have not been verified for this snapshot.
+**Verification:** Direct runtime/editor C# compilation passed. Updated Unity smoke tests have not been executed. The user accepted this interaction pass for a checkpoint; full-run and detailed visual QA remain pending.
 
-Shared behavior and refactor boundary: [Shared snapshot](SHARED_CURRENT_SNAPSHOT.md).
+Confirmed contract: [ROOM5 spec](ROOM5_SPEC.md). Shared behavior and refactor boundary: [Shared snapshot](SHARED_CURRENT_SNAPSHOT.md).
 
 Primary files:
 
@@ -24,10 +24,10 @@ Primary files:
 - `Room5GameController` owns state and rules:
   - `BlackboardOpened`
   - `InterviewRecordCollected`
-  - `DoyunLockerOpened`
+  - `DoyunLockerUnlocked` / `DoyunLockerOpened`
   - `BetrayalNoteCollected`
-  - `MinjunLockerUnlocked`
-  - `StudentIdCollected`
+  - `MinjunLockerUnlocked` / `MinjunLockerOpened`
+  - `StudentIdInspected` (field-only; not an inventory item)
   - `EndingStarted`
   - `TimeExpired`
   - `LastMovedDesk`
@@ -48,8 +48,10 @@ Primary files:
    - interview record
    - Minjun locker
    - student ID
-4. Blackboard opens once and then displays the opened blackboard image.
-5. Interview record can be collected from the desks view only while no desk has been moved (`LastMovedDesk == 0`). It is added to inventory and can be viewed.
+4. Blackboard opens once and then displays the opened blackboard image; its completed hotspot is disabled.
+   - Note and interview-record interactions now use inspect/acquire/cancel choices. Inspecting never acquires; inspection is a dismissible overlay rather than navigation to another room view.
+   - Once desk 3 unlocks Minjun's cabinet, all desk-movement hotspots are disabled and the controller refuses further desk changes/penalties. The independent document target remains available until acquisition.
+5. Interview record is a separate object using the supplied `5번방_책상_면담기록` cutout, placed on the lower-center (fourth) desk. It remains inspectable/acquirable after desk movement. Its hit rect follows its image; both disappear only on successful acquisition. Acquisition is optional, not an ending prerequisite. Field inspection and the acquired inventory card's confirmation both display `interviewRecordDetail`. Inventory reading is non-consuming; closing that overlay reopens inventory for repeat reading.
 6. Doyun locker password is `3142`.
 7. After Doyun locker opens, betrayal note can be collected and viewed.
 8. Desk puzzle:
@@ -59,8 +61,8 @@ Primary files:
    - moving any other untried desk deducts 60 seconds from the shared timer;
    - repeated movement of an already moved wrong desk does not deduct again.
 9. Minjun locker can open only after desk 3 unlocks it.
-10. Student ID collection adds `StudentId` to inventory and shows student ID detail.
-11. Pressing the student ID detail starts ending if student ID was collected.
+10. Student ID offers inspect/cancel without acquisition. Inspection displays a dismissible overlay, sets `StudentIdInspected`, and does not automatically start the ending.
+11. A separate `마지막 진실 확인` action in the inspection overlay starts the ending. Cancel/close permits returning to inspect again; no inventory item is created.
 12. Ending:
     - stops timer
     - closes inventory
@@ -73,15 +75,16 @@ Primary files:
 - Right wall uses opened/closed blackboard sprites depending on `BlackboardOpened`.
 - Doyun lock can show wrong-lock sprite briefly after failed submission.
 - Doyun locker uses note-present vs empty sprite depending on `BetrayalNoteCollected`.
-- Desks view uses the last moved desk sprite after any desk move; otherwise it switches paper/no-paper based on interview record collection.
-- Minjun locker switches student-ID-present vs empty sprite based on `StudentIdCollected`.
+- Desks view still uses the last moved desk sprite after any desk move; otherwise it uses the paper-free background. The document is a separate layer, repositioned with the fourth desk when that moved pose is displayed. This does not yet replace the existing last-moved-only desk background system with independently persistent desk layers.
+- Cabinet doors now open directly in the shared lockers view, matching ROOM1 drawer interaction. Cropped regions from supplied open-cabinet sprites overlay the unchanged wall background, allowing both cabinets to remain open. Item hotspots are separate from door hotspots; each open cabinet has its own close control. No cabinet-interior overlay or history entry is opened; only the numeric lock retains an inspection overlay. Doyun unlock and door-open state are separate. After note acquisition, that cabinet remains open with door/item/close interactions retired; Minjun's field-only student ID stays in place and its cabinet can close/reopen. Navigation preserves both door states. Crop seams and simultaneous-open visual alignment await QA.
+- Minjun locker keeps its student-ID-present sprite: field inspection does not remove the ID.
 
 ### Regression points to verify before refactor
 
-- Interview record is still reachable before any desk move; if player moves a desk first, current code hides that collection hotspot.
+- Verify document inspection/acquisition before and after moving its desk and other desks, plus correct paper/hit-area disappearance on acquisition. Automated smoke coverage was updated but not executed.
 - Doyun lock digit cycling and reset/submit operate correctly.
 - Wrong Doyun password shows error feedback without opening locker.
 - Wrong desk moves deduct exactly one minute once per desk.
 - Correct desk 3 unlocks Minjun locker.
-- Student ID detail starts ending.
+- Student ID inspection alone does not start ending; its explicit final-truth action does.
 - Ending pages progress and final page restarts/reset behavior is intentional.

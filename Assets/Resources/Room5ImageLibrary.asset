@@ -33,7 +33,8 @@ MonoBehaviour:
   minjunLocker: {fileID: 5172419955998817325, guid: d15097b8c69164a808a9c2bc8b0c3da7, type: 3}
   minjunLockerWithStudentId: {fileID: -843066735849002901, guid: 921820896ff824f039acd5174454af4c, type: 3}
   studentIdDetail: {fileID: -6535784020842371550, guid: 382aa1313209c494a93c8848ed6bf1df, type: 3}
-  interviewRecordDetail: {fileID: -7801408965042244515, guid: 6667e0a9cc9a340d4a26ae7c28a2c673, type: 3}
+  interviewRecordDetail: {fileID: 4766378189142945613, guid: 2c7f0e3580fda4ba5809cc3fecf9323d, type: 3}
+  interviewRecordField: {fileID: 3342417532518940440, guid: 50bb3019fc85840718bd06f4c047d898, type: 3}
   interviewRecordItem: {fileID: 4766378189142945613, guid: 2c7f0e3580fda4ba5809cc3fecf9323d, type: 3}
   betrayalNoteItem: {fileID: 5105892479929435596, guid: 76c950158e8a94572a1c31e6f7eeacd4, type: 3}
   studentIdItem: {fileID: -7490590459025398239, guid: 46f92028aa8a24a22b0c680849ad7606, type: 3}

@@ -12,9 +12,33 @@ public class Room5GameController : MonoBehaviour
     public bool BlackboardOpened { get; private set; }
     public bool InterviewRecordCollected { get; private set; }
     public bool DoyunLockerOpened { get; private set; }
+    public bool DoyunLockerUnlocked { get; private set; }
+    public bool MinjunLockerOpened { get; private set; }
+
+    public void OpenDoyunLocker()
+    {
+        if (!DoyunLockerUnlocked || TimeExpired || EndingStarted) return;
+        DoyunLockerOpened = true;
+        roomUI.RefreshCurrentView();
+    }
+
+    public void CloseDoyunLocker()
+    {
+        if (BetrayalNoteCollected || TimeExpired || EndingStarted) return;
+        DoyunLockerOpened = false;
+        roomUI.RefreshCurrentView();
+    }
+
+    public void CloseMinjunLocker()
+    {
+        if (TimeExpired || EndingStarted) return;
+        MinjunLockerOpened = false;
+        roomUI.RefreshCurrentView();
+    }
     public bool BetrayalNoteCollected { get; private set; }
     public bool MinjunLockerUnlocked { get; private set; }
-    public bool StudentIdCollected { get; private set; }
+    public bool StudentIdInspected { get; private set; }
+    public bool HasMovedDesk(int number) => number >= 1 && number <= 5 && movedDesks[number];
     public bool EndingStarted { get; private set; }
     public bool TimeExpired { get; private set; }
     public float RemainingSeconds => countdownTimer != null
@@ -129,10 +153,9 @@ public class Room5GameController : MonoBehaviour
             return;
         }
 
+        if (!AddInventoryItem(InventoryItemType.InterviewRecord, library.interviewRecordItem)) return;
         InterviewRecordCollected = true;
-        AddInventoryItem(InventoryItemType.InterviewRecord, library.interviewRecordItem);
         roomUI.RefreshCurrentView();
-        roomUI.ShowInterviewRecord();
         roomUI.ShowMessage("면담 기록을 인벤토리에 넣었다.");
         Debug.Log("5번 방 아이템 획득: 면담 기록", this);
     }
@@ -145,7 +168,9 @@ public class Room5GameController : MonoBehaviour
             return false;
         }
 
+        DoyunLockerUnlocked = true;
         DoyunLockerOpened = true;
+        roomUI.RefreshCurrentView();
         roomUI.ShowMessage("3142. 도윤의 사물함이 열렸다.");
         Debug.Log("5번 방 진행: 도윤 사물함 3142 해제", this);
         return true;
@@ -161,20 +186,22 @@ public class Room5GameController : MonoBehaviour
 
         if (!BetrayalNoteCollected)
         {
+            if (!AddInventoryItem(InventoryItemType.BetrayalNote, library.betrayalNoteItem)) return;
             BetrayalNoteCollected = true;
-            AddInventoryItem(InventoryItemType.BetrayalNote, library.betrayalNoteItem);
             roomUI.RefreshCurrentView();
             Debug.Log("5번 방 아이템 획득: 배신 쪽지", this);
         }
 
-        roomUI.ShowNote();
-        roomUI.ShowMessage("민준에게 죄를 뒤집어씌우려 한 내용이다. 책상의 글씨체와 대조해 보자.");
+        roomUI.ShowMessage("구겨진 쪽지를 획득했다.");
     }
 
     public bool MoveDesk(int deskNumber)
     {
         if (deskNumber < 1 || deskNumber > 5 || TimeExpired || EndingStarted)
             return false;
+
+        if (MinjunLockerUnlocked)
+            return deskNumber == MinjunDeskNumber;
 
         if (movedDesks[deskNumber])
         {
@@ -208,29 +235,21 @@ public class Room5GameController : MonoBehaviour
             return;
         }
 
-        roomUI.ShowMinjunLocker();
+        if (TimeExpired || EndingStarted) return;
+        MinjunLockerOpened = true;
+        roomUI.RefreshCurrentView();
     }
 
-    public void CollectStudentId()
+    public void InspectStudentId()
     {
-        if (!MinjunLockerUnlocked)
-            return;
-
-        if (!StudentIdCollected)
-        {
-            StudentIdCollected = true;
-            AddInventoryItem(InventoryItemType.StudentId, library.studentIdItem);
-            roomUI.RefreshCurrentView();
-            Debug.Log("5번 방 아이템 획득: 김민준 학생증", this);
-        }
-
+        if (!MinjunLockerOpened || TimeExpired || EndingStarted) return;
+        StudentIdInspected = true;
         roomUI.ShowStudentId();
-        roomUI.ShowMessage("김민준의 학생증이다. 학생증을 다시 눌러 마지막 진실을 확인하자.");
     }
 
     public void BeginEnding()
     {
-        if (!StudentIdCollected || EndingStarted)
+        if (!StudentIdInspected || EndingStarted || TimeExpired || RemainingSeconds <= 0f)
             return;
 
         EndingStarted = true;
@@ -274,10 +293,11 @@ public class Room5GameController : MonoBehaviour
         Debug.LogWarning("5번 방 실패: 제한 시간 종료", this);
     }
 
-    private void AddInventoryItem(InventoryItemType type, Sprite sprite)
+    private bool AddInventoryItem(InventoryItemType type, Sprite sprite)
     {
-        if (!inventory.HasItem(type))
-            inventory.AddItem(type, sprite);
+        if (inventory.HasItem(type) || inventory.AddItem(type, sprite)) return true;
+        roomUI.ShowMessage("인벤토리에 빈칸이 없다.");
+        return false;
     }
 
 }

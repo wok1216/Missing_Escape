@@ -74,9 +74,10 @@ public static class Room5ProjectBuilder
         library.minjunLocker = FindSprite("5번방_왼쪽벽_민준캐비넷");
         library.minjunLockerWithStudentId = FindSprite("5번방_왼쪽벽_민준캐비넷_학생증");
         library.studentIdDetail = FindSprite("5번방_왼쪽벽_민준캐비넷_학생증확대");
-        library.interviewRecordDetail = FindSprite("5번방_책상_면담기록확대");
+        library.interviewRecordDetail = FindSprite("5번방_면담종이", "/5번방/누끼/");
 
         library.interviewRecordItem = FindSprite("5번방_면담종이", "/5번방/누끼/");
+        library.interviewRecordField = FindSprite("5번방_책상_면담기록", "/5번방/누끼/");
         library.betrayalNoteItem = FindSprite("5번방_쪽지", "/5번방/누끼/");
         library.studentIdItem = FindSprite("5번방_학생증", "/5번방/누끼/");
 

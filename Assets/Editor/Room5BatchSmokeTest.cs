@@ -50,8 +50,17 @@ public static class Room5BatchSmokeTest
             controller.OpenBlackboard();
             Require(controller.BlackboardOpened, "Blackboard did not open.");
 
+            Room5ImageNavigationUI roomUI = UnityEngine.Object.FindFirstObjectByType<Room5ImageNavigationUI>();
+            roomUI.ShowDesks();
+            Require(roomUI.IsInterviewRecordObjectVisible, "Separate document object is missing before desk movement.");
+            RectTransform documentRect = GameObject.Find("InterviewRecordObject").GetComponent<RectTransform>();
+            Vector2 beforeDocumentAnchor = documentRect.anchorMin;
+            controller.MoveDesk(4);
+            Require(roomUI.IsInterviewRecordObjectVisible && documentRect.anchorMin != beforeDocumentAnchor,
+                "Document must remain available and follow the moved lower-center desk.");
             controller.CollectInterviewRecord();
-            Require(controller.InterviewRecordCollected, "Interview record was not collected.");
+            Require(controller.InterviewRecordCollected && !roomUI.IsInterviewRecordObjectVisible,
+                "Acquisition after desk movement must remove the document object and target.");
             Require(InventoryManager.Instance.HasItem(InventoryItemType.InterviewRecord),
                 "Interview record was not added to inventory.");
             Require(InventoryManager.Instance.PreviewItem(InventoryItemType.InterviewRecord),
@@ -59,6 +68,11 @@ public static class Room5BatchSmokeTest
             Require(InventoryManager.Instance.IsItemPreviewOpen,
                 "Inventory item preview overlay was not shown in Room 5.");
             InventoryManager.Instance.CloseItemPreview();
+            Require(InventoryManager.Instance.OpenCardForOwnedItem(InventoryItemType.InterviewRecord),
+                "Could not select the acquired interview record.");
+            InventoryManager.Instance.ConfirmCard();
+            Require(roomUI.IsInterviewRecordReadingOpen && InventoryManager.Instance.HasItem(InventoryItemType.InterviewRecord),
+                "Inventory confirmation must open the full record without consuming it.");
 
             Require(!controller.SubmitDoyunPassword("0000"), "Wrong locker password was accepted.");
             Require(controller.SubmitDoyunPassword("3142"), "Correct locker password was rejected.");
@@ -72,11 +86,26 @@ public static class Room5BatchSmokeTest
                 "Wrong desk did not deduct one minute.");
             Require(controller.MoveDesk(3), "Minjun's desk was rejected.");
             Require(controller.MinjunLockerUnlocked, "Minjun's locker did not unlock.");
+            int completedDesk = controller.LastMovedDesk;
+            controller.MoveDesk(2);
+            Require(controller.LastMovedDesk == completedDesk && !controller.HasMovedDesk(2),
+                "A solved desk puzzle must not accept further desk movement.");
 
-            controller.CollectStudentId();
-            Require(controller.StudentIdCollected, "Student ID was not collected.");
-            Require(InventoryManager.Instance.HasItem(InventoryItemType.StudentId),
-                "Student ID was not added to inventory.");
+            int historyBeforeCabinet = roomUI.NavigationHistoryDepth;
+            controller.OpenMinjunLocker();
+            Require(controller.MinjunLockerOpened && !roomUI.IsCabinetOpen && roomUI.NavigationHistoryDepth == historyBeforeCabinet,
+                "Cabinet must open in place without opening a cabinet-detail overlay or pushing history.");
+            controller.CloseMinjunLocker();
+            Require(!controller.MinjunLockerOpened && controller.MinjunLockerUnlocked && roomUI.NavigationHistoryDepth == historyBeforeCabinet,
+                "Closing the cabinet must preserve unlock state and navigation history.");
+            controller.OpenMinjunLocker();
+            Require(controller.MinjunLockerOpened, "Unlocked cabinet could not reopen.");
+            controller.BeginEnding();
+            Require(!controller.EndingStarted, "Ending started before student ID inspection.");
+            controller.InspectStudentId();
+            Require(controller.StudentIdInspected && !controller.EndingStarted, "Inspection should not automatically start the ending.");
+            Require(!InventoryManager.Instance.HasItem(InventoryItemType.StudentId),
+                "Field-only student ID was incorrectly added to inventory.");
             controller.BeginEnding();
             Require(controller.EndingStarted, "Ending did not start.");
 
