@@ -1,14 +1,16 @@
 # Web QA builds
 
-## Release preparation — 1.0.1 (not yet packaged)
+## Prepared QA package — 1.0.1 (20260908-010633)
 
 Understood as: commit the accepted ROOM5 changes, bump the existing 1.0 player version to 1.0.1, then produce a fresh WebGL QA ZIP; do not push, upload, overwrite an older package, or forcibly close the interactive editor.
 
 - ROOM5 checkpoint: `b17609a`; includes enlarged scrollable record, UI event dispatch, hidden hint/result bars and corrected note/student-ID resource bindings. Earlier ROOM1–4 checkpoints are included in branch history.
 - Player version: `1.0.1`. Product name is unchanged. Builder records the player version in its output summary.
-- Pending: user closes the interactive Unity editor, fresh external WebGL build, ZIP integrity/content/version checks and SHA-256 receipt. No 1.0.1 ZIP or successful build is claimed yet.
-- Retention: the new player, logs and package manifest will stay under a fresh `C:/Users/Minju/AppData/Local/GhostGameQA/` run folder; the upload ZIP will be a new versioned file under `C:/Users/Minju/Downloads/`. Prior releases remain untouched. No project copy or dependency installation is planned. Failed partial player outputs are removed by the builder; compile scratch is removed on success and failure.
-- Build provenance must list remaining local settings/package/shared-style differences separately; the working tree is not a clean release checkout. Unrelated editor settings, incoming originals and IDE files are not silently committed.
+- User closed Unity; fresh Unity 6000.3.23f1 WebGL build succeeded in 5m07s with all five enabled scenes. `index.html` declares version `1.0.1`. Source note/student-ID resource bindings match the new runtime artwork.
+- Upload ZIP: `C:/Users/Minju/Downloads/GhostGame-v1.0.1-WebGL-20260908-010633.zip` — 155,559,241 bytes; 18 files, 220,019,187 bytes extracted. Root `index.html`, ZIP CRC and every archived file's SHA-256 were verified against the player output. The bundled font notice matches source.
+- Archive SHA-256: `a5f44402d0fba9a1ee8f312988bdfada2086361bc1ce2dc86a94f7912b13e4e8`.
+- Retained output/evidence root: `C:/Users/Minju/AppData/Local/GhostGameQA/release-1.0.1-20260908-010633`. Includes player, build log/summary, package manifest and before/after source hashes. No project copy, dependency installation or temporary server was created. Existing Unity build caches and previous release packages were retained. No upload or push performed.
+- Build source is `c74ae06` plus captured local settings/package/shared-style differences, not a clean release checkout. `source-local.diff`, `source-status.txt` and source manifests record provenance. No files under Assets/Packages/ProjectSettings changed during the build. Unrelated settings, incoming originals and IDE files remain uncommitted.
 - This is QA distribution preparation, not full ROOM1–5 regression acceptance. Source compilation passed; revised Play Mode tests and current-version browser playthrough have not run.
 
 Historical build evidence below does not apply to the new 1.0.1 player.
