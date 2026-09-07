@@ -1,8 +1,22 @@
 # ROOM5 Gameplay/Product Specification
 
-**Status:** Current user-confirmed interaction contract for the integrated ROOM1–5 playtest. Narrative and artwork acceptance remain separate from implementation and compilation. This document supersedes the earlier draft's automatic student-ID ending trigger.
+**Status:** Current user-confirmed interaction contract for the integrated ROOM1–5 playtest. Narrative and artwork acceptance remain separate from implementation and compilation. The latest QA amendment below restores student-ID click as the automatic ending trigger, superseding the earlier explicit-final-confirmation contract.
 
 Implementation facts and remaining limitations: [ROOM5_CURRENT_SNAPSHOT.md](ROOM5_CURRENT_SNAPSHOT.md). Shared inventory, transitions and timer policy: [SHARED_CURRENT_SNAPSHOT.md](SHARED_CURRENT_SNAPSHOT.md).
+
+## Latest QA amendment — direct pickup, reading and ending
+
+Understood as: match ROOM3-style pickup-and-enlarge for normal collectibles, require opening the locked cabinet before desk movement, automatically accept the correct lock combination with shared feedback, close cabinets through their doors, replace note/ID detail art, and treat student ID as a noncollectible ending trigger. These rules override conflicting earlier choices/confirmation clauses below.
+
+- Interview record and betrayal note: click once to acquire and show the full inspection image. Only successful ownership opens the preview; capacity failure leaves the object available. No inspect/acquire/close choice panel. Outside the aspect-fitted image closes the preview without activating the scene behind it. Inventory confirmation reopens the same detail; outside dismissal returns to inventory when reading began there.
+- `HasOpenedDoyunLocker` gates desk movement and penalties. Correct dial combination unlocks, waits for `InteractionTimingSettings.UnlockDelay` (default 1 second), then opens the cabinet. Closing/reopening later does not revoke earned desk access. The correct desk and once-per-wrong-desk penalty rules remain unchanged.
+- Each dial change checks whether the full combination matches; there is no submit button and intermediate combinations remain editable. During success feedback, room interaction is blocked while the shared timer continues.
+- Open cabinet door surfaces are close targets, not separate labeled close buttons. Empty Doyun cabinet can close/reopen after note pickup. The numeric inspection overlay still has its exit control for aborting an unsolved lock.
+- Student ID click does not acquire anything. It immediately starts the ending, stops the shared clock, and displays the mapped ID on the first ending page. No extra final-truth confirmation or outside-image dismissal. Existing Next pages and terminal game-clear/no-reset behavior remain.
+- New originals `ArtSource/5번방_쪽지.png` and `ArtSource/5번방_학생증.png` are copied unchanged to the corresponding `_QA.png` files in `Assets/5번방/누끼/`. Library and builder bind their detail sprites. UI crops transparent canvas margins for legible enlargement; originals and prior assets are preserved.
+- Interview record is displayed at width 1000 in a 1000×760 clipped viewport, preserving aspect ratio, with vertical wheel/drag scrolling. Field and inventory readings use the same view and reopen at the top. ROOM5 initializes EventSystem/InputSystemUIInputModule for actual scroll dispatch; merely adding ScrollRect was insufficient. Outside-viewport press dismisses without scene clickthrough. Note and student-ID display are not scrollable.
+- Separate guidance, hover and result-message bars are hidden. Artwork clues, operation controls and ending text remain.
+- Smoke expectations cover desk prerequisites, pickup previews, note inventory reading, scroll geometry/input infrastructure and direct student-ID ending. Runtime/editor source compilation passed; the user accepted the local scroll correction. Updated automated Play Mode and complete browser playthrough remain unexecuted.
 
 ## 1. Purpose and continuity
 
@@ -90,6 +104,8 @@ The lower-center desk carrying the record is **desk 4**, not the correct desk 3.
 - The inspection overlay offers **닫기** and the separate **마지막 진실 확인** action. Closing permits later reinspection.
 - Only the explicit final action starts the ending, once, after inspection and while time remains. There is no extra puzzle or password.
 - Starting the ending closes inventory and stops the shared clock. Before that explicit commitment, the clock continues.
+- The third/final page displays **게임 클리어**, not a restart/처음부터 action. Activating it again must retain the completed state without resetting inventory, time or the scene.
+- Hide room-view name tags (including `5번 방 · 교실`); the first ending page uses `마지막 진실` rather than `ROOM 5 CLEAR`. Other existing hint sentences remain unchanged.
 
 ### Narrative sequence still requiring acceptance
 

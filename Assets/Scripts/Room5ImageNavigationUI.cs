@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class Room5ImageNavigationUI : MonoBehaviour
@@ -60,6 +62,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private readonly Text[] lockDigitTexts = new Text[4];
     private bool lockErrorVisible;
     private Coroutine lockErrorRoutine;
+    private bool unlockFeedbackPending;
 
     private Canvas overlayCanvas;
     private GameObject endingOverlay;
@@ -70,7 +73,13 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private RectTransform endingNextButton;
     private int endingPage;
     private FieldChoiceModal fieldChoice;
+    private bool readingReturnsToInventory;
+    private Image endingStudentIdImage;
+    private Sprite croppedNoteDetail;
+    private Sprite croppedStudentIdDetail;
     private Image inspectionImage;
+    private ScrollRect recordScroll;
+    private RectTransform recordViewport;
     private RectTransform fieldPanel;
     private Image interviewRecordObject;
     private RawImage doyunOpenLayer;
@@ -93,6 +102,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
         controller = roomController;
         inventory = inventoryManager;
         library = imageLibrary;
+        croppedNoteDetail = CropDetail(library.noteDetail, new Rect(438f, 254f, 660f, 515f));
+        croppedStudentIdDetail = CropDetail(library.studentIdDetail, new Rect(384f, 258f, 770f, 510f));
         uiFont = CreateRuntimeFont();
 
         CreateCanvas();
@@ -107,6 +118,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
         InventoryItemPresentation record = InventoryItemPresentationCatalog.Get(InventoryItemType.InterviewRecord);
         inventory.SetPresentationOverride(this, InventoryItemType.InterviewRecord,
             new InventoryItemPresentation(record.DisplayName, record.ShortDescription, record.DetailDescription, InventoryCardAction.Read));
+        var note = InventoryItemPresentationCatalog.Get(InventoryItemType.BetrayalNote);
+        inventory.SetPresentationOverride(this, InventoryItemType.BetrayalNote,
+            new InventoryItemPresentation(note.DisplayName, note.ShortDescription, note.DetailDescription, InventoryCardAction.Read));
         inventory.ItemUsed += HandleInventoryRead;
 
         inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
@@ -143,17 +157,15 @@ public class Room5ImageNavigationUI : MonoBehaviour
         }
 
         if (controller.TimeExpired) return;
+        if (unlockFeedbackPending)
+        {
+            ClearHotspotHighlights();
+            return;
+        }
         if (fieldChoice.IsOpen)
         {
             ClearHotspotHighlights();
-            if (pressed)
-                for (int i = 0; i < 3; i++)
-                    if (fieldChoice.IsActionVisible(i) && RectTransformUtility.RectangleContainsScreenPoint(
-                        fieldChoice.GetActionRect(i), pointerPosition, canvas.worldCamera))
-                    {
-                        fieldChoice.InvokeAction(i);
-                        break;
-                    }
+            if (pressed) ProcessInspectionPointer(pointerPosition);
             return;
         }
 
@@ -217,10 +229,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
         if (messageRoutine != null)
             StopCoroutine(messageRoutine);
 
-        messageText.text = message;
-        messageBar.SetActive(true);
-        messageBar.transform.SetAsLastSibling();
-        messageRoutine = StartCoroutine(HideMessageAfterDelay());
+        messageRoutine = null;
+        messageText.text = string.Empty;
+        messageBar.SetActive(false);
     }
 
     private void CreateInterviewRecordObject()
@@ -252,27 +263,26 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void HandleInventoryRead(InventoryItemType type)
     {
-        if (type != InventoryItemType.InterviewRecord || controller.TimeExpired || controller.EndingStarted) return;
-        SetInspection(library.interviewRecordDetail);
-        Action close = () => { fieldChoice.Close(); inventory.OpenInventory(); };
-        fieldChoice.BindTwoActions("면담 기록", string.Empty, "닫기", close, string.Empty, null);
-        fieldChoice.ActionTwoRect.gameObject.SetActive(false);
-        fieldChoice.ActionOneRect.anchoredPosition = new Vector2(0f, -65f);
-        fieldChoice.Open();
+        if (controller.TimeExpired || controller.EndingStarted) return;
+        if (type == InventoryItemType.InterviewRecord) OpenInspection(library.interviewRecordDetail, true);
+        else if (type == InventoryItemType.BetrayalNote) OpenInspection(croppedNoteDetail, true);
     }
 
     private void OnDestroy()
     {
+        if (croppedNoteDetail != null) Destroy(croppedNoteDetail);
+        if (croppedStudentIdDetail != null) Destroy(croppedStudentIdDetail);
         if (inventory == null) return;
         inventory.UnregisterOutsideNavigation(this);
         inventory.ItemUsed -= HandleInventoryRead;
         inventory.ClearPresentationOverride(this, InventoryItemType.InterviewRecord);
+        inventory.ClearPresentationOverride(this, InventoryItemType.BetrayalNote);
     }
 
-    public void ShowInterviewRecord() => OpenItemChoice("면담 기록", library.interviewRecordDetail,
+    public void ShowInterviewRecord() => AcquireAndInspect(InventoryItemType.InterviewRecord, library.interviewRecordDetail,
         controller.CollectInterviewRecord);
 
-    public void ShowNote() => OpenItemChoice("구겨진 쪽지", library.noteDetail, controller.CollectBetrayalNote);
+    public void ShowNote() => AcquireAndInspect(InventoryItemType.BetrayalNote, croppedNoteDetail, controller.CollectBetrayalNote);
 
     public void ShowDesks() => SetView(RoomView.Desks, true);
 
@@ -280,8 +290,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
     {
         minjunOpenLayer = CreateLockerCrop("MinjunOpenLayer", library.minjunLockerWithStudentId, new Rect(860f, 125f, 230f, 760f));
         doyunOpenLayer = CreateLockerCrop("DoyunOpenLayer", library.doyunLocker, new Rect(660f, 125f, 230f, 760f));
-        doyunCloseControl = CreateLockerClose("CloseDoyunLocker", 660f, controller.CloseDoyunLocker);
-        minjunCloseControl = CreateLockerClose("CloseMinjunLocker", 900f, controller.CloseMinjunLocker);
+        doyunCloseControl = CreateLockerClose("CloseDoyunLocker", 820f, controller.CloseDoyunLocker);
+        minjunCloseControl = CreateLockerClose("CloseMinjunLocker", 1020f, controller.CloseMinjunLocker);
         RefreshLockerWallLayers();
     }
 
@@ -309,10 +319,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private RectTransform CreateLockerClose(string name, float x, Action action)
     {
-        Image button = CreateImage(imageFrame, name, new Color(.02f, .02f, .025f, .9f));
-        SetNormalizedRect(button.rectTransform, x, 890f, 190f, 60f);
-        Text label = CreateText(button.rectTransform, "Label", "닫기", 26, TextAnchor.MiddleCenter, Color.white);
-        Stretch(label.rectTransform, 5f);
+        Image button = CreateImage(imageFrame, name, Color.clear);
+        SetNormalizedRect(button.rectTransform, x, 175f, 55f, 650f);
         AddHotspot(RoomView.Lockers, button.rectTransform, "캐비넷 닫기", action, null, button);
         return button.rectTransform;
     }
@@ -325,7 +333,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         minjunOpenLayer.gameObject.SetActive(wall && controller.MinjunLockerOpened);
         SetLockerCrop(doyunOpenLayer, controller.BetrayalNoteCollected ? library.doyunLocker : library.doyunLockerWithNote,
             new Rect(660f, 125f, 230f, 760f));
-        doyunCloseControl.gameObject.SetActive(wall && controller.DoyunLockerOpened && !controller.BetrayalNoteCollected);
+        doyunCloseControl.gameObject.SetActive(wall && controller.DoyunLockerOpened);
         minjunCloseControl.gameObject.SetActive(wall && controller.MinjunLockerOpened);
     }
 
@@ -354,7 +362,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     public void CloseCabinet()
     {
-        if (!IsCabinetOpen) return;
+        if (unlockFeedbackPending || !IsCabinetOpen) return;
         cabinetImage.gameObject.SetActive(false);
         lockOverlay.SetActive(false);
         backButton.gameObject.SetActive(history.Count > 0);
@@ -366,21 +374,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
         ClearHotspotHighlights();
     }
 
-    public void ShowStudentId()
-    {
-        SetInspection(library.studentIdDetail);
-        fieldChoice.BindTwoActions("김민준 학생증", string.Empty, "마지막 진실 확인",
-            () => { fieldChoice.Close(); controller.BeginEnding(); }, "닫기", fieldChoice.Close);
-        fieldChoice.Open();
-    }
+    public void ShowStudentId() => controller.BeginEnding();
 
-    private void OpenStudentIdChoice()
-    {
-        ResetFieldChoice();
-        fieldChoice.BindTwoActions("학생증", string.Empty, "확인한다", controller.InspectStudentId,
-            "취소", fieldChoice.Close);
-        fieldChoice.Open();
-    }
+    private void OpenStudentIdChoice() => controller.InspectStudentId();
 
     private void CreateFieldChoice()
     {
@@ -390,6 +386,19 @@ public class Room5ImageNavigationUI : MonoBehaviour
             new Vector2(.5f, .53f), new Vector2(700f, 45f), 23,
             new[] { new Vector2(-245f, -65f), new Vector2(0f, -65f), new Vector2(245f, -65f) }, false);
         fieldPanel = fieldChoice.RootTransform.Find("FieldChoice").GetComponent<RectTransform>();
+        Image viewport = CreateImage(fieldChoice.RootTransform, "RecordViewport", Color.clear);
+        viewport.raycastTarget = true;
+        recordViewport = viewport.rectTransform;
+        recordViewport.anchorMin = recordViewport.anchorMax = new Vector2(.5f, .5f);
+        recordViewport.sizeDelta = new Vector2(1000f, 760f);
+        viewport.gameObject.AddComponent<RectMask2D>();
+        recordScroll = viewport.gameObject.AddComponent<ScrollRect>();
+        recordScroll.viewport = recordViewport;
+        recordScroll.horizontal = false;
+        recordScroll.vertical = true;
+        recordScroll.movementType = ScrollRect.MovementType.Clamped;
+        recordScroll.scrollSensitivity = 65f;
+        recordViewport.gameObject.SetActive(false);
         inspectionImage = CreateImage(fieldChoice.RootTransform, "InspectionImage", Color.white);
         inspectionImage.preserveAspect = true;
         inspectionImage.rectTransform.anchorMin = inspectionImage.rectTransform.anchorMax = new Vector2(.5f, .64f);
@@ -408,26 +417,87 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private void SetInspection(Sprite sprite)
     {
         inventory?.CloseInventory();
+        bool isRecord = sprite != null && sprite == library.interviewRecordDetail;
+        recordScroll.StopMovement();
+        recordViewport.gameObject.SetActive(isRecord);
+        RectTransform content = inspectionImage.rectTransform;
+        content.SetParent(isRecord ? recordViewport : fieldChoice.RootTransform, false);
+        content.anchorMin = content.anchorMax = isRecord ? new Vector2(.5f, 1f) : new Vector2(.5f, .64f);
+        content.pivot = isRecord ? new Vector2(.5f, 1f) : new Vector2(.5f, .5f);
+        content.sizeDelta = isRecord
+            ? new Vector2(1000f, 1000f * sprite.rect.height / sprite.rect.width)
+            : new Vector2(900f, 600f);
+        content.anchoredPosition = Vector2.zero;
+        recordScroll.content = isRecord ? content : null;
         inspectionImage.sprite = sprite;
         inspectionImage.gameObject.SetActive(true);
         fieldPanel.anchorMin = fieldPanel.anchorMax = new Vector2(.5f, .14f);
         fieldPanel.anchoredPosition = Vector2.zero;
     }
 
-    private void OpenItemChoice(string title, Sprite sprite, Action acquire)
+    private void AcquireAndInspect(InventoryItemType item, Sprite sprite, Action acquire)
     {
-        ResetFieldChoice();
-        Action collect = () => { fieldChoice.Close(); acquire(); };
-        fieldChoice.Bind(title, string.Empty, "확인한다", () =>
-        {
-            SetInspection(sprite);
-            fieldChoice.BindTwoActions(title, string.Empty, "획득한다", collect, "닫기", fieldChoice.Close);
-        }, "획득한다", collect, "취소", fieldChoice.Close);
+        if (controller.TimeExpired || controller.EndingStarted) return;
+        acquire();
+        if (inventory.HasItem(item)) OpenInspection(sprite, false);
+    }
+
+    private static Sprite CropDetail(Sprite source, Rect area)
+    {
+        if (source == null) return null;
+        Rect r = source.rect;
+        return Sprite.Create(source.texture, new Rect(r.x + area.x / ImageWidth * r.width,
+            r.y + (1f - (area.y + area.height) / ImageHeight) * r.height,
+            area.width / ImageWidth * r.width, area.height / ImageHeight * r.height),
+            new Vector2(.5f, .5f), source.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+    }
+
+    private void OpenInspection(Sprite sprite, bool returnToInventory)
+    {
+        readingReturnsToInventory = returnToInventory;
+        SetInspection(sprite);
         fieldChoice.Open();
+        fieldPanel.gameObject.SetActive(false);
+    }
+
+    public bool ProcessInspectionPointer(Vector2 position)
+    {
+        if (!fieldChoice.IsOpen || !inspectionImage.gameObject.activeSelf || controller.TimeExpired || controller.EndingStarted) return false;
+        if (inventory != null && (inventory.ConsumedPointerDownThisFrame || inventory.IsPointerOverInventory(position))) return false;
+        if (recordViewport.gameObject.activeSelf)
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(recordViewport, position, canvas.worldCamera)) return false;
+            fieldChoice.Close();
+            if (readingReturnsToInventory) inventory.OpenInventory();
+            return true;
+        }
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(inspectionImage.rectTransform, position, canvas.worldCamera, out Vector2 local)) return false;
+        Rect rect = inspectionImage.rectTransform.rect;
+        Vector2 size = rect.size;
+        if (inspectionImage.sprite != null)
+        {
+            float aspect = inspectionImage.sprite.rect.width / inspectionImage.sprite.rect.height;
+            if (size.x / size.y > aspect) size.x = size.y * aspect;
+            else size.y = size.x / aspect;
+        }
+        if (new Rect(rect.center - size * .5f, size).Contains(local)) return false;
+        fieldChoice.Close();
+        if (readingReturnsToInventory) inventory.OpenInventory();
+        return true;
     }
 
     public void ShowEnding()
     {
+        fieldChoice.Close();
+        if (endingStudentIdImage == null)
+        {
+            endingStudentIdImage = CreateImage(endingOverlay.GetComponent<RectTransform>(), "EndingStudentId", Color.white);
+            endingStudentIdImage.preserveAspect = true;
+            endingStudentIdImage.raycastTarget = false;
+            endingStudentIdImage.rectTransform.anchorMin = endingStudentIdImage.rectTransform.anchorMax = new Vector2(.5f, .55f);
+            endingStudentIdImage.rectTransform.sizeDelta = new Vector2(900f, 580f);
+        }
+        endingStudentIdImage.sprite = croppedStudentIdDetail;
         endingPage = 0;
         RefreshEndingPage();
         endingOverlay.SetActive(true);
@@ -435,6 +505,12 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void CreateCanvas()
     {
+        // Room hotspots poll input directly, but ScrollRect needs UI event dispatch.
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+            eventSystem = new GameObject("Room5EventSystem").AddComponent<EventSystem>();
+        if (eventSystem.GetComponent<InputSystemUIInputModule>() == null)
+            eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
         GameObject canvasObject = new GameObject("Room5Canvas");
         canvasObject.transform.SetParent(transform, false);
 
@@ -483,6 +559,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         screenTitle = CreateText(titleBackground.rectTransform, "ScreenTitle", string.Empty, 28,
             TextAnchor.MiddleCenter, new Color(0.95f, 0.88f, 0.72f, 1f));
         Stretch(screenTitle.rectTransform, 8f);
+        titleBackground.gameObject.SetActive(false);
 
         Image hintBackground = CreateImage(imageFrame, "HintBackground",
             new Color(0.015f, 0.018f, 0.028f, 0.86f));
@@ -490,6 +567,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         hintText = CreateText(hintBackground.rectTransform, "Hint", string.Empty, 22,
             TextAnchor.MiddleCenter, new Color(0.9f, 0.86f, 0.77f, 1f));
         Stretch(hintText.rectTransform, 10f);
+        hintBackground.gameObject.SetActive(false);
 
         Image messageBackground = CreateImage(imageFrame, "MessageBar",
             new Color(0.015f, 0.014f, 0.019f, 0.95f));
@@ -532,14 +610,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
         AddHotspot(RoomView.DoyunLock, resetButton.rectTransform,
             "입력한 숫자 초기화", ResetLockDigits, null, resetButton);
 
-        Image submitButton = CreateImage(rootRect, "LockSubmitButton",
-            new Color(0.54f, 0.29f, 0.08f, 0.96f));
-        SetNormalizedRect(submitButton.rectTransform, 760f, 780f, 210f, 68f);
-        Text submitText = CreateText(submitButton.rectTransform, "Label", "자물쇠 열기", 25,
-            TextAnchor.MiddleCenter, Color.white);
-        Stretch(submitText.rectTransform, 6f);
-        AddHotspot(RoomView.DoyunLock, submitButton.rectTransform,
-            "네 자리 비밀번호 확인", SubmitDoyunLock, null, submitButton);
 
         lockOverlay.SetActive(false);
     }
@@ -600,7 +670,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
         AddPixelHotspot(RoomView.Lockers, 657f, 150f, 195f, 710f,
             "강도윤의 사물함 열기", OpenDoyunLocker, () => !controller.DoyunLockerOpened);
-        AddPixelHotspot(RoomView.Lockers, 858f, 150f, 195f, 710f,
+        AddPixelHotspot(RoomView.Lockers, 890f, 150f, 163f, 710f,
             "김민준의 사물함 열기", controller.OpenMinjunLocker, () => !controller.MinjunLockerOpened);
 
         AddPixelHotspot(RoomView.Lockers, 690f, 730f, 120f, 130f,
@@ -608,15 +678,15 @@ public class Room5ImageNavigationUI : MonoBehaviour
             () => controller.DoyunLockerOpened && !controller.BetrayalNoteCollected);
 
         AddPixelHotspot(RoomView.Desks, 425f, 140f, 330f, 300f,
-            "1번 책상 움직이기", () => controller.MoveDesk(1), () => !controller.MinjunLockerUnlocked);
+            "1번 책상 움직이기", () => controller.MoveDesk(1), () => controller.CanMoveDesks);
         AddPixelHotspot(RoomView.Desks, 755f, 140f, 330f, 300f,
-            "2번 책상 움직이기", () => controller.MoveDesk(2), () => !controller.MinjunLockerUnlocked);
+            "2번 책상 움직이기", () => controller.MoveDesk(2), () => controller.CanMoveDesks);
         AddPixelHotspot(RoomView.Desks, 235f, 430f, 370f, 380f,
-            "3번 책상 움직이기", () => controller.MoveDesk(3), () => !controller.MinjunLockerUnlocked && !controller.HasMovedDesk(3));
+            "3번 책상 움직이기", () => controller.MoveDesk(3), () => controller.CanMoveDesks && !controller.HasMovedDesk(3));
         AddPixelHotspot(RoomView.Desks, 590f, 525f, 365f, 285f,
-            "4번 책상 움직이기", () => controller.MoveDesk(4), () => !controller.MinjunLockerUnlocked);
+            "4번 책상 움직이기", () => controller.MoveDesk(4), () => controller.CanMoveDesks);
         AddPixelHotspot(RoomView.Desks, 940f, 425f, 360f, 390f,
-            "5번 책상 움직이기", () => controller.MoveDesk(5), () => !controller.MinjunLockerUnlocked);
+            "5번 책상 움직이기", () => controller.MoveDesk(5), () => controller.CanMoveDesks);
 
         AddPixelHotspot(RoomView.Lockers, 875f, 740f, 130f, 120f,
             "민준의 학생증 확인", OpenStudentIdChoice, () => controller.MinjunLockerOpened);
@@ -640,8 +710,11 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void CycleLockDigit(int index)
     {
+        if (unlockFeedbackPending || controller.TimeExpired || controller.EndingStarted) return;
         lockDigits[index] = (lockDigits[index] + 1) % 10;
         RefreshLockDigits();
+        if (controller.MatchesDoyunPassword(string.Concat(lockDigits[0], lockDigits[1], lockDigits[2], lockDigits[3])))
+            SubmitDoyunLock();
     }
 
     private void ResetLockDigits()
@@ -662,17 +735,32 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void SubmitDoyunLock()
     {
+        if (unlockFeedbackPending) return;
         string enteredPassword = string.Concat(lockDigits[0], lockDigits[1], lockDigits[2], lockDigits[3]);
         if (controller.SubmitDoyunPassword(enteredPassword))
         {
-            CloseCabinet();
+            if (lockErrorRoutine != null) StopCoroutine(lockErrorRoutine);
+            lockErrorRoutine = null;
+            lockErrorVisible = false;
+            unlockFeedbackPending = true;
             RefreshCurrentView();
+            StartCoroutine(FinishLockerUnlock());
             return;
         }
 
         if (lockErrorRoutine != null)
             StopCoroutine(lockErrorRoutine);
         lockErrorRoutine = StartCoroutine(ShowWrongLockBriefly());
+    }
+
+    private IEnumerator FinishLockerUnlock()
+    {
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.UnlockDelay);
+        unlockFeedbackPending = false;
+        if (controller.TimeExpired || controller.EndingStarted) yield break;
+        controller.OpenDoyunLocker();
+        CloseCabinet();
+        RefreshCurrentView();
     }
 
     private IEnumerator ShowWrongLockBriefly()
@@ -844,11 +932,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void AdvanceEnding()
     {
-        if (endingPage >= 2)
-        {
-            controller.RestartRoom();
-            return;
-        }
+        // Final page is a terminal clear display, not a restart control.
+        if (endingPage >= 2) return;
 
         endingPage++;
         RefreshEndingPage();
@@ -856,13 +941,15 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void RefreshEndingPage()
     {
+        if (endingStudentIdImage != null) endingStudentIdImage.gameObject.SetActive(endingPage == 0);
+        endingBody.gameObject.SetActive(endingPage != 0);
         endingPageText.text = $"{endingPage + 1} / 3";
-        endingButtonText.text = endingPage == 2 ? "처음부터" : "다음";
+        endingButtonText.text = endingPage == 2 ? "게임 클리어" : "다음";
 
         switch (endingPage)
         {
             case 0:
-                endingTitle.text = "ROOM 5  CLEAR";
+                endingTitle.text = "마지막 진실";
                 endingBody.text =
                     "민준의 학생증을 발견했다.\n\n" +
                     "칠판 뒤의 글씨와 배신을 모의한 쪽지,\n" +
@@ -922,7 +1009,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private IEnumerator HideMessageAfterDelay()
     {
-        yield return new WaitForSecondsRealtime(4.5f);
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
         messageBar.SetActive(false);
         messageRoutine = null;
     }
@@ -988,15 +1075,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private static Font CreateRuntimeFont()
     {
-        string[] preferredFonts =
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        };
-
-        return Font.CreateDynamicFontFromOSFont(preferredFonts, 32);
+        return GameUiFont.Current;
     }
 }

@@ -30,7 +30,7 @@ public static class Room5BatchSmokeTest
     private static void ValidateAfterStartup()
     {
         updateCount++;
-        if (updateCount < 5)
+        if (updateCount < 5 || SceneEntryInputGuard.IsBlocked)
             return;
 
         EditorApplication.update -= ValidateAfterStartup;
@@ -55,10 +55,30 @@ public static class Room5BatchSmokeTest
             Require(roomUI.IsInterviewRecordObjectVisible, "Separate document object is missing before desk movement.");
             RectTransform documentRect = GameObject.Find("InterviewRecordObject").GetComponent<RectTransform>();
             Vector2 beforeDocumentAnchor = documentRect.anchorMin;
+            float timeBeforeBlockedDesk = controller.RemainingSeconds;
+            Require(!controller.MoveDesk(4) && !controller.HasMovedDesk(4) &&
+                    Mathf.Abs(controller.RemainingSeconds - timeBeforeBlockedDesk) < .1f,
+                "Desk movement/penalty occurred before the locked cabinet was opened.");
+            Require(!controller.SubmitDoyunPassword("0000"), "Wrong locker password was accepted.");
+            Require(controller.SubmitDoyunPassword("3142") && !controller.DoyunLockerOpened && !controller.CanMoveDesks,
+                "Unlock alone should not enable desks before cabinet opening.");
+            controller.OpenDoyunLocker();
+            Require(controller.CanMoveDesks, "Opening Doyun cabinet did not enable desk movement.");
             controller.MoveDesk(4);
             Require(roomUI.IsInterviewRecordObjectVisible && documentRect.anchorMin != beforeDocumentAnchor,
                 "Document must remain available and follow the moved lower-center desk.");
-            controller.CollectInterviewRecord();
+            roomUI.ShowInterviewRecord();
+            Require(roomUI.IsInterviewRecordReadingOpen, "Pickup must simultaneously enlarge the record.");
+            var scroll = (UnityEngine.UI.ScrollRect)typeof(Room5ImageNavigationUI).GetField("recordScroll",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(roomUI);
+            Require(UnityEngine.EventSystems.EventSystem.current != null &&
+                    UnityEngine.EventSystems.EventSystem.current.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>() != null,
+                "Record scrolling requires an EventSystem and Input System UI module, including direct Room5 startup.");
+            Require(scroll.gameObject.activeInHierarchy && scroll.vertical && !scroll.horizontal &&
+                    scroll.content.rect.height > scroll.viewport.rect.height && scroll.content.rect.width == 1000f,
+                "Record must enlarge to viewport width and overflow vertically for scrolling.");
+            scroll.content.anchoredPosition = new Vector2(0f, 200f);
+            Require(roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)), "Outside record click did not dismiss.");
             Require(controller.InterviewRecordCollected && !roomUI.IsInterviewRecordObjectVisible,
                 "Acquisition after desk movement must remove the document object and target.");
             Require(InventoryManager.Instance.HasItem(InventoryItemType.InterviewRecord),
@@ -73,12 +93,25 @@ public static class Room5BatchSmokeTest
             InventoryManager.Instance.ConfirmCard();
             Require(roomUI.IsInterviewRecordReadingOpen && InventoryManager.Instance.HasItem(InventoryItemType.InterviewRecord),
                 "Inventory confirmation must open the full record without consuming it.");
+            Require(scroll.gameObject.activeInHierarchy && scroll.content.anchoredPosition == Vector2.zero,
+                "Inventory record reading must reuse the scroll view and reopen at the top.");
 
-            Require(!controller.SubmitDoyunPassword("0000"), "Wrong locker password was accepted.");
-            Require(controller.SubmitDoyunPassword("3142"), "Correct locker password was rejected.");
-            controller.CollectBetrayalNote();
+            Require(roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)) && InventoryManager.Instance.IsOpen,
+                "Inventory record reading must close back to inventory.");
+            roomUI.ShowNote();
+            Require(roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)), "Outside note click did not dismiss.");
+            controller.CloseDoyunLocker();
+            Require(!controller.DoyunLockerOpened && controller.CanMoveDesks, "Closing an empty cabinet should preserve earned desk access.");
+            controller.OpenDoyunLocker();
             Require(InventoryManager.Instance.HasItem(InventoryItemType.BetrayalNote),
                 "Betrayal note was not added to inventory.");
+            Require(InventoryManager.Instance.OpenCardForOwnedItem(InventoryItemType.BetrayalNote), "Note card could not open.");
+            InventoryManager.Instance.ConfirmCard();
+            var notePreview = (UnityEngine.UI.Image)typeof(Room5ImageNavigationUI).GetField("inspectionImage",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(roomUI);
+            Require(notePreview.gameObject.activeInHierarchy && notePreview.sprite.texture == Resources.Load<Room5ImageLibrary>("Room5ImageLibrary").noteDetail.texture,
+                "Inventory note confirmation did not show the newly mapped artwork.");
+            Require(roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)), "Inventory note did not dismiss on outside click.");
 
             float beforePenalty = controller.RemainingSeconds;
             Require(!controller.MoveDesk(1), "Wrong desk was accepted as Minjun's desk.");
@@ -103,11 +136,30 @@ public static class Room5BatchSmokeTest
             controller.BeginEnding();
             Require(!controller.EndingStarted, "Ending started before student ID inspection.");
             controller.InspectStudentId();
-            Require(controller.StudentIdInspected && !controller.EndingStarted, "Inspection should not automatically start the ending.");
+            Require(controller.StudentIdInspected && controller.EndingStarted, "Student ID click must immediately start the ending.");
             Require(!InventoryManager.Instance.HasItem(InventoryItemType.StudentId),
                 "Field-only student ID was incorrectly added to inventory.");
             controller.BeginEnding();
             Require(controller.EndingStarted, "Ending did not start.");
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var studentImage = (UnityEngine.UI.Image)typeof(Room5ImageNavigationUI).GetField("endingStudentIdImage", flags).GetValue(roomUI);
+            Require(studentImage != null && studentImage.gameObject.activeInHierarchy &&
+                    studentImage.sprite.texture == Resources.Load<Room5ImageLibrary>("Room5ImageLibrary").studentIdDetail.texture,
+                "First ending page must display the newly mapped student ID.");
+            Require(!roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)), "Student ID ending must not dismiss like a pickup preview.");
+            var advance = typeof(Room5ImageNavigationUI).GetMethod("AdvanceEnding", flags);
+            advance.Invoke(roomUI, null);
+            advance.Invoke(roomUI, null);
+            float stoppedTime = RoomCountdownTimer.SharedRemainingSeconds;
+            int ownedItems = InventoryManager.Instance.ItemCount;
+            advance.Invoke(roomUI, null);
+            var clearLabel = (UnityEngine.UI.Text)typeof(Room5ImageNavigationUI).GetField("endingButtonText", flags).GetValue(roomUI);
+            Require(clearLabel.text == "게임 클리어" && controller.EndingStarted &&
+                (int)typeof(Room5ImageNavigationUI).GetField("endingPage", flags).GetValue(roomUI) == 2 &&
+                InventoryManager.Instance.ItemCount == ownedItems && Mathf.Abs(RoomCountdownTimer.SharedRemainingSeconds - stoppedTime) < .1f,
+                "Final ending page must retain game-clear state without restarting or resetting inventory/time.");
+            var screenTitle = (UnityEngine.UI.Text)typeof(Room5ImageNavigationUI).GetField("screenTitle", flags).GetValue(roomUI);
+            Require(!screenTitle.transform.parent.gameObject.activeSelf, "Room 5 screen-name tag is still visible.");
 
             Debug.Log("[Room5SmokeTest] PASS - Room 5 full state flow completed.");
             Exit(0);

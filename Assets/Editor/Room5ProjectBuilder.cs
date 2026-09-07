@@ -69,11 +69,11 @@ public static class Room5ProjectBuilder
         library.doyunLock = FindSprite("5번방_왼쪽벽_도윤캐비넷_자물쇠");
         library.doyunLockWrong = FindSprite("5번방_왼쪽벽_도윤캐비넷_자물쇠_숫자x");
         library.doyunLockerWithNote = FindSprite("5번방_왼쪽벽_도윤캐비넷_쪽지");
-        library.noteDetail = FindSprite("5번방_왼쪽벽_도윤캐비넷_쪽지확대");
+        library.noteDetail = FindSprite("5번방_쪽지_QA", "/5번방/누끼/");
 
         library.minjunLocker = FindSprite("5번방_왼쪽벽_민준캐비넷");
         library.minjunLockerWithStudentId = FindSprite("5번방_왼쪽벽_민준캐비넷_학생증");
-        library.studentIdDetail = FindSprite("5번방_왼쪽벽_민준캐비넷_학생증확대");
+        library.studentIdDetail = FindSprite("5번방_학생증_QA", "/5번방/누끼/");
         library.interviewRecordDetail = FindSprite("5번방_면담종이", "/5번방/누끼/");
 
         library.interviewRecordItem = FindSprite("5번방_면담종이", "/5번방/누끼/");

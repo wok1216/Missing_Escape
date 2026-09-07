@@ -29,10 +29,10 @@ MonoBehaviour:
   doyunLock: {fileID: -3170041794643074044, guid: fdaa5148b0e1b49c1bc6ef0d8d95651a, type: 3}
   doyunLockWrong: {fileID: -5754172135627403495, guid: 91b85b21f41b64ab9a35cb91118735fa, type: 3}
   doyunLockerWithNote: {fileID: -7295180179706659133, guid: 30fb774eb90ef4cecb78f7a649166ac3, type: 3}
-  noteDetail: {fileID: -229692198040027086, guid: dc19ae02df82f47049b78f0eaa7019a9, type: 3}
+  noteDetail: {fileID: 21300000, guid: a33175f84581404b83a57e1c8d655221, type: 3}
   minjunLocker: {fileID: 5172419955998817325, guid: d15097b8c69164a808a9c2bc8b0c3da7, type: 3}
   minjunLockerWithStudentId: {fileID: -843066735849002901, guid: 921820896ff824f039acd5174454af4c, type: 3}
-  studentIdDetail: {fileID: -6535784020842371550, guid: 382aa1313209c494a93c8848ed6bf1df, type: 3}
+  studentIdDetail: {fileID: 21300000, guid: ca05e235ed3f48c19b1aeb1721f56c06, type: 3}
   interviewRecordDetail: {fileID: 4766378189142945613, guid: 2c7f0e3580fda4ba5809cc3fecf9323d, type: 3}
   interviewRecordField: {fileID: 3342417532518940440, guid: 50bb3019fc85840718bd06f4c047d898, type: 3}
   interviewRecordItem: {fileID: 4766378189142945613, guid: 2c7f0e3580fda4ba5809cc3fecf9323d, type: 3}

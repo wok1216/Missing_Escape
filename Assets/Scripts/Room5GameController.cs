@@ -13,18 +13,21 @@ public class Room5GameController : MonoBehaviour
     public bool InterviewRecordCollected { get; private set; }
     public bool DoyunLockerOpened { get; private set; }
     public bool DoyunLockerUnlocked { get; private set; }
+    public bool HasOpenedDoyunLocker { get; private set; }
+    public bool CanMoveDesks => HasOpenedDoyunLocker && !MinjunLockerUnlocked && !TimeExpired && !EndingStarted;
     public bool MinjunLockerOpened { get; private set; }
 
     public void OpenDoyunLocker()
     {
         if (!DoyunLockerUnlocked || TimeExpired || EndingStarted) return;
         DoyunLockerOpened = true;
+        HasOpenedDoyunLocker = true;
         roomUI.RefreshCurrentView();
     }
 
     public void CloseDoyunLocker()
     {
-        if (BetrayalNoteCollected || TimeExpired || EndingStarted) return;
+        if (TimeExpired || EndingStarted) return;
         DoyunLockerOpened = false;
         roomUI.RefreshCurrentView();
     }
@@ -147,11 +150,7 @@ public class Room5GameController : MonoBehaviour
 
     public void CollectInterviewRecord()
     {
-        if (InterviewRecordCollected)
-        {
-            roomUI.ShowInterviewRecord();
-            return;
-        }
+        if (TimeExpired || EndingStarted || InterviewRecordCollected) return;
 
         if (!AddInventoryItem(InventoryItemType.InterviewRecord, library.interviewRecordItem)) return;
         InterviewRecordCollected = true;
@@ -160,16 +159,18 @@ public class Room5GameController : MonoBehaviour
         Debug.Log("5번 방 아이템 획득: 면담 기록", this);
     }
 
+    public bool MatchesDoyunPassword(string value) => value == DoyunPassword;
+
     public bool SubmitDoyunPassword(string enteredPassword)
     {
-        if (enteredPassword != DoyunPassword)
+        if (TimeExpired || EndingStarted) return false;
+        if (!MatchesDoyunPassword(enteredPassword))
         {
             roomUI.ShowMessage("비밀번호가 틀렸다. 네 자리 단서를 다시 확인하자.");
             return false;
         }
 
         DoyunLockerUnlocked = true;
-        DoyunLockerOpened = true;
         roomUI.RefreshCurrentView();
         roomUI.ShowMessage("3142. 도윤의 사물함이 열렸다.");
         Debug.Log("5번 방 진행: 도윤 사물함 3142 해제", this);
@@ -178,6 +179,7 @@ public class Room5GameController : MonoBehaviour
 
     public void CollectBetrayalNote()
     {
+        if (TimeExpired || EndingStarted) return;
         if (!DoyunLockerOpened)
         {
             roomUI.ShowMessage("도윤의 사물함이 잠겨 있다.");
@@ -197,7 +199,7 @@ public class Room5GameController : MonoBehaviour
 
     public bool MoveDesk(int deskNumber)
     {
-        if (deskNumber < 1 || deskNumber > 5 || TimeExpired || EndingStarted)
+        if (deskNumber < 1 || deskNumber > 5 || !HasOpenedDoyunLocker || TimeExpired || EndingStarted)
             return false;
 
         if (MinjunLockerUnlocked)
