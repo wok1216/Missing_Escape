@@ -19,10 +19,11 @@ MonoBehaviour:
   door: {fileID: -472080306728667541, guid: d7c6c5b20c3524156b4dce561f8f4650, type: 3}
   newspaperOne: {fileID: -1975232319966602820, guid: 1708ea00793644d87a3675a006ccc173, type: 3}
   newspaperTwo: {fileID: 2167938526129099255, guid: 20eea23984f1a43c6b3c96dcada7fde3, type: 3}
+  crosswordCloseup: {fileID: 21300000, guid: 31b67b620c3b49628c17c2e30d2b97d4, type: 3}
   memoOne: {fileID: -8818054264426087065, guid: d0f15017cba7a4ae188232e2189fa72e, type: 3}
   memoTwo: {fileID: 5747519953419695241, guid: 4f920cef479544c5192f11dc549df95f, type: 3}
   drawerKeypad: {fileID: 8557443749658197303, guid: e216f85a77ebf4d348af2c9359fd7bc5, type: 3}
-  drawerWithFilm: {fileID: 7498675049457257985, guid: e2988540ffea3422f9bdab5c6ebf51ab, type: 3}
+  drawerWithFilm: {fileID: 21300000, guid: e04ae52a3e8c461c87ac19cb0a6d2784, type: 3}
   drawerEmpty: {fileID: -4372941769060721065, guid: 72e7ce3d802d44516a3dc1b116e6acdd, type: 3}
   map: {fileID: 7268285732780872624, guid: e5eb63f246db1422dbdee2b491956ae9, type: 3}
   mapWithFilm: {fileID: -7029962292616798907, guid: 4b6f131b7dd9e4304a9df3b7b9c44c4a, type: 3}

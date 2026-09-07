@@ -58,10 +58,11 @@ public static class Room4ProjectBuilder
 
         library.newspaperOne = FindSprite("신문 1", "/4번방/오른쪽벽 부근/");
         library.newspaperTwo = FindSprite("신문 2(배경제거)", "/4번방/오른쪽벽 부근/");
+        library.crosswordCloseup = FindSprite("낱말퀴즈_확대", "/4번방/오른쪽벽 부근/");
         library.memoOne = FindSprite("메모 1(배경제거) v2", "/4번방/오른쪽벽 부근/");
         library.memoTwo = FindSprite("메모 2(배경제거) v2", "/4번방/오른쪽벽 부근/");
         library.drawerKeypad = FindSprite("키패드 확대", "/4번방/오른쪽벽 부근/");
-        library.drawerWithFilm = FindSprite("서랍안에 필름있음", "/4번방/오른쪽벽 부근/");
+        library.drawerWithFilm = FindSprite("서랍안에 필름있음_QA", "/4번방/오른쪽벽 부근/");
         library.drawerEmpty = FindSprite("오른쪽 벽 서랍열림", "/4번방/오른쪽벽 부근/");
 
         library.map = FindSprite("지도v2", "/4번방/왼쪽벽 부근/");

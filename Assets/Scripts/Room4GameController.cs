@@ -152,7 +152,7 @@ public class Room4GameController : MonoBehaviour
 
     public void ToggleDrawer()
     {
-        if (!DrawerUnlocked || FilmCollected || TimeExpired) return;
+        if (!DrawerUnlocked || TimeExpired) return;
         DrawerOpened = !DrawerOpened;
         roomUI.RefreshCurrentView();
     }

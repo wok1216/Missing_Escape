@@ -13,6 +13,7 @@ public class Room4ImageLibrary : ScriptableObject
     [Header("오른쪽 벽 단서")]
     public Sprite newspaperOne;
     public Sprite newspaperTwo;
+    public Sprite crosswordCloseup;
     public Sprite memoOne;
     public Sprite memoTwo;
     public Sprite drawerKeypad;
@@ -37,6 +38,7 @@ public class Room4ImageLibrary : ScriptableObject
         door != null &&
         newspaperOne != null &&
         newspaperTwo != null &&
+        crosswordCloseup != null &&
         memoOne != null &&
         memoTwo != null &&
         drawerKeypad != null &&

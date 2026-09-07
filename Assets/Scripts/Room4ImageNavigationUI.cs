@@ -15,6 +15,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
         RightWall,
         NewspaperOne,
         NewspaperTwo,
+        CrosswordCloseup,
         MemoOne,
         MemoTwo,
         DrawerKeypad,
@@ -77,8 +78,9 @@ public class Room4ImageNavigationUI : MonoBehaviour
     private RectTransform mapControls;
     private Text filmToggleLabel;
     private GameObject clearRouteButton;
-    public bool CanDrawMapRoute => IsMapView && controller != null && controller.FilmPlacedOnMap &&
-        !controller.FilmOverlayVisible && !controller.TimeExpired && !controller.RoomCleared;
+    private bool mapExampleInitialized;
+    public bool CanDrawMapRoute => IsMapView && controller != null &&
+        (!controller.FilmPlacedOnMap || !controller.FilmOverlayVisible) && !controller.TimeExpired && !controller.RoomCleared;
     public int MapRoutePointCount => mapRoute != null ? mapRoute.PointCount : 0;
     private FieldChoiceModal filmModal;
     private Image filmObject;
@@ -144,7 +146,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
     private void LateUpdate()
     {
         if (hintBackgroundObject != null)
-            hintBackgroundObject.SetActive(!IsMapView && hintText != null && !string.IsNullOrWhiteSpace(hintText.text));
+            hintBackgroundObject.SetActive(false);
     }
 
     private void Update()
@@ -182,6 +184,8 @@ public class Room4ImageNavigationUI : MonoBehaviour
                     }
             return;
         }
+
+        if (pressed && ProcessInspectionOutsideClick(pointerPosition)) return;
 
         bool pointerOverBack = backButton.gameObject.activeSelf &&
             RectTransformUtility.RectangleContainsScreenPoint(backButton, pointerPosition, canvas.worldCamera);
@@ -226,6 +230,19 @@ public class Room4ImageNavigationUI : MonoBehaviour
         RefreshFilmObject();
     }
 
+    public bool ProcessInspectionOutsideClick(Vector2 position)
+    {
+        if (!initialized || controller.TimeExpired || unlockFeedbackPending || roomClearOverlay.IsVisible ||
+            SceneEntryInputGuard.IsBlocked || filmModal.IsOpen ||
+            (inventory != null && (inventory.ConsumedPointerDownThisFrame || inventory.IsPointerOverInventory(position)))) return false;
+        bool paper = currentView == RoomView.NewspaperOne || currentView == RoomView.NewspaperTwo ||
+            currentView == RoomView.MemoOne || currentView == RoomView.MemoTwo || currentView == RoomView.CrosswordCloseup;
+        // Each paper is already sprite-cropped and aspect-fitted to imageFrame.
+        if (!paper || history.Count == 0 || RectTransformUtility.RectangleContainsScreenPoint(imageFrame, position, canvas.worldCamera)) return false;
+        GoBack();
+        return true; // Update returns: this press cannot activate the newly exposed wall/newspaper.
+    }
+
     public void ClearMessage()
     {
         if (messageRoutine != null) StopCoroutine(messageRoutine);
@@ -236,20 +253,14 @@ public class Room4ImageNavigationUI : MonoBehaviour
     private void RefreshFilmObject()
     {
         if (filmObject != null)
-            filmObject.gameObject.SetActive(currentView == RoomView.RightWall && controller.DrawerOpened && !controller.FilmCollected);
+            filmObject.gameObject.SetActive(false); // Film is included in the supplied drawer artwork.
     }
 
     public void OpenFilmChoice()
     {
         if (!controller.DrawerOpened || controller.FilmCollected || controller.TimeExpired) return;
-        filmInspectImage.gameObject.SetActive(false);
-        Action acquire = () => { filmModal.Close(); controller.CollectFilm(); };
-        filmModal.Bind("투명 필름", string.Empty, "확인한다", () =>
-        {
-            filmInspectImage.gameObject.SetActive(true);
-            filmModal.BindTwoActions("투명 필름", string.Empty, "획득한다", acquire, "닫기", () => filmModal.Close());
-        }, "획득한다", acquire, "취소", () => filmModal.Close());
-        filmModal.Open();
+        filmModal.Close();
+        controller.CollectFilm();
     }
 
     public void ShowMessage(string message)
@@ -261,7 +272,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
             StopCoroutine(messageRoutine);
 
         messageText.text = message;
-        messageBar.SetActive(true);
+        messageBar.SetActive(false);
         messageRoutine = StartCoroutine(HideMessageAfterDelay());
     }
 
@@ -340,6 +351,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
         hintText = CreateText(hintBackground.rectTransform, "Hint", string.Empty, 22,
             TextAnchor.MiddleCenter, new Color(0.9f, 0.86f, 0.77f, 1f));
         Stretch(hintText.rectTransform, 10f);
+        hintBackground.gameObject.SetActive(false);
 
         Image messageBackground = CreateImage(imageFrame, "MessageBar",
             new Color(0.015f, 0.014f, 0.019f, 0.95f));
@@ -371,7 +383,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
             return;
 
         RefreshMapInvestigation();
-        bool shouldShow = IsFilmResultVisible;
+        bool shouldShow = false; // Do not overlay Y6/Z8 answers on the film artwork.
         mapClueRoot.SetActive(shouldShow);
         if (!shouldShow)
             return;
@@ -428,18 +440,12 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
         Image footer = CreateImage(rootRect, "DrawerKeypadFooter",
             new Color(0.015f, 0.015f, 0.018f, 0.9f));
-        SetNormalizedRect(footer.rectTransform, 480f, 660f, 600f, 200f);
+        SetNormalizedRect(footer.rectTransform, 480f, 660f, 600f, 90f);
 
         drawerKeypadDisplay = CreateText(rootRect, "DrawerDigits", "_ _ _ _", 35,
             TextAnchor.MiddleCenter, new Color(0.78f, 1f, 0.82f, 1f));
         SetNormalizedRect(drawerKeypadDisplay.rectTransform, 500f, 670f, 560f, 70f);
 
-        CreateVisibleKeypadButton(rootRect, RoomView.DrawerKeypad,
-            "DrawerDelete", "←", 540f, 760f, 200f, 70f,
-            DeletePasswordDigit, "마지막 숫자 지우기");
-        CreateVisibleKeypadButton(rootRect, RoomView.DrawerKeypad,
-            "DrawerSubmit", "확인", 820f, 760f, 200f, 70f,
-            SubmitCurrentPassword, "서랍 비밀번호 확인", true);
 
         drawerKeypadControls.SetActive(false);
     }
@@ -462,6 +468,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
         for (int i = 0; i < labels.Length; i++)
         {
             string label = labels[i];
+            if (label == "*" || label == "#") continue;
             int column = i % 3;
             int row = i / 3;
             Image hitArea = CreateImage(rootRect, $"DoorKey_{label}_{i}", Color.clear);
@@ -575,7 +582,8 @@ public class Room4ImageNavigationUI : MonoBehaviour
     private void RefreshMapInvestigation()
     {
         if (mapControls == null || mapRoute == null) return;
-        mapControls.gameObject.SetActive(IsMapView && controller.FilmPlacedOnMap);
+        mapControls.gameObject.SetActive(IsMapView);
+        filmToggleLabel.transform.parent.gameObject.SetActive(IsMapView && controller.FilmPlacedOnMap);
         mapRoute.gameObject.SetActive(CanDrawMapRoute);
         clearRouteButton.SetActive(CanDrawMapRoute);
         filmToggleLabel.text = controller.FilmOverlayVisible ? "필름 ON → OFF" : "필름 OFF → ON";
@@ -607,6 +615,9 @@ public class Room4ImageNavigationUI : MonoBehaviour
             "첫 번째 신문 읽기", () => SetView(RoomView.NewspaperOne, true));
         AddPixelHotspot(RoomView.RightWall, 925f, 45f, 450f, 525f,
             "낱말퀴즈 신문 읽기", () => SetView(RoomView.NewspaperTwo, true));
+        // Newspaper sprite is cropped to 870x1310; only its upper crossword panel opens the closeup.
+        AddPixelHotspot(RoomView.NewspaperTwo, 45f, 72f, 1450f, 380f,
+            "낱말퀴즈 자세히 보기", () => SetView(RoomView.CrosswordCloseup, true));
         AddPixelHotspot(RoomView.RightWall, 185f, 565f, 225f, 250f,
             "W 메모 읽기", () => SetView(RoomView.MemoOne, true));
         AddPixelHotspot(RoomView.RightWall, 445f, 565f, 225f, 250f,
@@ -614,11 +625,11 @@ public class Room4ImageNavigationUI : MonoBehaviour
         AddPixelHotspot(RoomView.RightWall, 730f, 580f, 235f, 210f,
             "메모장 확인", () => ShowMessage("세상에 공짜는 없다. 시작의 숫자를 순서대로"));
         AddPixelHotspot(RoomView.RightWall, 1190f, 830f, 235f, 180f,
-            "서랍 열기·닫기", OpenDrawerOrKeypad, () => !controller.FilmCollected);
-        AddPixelHotspot(RoomView.RightWall, 1085f, 760f, 160f, 100f,
+            "서랍 열기·닫기", OpenDrawerOrKeypad);
+        AddPixelHotspot(RoomView.RightWall, 1065f, 825f, 360f, 80f,
             "투명 필름 확인", OpenFilmChoice, () => controller.DrawerOpened && !controller.FilmCollected);
 
-        AddPixelHotspot(RoomView.Drawer, 1085f, 760f, 400f, 210f,
+        AddPixelHotspot(RoomView.Drawer, 1065f, 825f, 360f, 80f,
             "서랍 안의 투명 필름 확인", OpenFilmChoice,
             () => !controller.FilmCollected);
 
@@ -645,11 +656,12 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
     private void AddPasswordDigit(string digit)
     {
-        if (enteredPassword.Length >= GetRequiredPasswordLength())
+        if (unlockFeedbackPending || controller.TimeExpired || enteredPassword.Length >= GetRequiredPasswordLength())
             return;
 
         enteredPassword += digit;
         RefreshKeypadDisplay();
+        if (enteredPassword.Length == GetRequiredPasswordLength()) SubmitCurrentPassword();
     }
 
     private void DeletePasswordDigit()
@@ -698,9 +710,12 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
     private IEnumerator FinishDrawerUnlock()
     {
-        yield return new WaitForSecondsRealtime(1f);
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.UnlockDelay);
         unlockFeedbackPending = false;
-        if (!controller.TimeExpired) GoBack();
+        if (controller.TimeExpired) yield break;
+        bool door = currentView == RoomView.DoorKeypad;
+        GoBack();
+        if (door) controller.TryExitRoom();
     }
 
     private void ResetEnteredPassword()
@@ -750,6 +765,14 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
         currentView = nextView;
         hasCurrentView = true;
+        if (nextView == RoomView.Map && !mapExampleInitialized)
+        {
+            mapExampleInitialized = true;
+            // A short editable sample, not a puzzle solution. Never restore it after clearing.
+            mapRoute.Append(new Vector2(475f, 215f));
+            mapRoute.Append(new Vector2(835f, 225f));
+            mapRoute.Append(new Vector2(500f, 465f));
+        }
         ApplySprite(GetSprite(nextView));
         screenTitle.text = GetViewTitle(nextView);
         hintText.text = GetViewHint(nextView);
@@ -791,9 +814,12 @@ public class Room4ImageNavigationUI : MonoBehaviour
             case RoomView.LeftWall: return library.leftWall;
             case RoomView.Map: return controller.FilmOverlayVisible ? library.mapWithFilm : library.map;
             case RoomView.RightWall:
-                return controller.DrawerOpened ? library.rightWallDrawerOpened : library.rightWall;
+                return controller.DrawerOpened
+                    ? (controller.FilmCollected ? library.rightWallDrawerOpened : library.drawerWithFilm)
+                    : library.rightWall;
             case RoomView.NewspaperOne: return library.newspaperOne;
             case RoomView.NewspaperTwo: return library.newspaperTwo;
+            case RoomView.CrosswordCloseup: return library.crosswordCloseup;
             case RoomView.MemoOne: return library.memoOne;
             case RoomView.MemoTwo: return library.memoTwo;
             case RoomView.DrawerKeypad: return library.rightWall;
@@ -815,6 +841,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
             case RoomView.RightWall: return "오른쪽 벽";
             case RoomView.NewspaperOne: return "화재 사건 신문";
             case RoomView.NewspaperTwo: return "낱말퀴즈 신문";
+            case RoomView.CrosswordCloseup: return "낱말퀴즈 확대";
             case RoomView.MemoOne: return "W 메모";
             case RoomView.MemoTwo: return "X 메모";
             case RoomView.DrawerKeypad: return "서랍 키패드";
@@ -846,6 +873,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
             case RoomView.NewspaperOne:
                 return "사건 기사와 시간 기록을 읽고 뒤로 이동";
             case RoomView.NewspaperTwo:
+            case RoomView.CrosswordCloseup:
                 return "가로·세로 낱말퀴즈를 살펴보자";
             case RoomView.MemoOne:
             case RoomView.MemoTwo:
@@ -941,7 +969,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
     private IEnumerator HideMessageAfterDelay()
     {
-        yield return new WaitForSecondsRealtime(4.5f);
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
         messageBar.SetActive(false);
         messageRoutine = null;
     }
@@ -1015,15 +1043,6 @@ public class Room4ImageNavigationUI : MonoBehaviour
 
     private static Font CreateRuntimeFont()
     {
-        string[] preferredFonts =
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        };
-
-        return Font.CreateDynamicFontFromOSFont(preferredFonts, 32);
+        return GameUiFont.Current;
     }
 }

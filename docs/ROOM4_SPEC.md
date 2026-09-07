@@ -1,6 +1,33 @@
 # ROOM4 Gameplay/Product Specification
 
-**Status:** Draft — pending user approval. This document is a bounded gameplay/product contract, not an approved Unity Design or implementation plan.
+**Status:** The historical puzzle draft below is not the current integrated implementation; see [ROOM4_CURRENT_SNAPSHOT.md](ROOM4_CURRENT_SNAPSHOT.md). The following presentation amendment is user-confirmed.
+
+## Final interaction follow-up
+
+- Seed a short three-point example on the first map visit only. Players can clear or extend it before film use; ON hides/protects the route and OFF makes it editable again. No reseeding after clear/revisit and no answer recognition.
+- Successful door input waits for shared unlock feedback, then automatically opens the completion overlay. Only its explicit ROOM5 button loads the next scene; expiration still blocks completion.
+- Outside the aspect-fitted paper region, a press dismisses NewspaperOne/Two or MemoOne/Two to RightWall. Outside CrosswordCloseup returns to NewspaperTwo first. Inside-paper clicks remain available for normal inspection. Inventory consumption/coverage has priority; the dismissal press does not activate the exposed view underneath.
+- Empty drawers can close/reopen after film acquisition without respawn. Timer colors are unchanged in this ROOM4 pass.
+- Smoke coverage is updated for outside-paper round trips, example-route clear/revisit, empty drawers and delayed completion. Tests have not yet been executed; the earlier film-drop failure remains an unresolved regression item, not evidence of a passing full-room run.
+
+## Latest QA amendment — direct interactions and hidden guidance
+
+Understood as: hide separate ROOM4 hover/result hints, auto-check four keypad digits without confirm/delete steps, replace the film-containing drawer art, acquire film without choices, and remove added map answer labels. Do not change timer colors in this pass.
+
+- Hide guidance bars, not clue-bearing artwork or operational controls. Both drawer and door codes auto-submit on the fourth digit; wrong codes clear for retry. Preserve passwords, success feedback delay and progression prerequisites. Added drawer confirm/delete controls are absent; */# on the door art have no click action.
+- Use `ArtSource/서랍안에 필름있음.png`, copied unchanged to `Assets/4번방/오른쪽벽 부근/서랍안에 필름있음_QA.png`, for the open, uncollected drawer. Library and builder point to this copy. Preserve source/old assets, remove the duplicate film object rendering, and keep the empty open-drawer image after collection.
+- Film click acquires directly and once, subject to capacity. Map application still uses the inventory drop and consumes the film only on success. Do not overlay Z8/Y6 text; retain mapped film artwork, ON/OFF and route controls.
+- These amendments override conflicting earlier presentation notes below. Smoke expectations cover direct film acquisition and hidden labels; execution remains pending. The earlier ROOM4 film-drop smoke failure is not claimed fixed by this UI pass.
+
+## Confirmed presentation amendment — crossword inspection
+
+- Keep the existing right-wall and memo-pad artwork and existing hint sentences for QA. Wall replacement is not a prerequisite for the next demonstration; evaluate whether the existing image/text causes confusion during play.
+- From the second newspaper, clicking its upper crossword panel opens the supplied `ArtSource/낱말퀴즈.png` as a dedicated closeup. The runtime copy is `Assets/4번방/오른쪽벽 부근/낱말퀴즈_확대.png`.
+- Back from the closeup returns to that newspaper; another Back returns to the right wall. The lower weather/lifestyle sections do not open the crossword closeup.
+- This adds inspection only: no answer entry, collection, consumption or puzzle-rule changes. Existing hint policy remains unchanged pending QA.
+- Acceptance: verify the clickable region, readable closeup, repeated opening and the two-step return path in actual play. Inspection must preserve inventory/time and puzzle state.
+
+## Historical puzzle draft
 
 ## 1. Source and context binding
 
