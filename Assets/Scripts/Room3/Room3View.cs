@@ -171,6 +171,8 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             inventory.ItemUsed += HandleInventoryItemUsed;
             evidenceFlow.InstallInventoryPresentationPolicy();
         }
+        inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
+            !IsFieldModalOpen && CanProcessRoomUiAction() && ContainsScreenPoint(backButton, position));
         initialized = true;
         Navigate(Room3ViewSurface.Overview, false);
     }
@@ -839,6 +841,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void OnDestroy()
     {
+        inventory?.UnregisterOutsideNavigation(this);
         CleanupRoom3LifetimeBindings();
     }
 

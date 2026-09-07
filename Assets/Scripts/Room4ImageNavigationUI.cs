@@ -127,9 +127,18 @@ public class Room4ImageNavigationUI : MonoBehaviour
         SetPixelCenteredRect(filmInspectImage.rectTransform, new Vector2(768f, 260f), new Vector2(450f, 250f));
         filmInspectImage.gameObject.SetActive(false);
 
+        inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
+            !filmModal.IsOpen && !roomClearOverlay.IsVisible && !controller.TimeExpired && !unlockFeedbackPending &&
+            !SceneEntryInputGuard.IsBlocked && RoomCountdownTimer.SharedRemainingSeconds > 0f &&
+            RectTransformUtility.RectangleContainsScreenPoint(backButton, position, canvas.worldCamera));
         initialized = true;
         SetView(RoomView.Overview, false);
         ShowMessage("4번 방 시작. 양쪽 벽의 기록과 출입문을 조사하자. 남은 시간은 앞 방과 공유된다.");
+    }
+
+    private void OnDestroy()
+    {
+        inventory?.UnregisterOutsideNavigation(this);
     }
 
     private void LateUpdate()
@@ -871,9 +880,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
                 continue;
 
             if (hotspot.highlight != null)
-                hotspot.highlight.color = hotspot.normalColor.a <= 0.001f
-                    ? new Color(1f, 0.72f, 0.2f, 0.14f)
-                    : Color.Lerp(hotspot.normalColor, new Color(1f, 0.72f, 0.2f, 1f), 0.24f);
+                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight, hotspot.normalColor);
             hintText.text = hotspot.hoverText;
             return;
         }

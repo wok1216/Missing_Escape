@@ -36,6 +36,18 @@ public enum InventoryItemType
 [DefaultExecutionOrder(-1000)]
 public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombinationPolicyRegistry
 {
+    private readonly Dictionary<object, Func<Vector2, bool>> outsideNavigation = new Dictionary<object, Func<Vector2, bool>>();
+
+    public void RegisterOutsideNavigation(object owner, Func<Vector2, bool> isAvailableAt)
+    {
+        if (owner == null || isAvailableAt == null) throw new ArgumentNullException();
+        outsideNavigation[owner] = isAvailableAt;
+    }
+
+    public void UnregisterOutsideNavigation(object owner)
+    {
+        if (owner != null) outsideNavigation.Remove(owner);
+    }
     private sealed class InventoryEntry
     {
         public InventoryItemType type;
@@ -411,6 +423,12 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             MarkPointerDownConsumed();
             return true;
         }
+
+        // Only registered, available navigation controls bypass outside-click dismissal.
+        // Inventory surfaces and item/drag/preview handling above always take precedence.
+        foreach (Func<Vector2, bool> isAvailableAt in outsideNavigation.Values)
+            if (isAvailableAt(screenPosition))
+                return false;
 
         CloseInventory();
         MarkPointerDownConsumed();

@@ -95,7 +95,7 @@ public sealed class Room3NavigationSurface
         enter.callback.AddListener(_ =>
         {
             if (!IsActive(hotspot)) return;
-            image.color = new Color(.95f, .72f, .25f, .16f);
+            HotspotVisualSettings.Current.ApplyHover(image);
             hintText.text = hint;
         });
         trigger.triggers.Add(enter);

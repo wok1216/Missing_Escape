@@ -13,6 +13,7 @@ public static class InventoryDragBatchTest
         {
             TestGenericDragLifecycle();
             TestGenericRemovalSeam();
+            TestOutsideNavigationPassthrough();
             TestRoom2AdapterIsOnlyReleaseRoute();
             Debug.Log("[InventoryDragBatchTest] PASS - generic inventory item drag lifecycle and ROOM2 adapter route verified.");
         }
@@ -72,6 +73,41 @@ public static class InventoryDragBatchTest
             "Released item was consumed or drag ghost stayed visible.");
 
         UnityEngine.Object.DestroyImmediate(root);
+    }
+
+    private static void TestOutsideNavigationPassthrough()
+    {
+        GameObject root = new GameObject("InventoryBackNavigationTest");
+        InventoryManager inventory = root.AddComponent<InventoryManager>();
+        try
+        {
+            inventory.Open();
+            Canvas.ForceUpdateCanvases();
+            object owner = new object();
+            Vector2 outside = new Vector2(-1000f, -1000f);
+            inventory.RegisterOutsideNavigation(owner, point => point == outside);
+            Require(!inventory.ProcessPointerDown(outside) && inventory.IsOpen && !inventory.ConsumedPointerDownThisFrame,
+                "Available outside navigation must retain inventory and leave the pointer-down for the room.");
+            inventory.UnregisterOutsideNavigation(owner);
+            Require(inventory.ProcessPointerDown(outside) && !inventory.IsOpen && inventory.ConsumedPointerDownThisFrame,
+                "Unregistered outside clicks must still dismiss inventory and consume the click.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
+
+        root = new GameObject("InventoryCoveredNavigationTest");
+        inventory = root.AddComponent<InventoryManager>();
+        try
+        {
+            inventory.Open();
+            Canvas.ForceUpdateCanvases();
+            bool navigationChecked = false;
+            inventory.RegisterOutsideNavigation(new object(), point => { navigationChecked = true; return true; });
+            RectTransform button = GameObject.Find("InventoryButton").GetComponent<RectTransform>();
+            Vector2 covered = RectTransformUtility.WorldToScreenPoint(null, button.TransformPoint(button.rect.center));
+            Require(inventory.ProcessPointerDown(covered) && !navigationChecked,
+                "Inventory controls must win over navigation behind them.");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
     private static void TestGenericRemovalSeam()

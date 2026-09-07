@@ -109,6 +109,10 @@ public class Room5ImageNavigationUI : MonoBehaviour
             new InventoryItemPresentation(record.DisplayName, record.ShortDescription, record.DetailDescription, InventoryCardAction.Read));
         inventory.ItemUsed += HandleInventoryRead;
 
+        inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
+            !fieldChoice.IsOpen && !endingOverlay.activeSelf && !controller.TimeExpired && !IsCabinetOpen &&
+            !SceneEntryInputGuard.IsBlocked && RoomCountdownTimer.SharedRemainingSeconds > 0f &&
+            RectTransformUtility.RectangleContainsScreenPoint(backButton, position, canvas.worldCamera));
         initialized = true;
         SetView(RoomView.Overview, false);
         ShowMessage("5번 방 시작. 칠판, 책상, 캐비넷을 조사하자. 남은 시간은 앞 방과 공유된다.");
@@ -260,6 +264,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private void OnDestroy()
     {
         if (inventory == null) return;
+        inventory.UnregisterOutsideNavigation(this);
         inventory.ItemUsed -= HandleInventoryRead;
         inventory.ClearPresentationOverride(this, InventoryItemType.InterviewRecord);
     }
@@ -813,9 +818,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
                 continue;
 
             if (hotspot.highlight != null)
-                hotspot.highlight.color = hotspot.normalColor.a <= 0.001f
-                    ? new Color(1f, 0.72f, 0.2f, 0.14f)
-                    : Color.Lerp(hotspot.normalColor, new Color(1f, 0.72f, 0.2f, 1f), 0.28f);
+                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight, hotspot.normalColor);
             hintText.text = hotspot.hoverText;
             return;
         }

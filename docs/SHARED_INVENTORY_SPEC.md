@@ -4,7 +4,18 @@
 
 This Spec freezes the adopted shared inventory contract for this integration phase. The observable baseline is the ROOM1 inventory snapshot at `06bfbc188c225a4990465856ebe553afdbf130fc`, `Assets/Scripts/InventoryManager.cs` blob `2e43c64288ae69aa8a9e08c75ca09538450953df`, cross-checked with the ROOM1/ROOM5 smoke tests from the same snapshot. Current ROOM2/3 code is evidence only for compatibility outcomes; it is not baseline behavior.
 
-## Snapshot facts: baseline observable behavior
+## Confirmed integration amendment: outside back navigation
+
+This amendment takes precedence over the historical baseline for pointer dismissal in the integrated ROOM1–5 build. Current implementation details are in [SHARED_CURRENT_SNAPSHOT.md](SHARED_CURRENT_SNAPSHOT.md).
+
+- With inventory open, one click on an available room Back control **outside** inventory navigates back while keeping inventory open.
+- Inventory-covered controls cannot receive that click. Inventory buttons, window, cards/previews and active drag handling retain pointer priority.
+- Ordinary outside clicks still close inventory and consume the gesture; they must not activate the room underneath.
+- Only an available Back control qualifies. Hidden controls, room modals and blocked/expired sessions do not bypass input protection.
+- This is within-room navigation, not a change to scene-transition, inventory ownership or item-consumption rules. A destroyed room view must no longer grant input exceptions.
+- Acceptance: exercise each room's Back with inventory open; verify one-click navigation and retained inventory, an inventory-covered Back being blocked, ordinary outside dismissal, and no stale exception after room transition. Authored tests and compilation do not replace these play checks.
+
+## Snapshot facts: historical baseline observable behavior
 
 - A single `InventoryManager` instance is used. `GetOrCreate()` returns the existing instance or creates one, and the accepted instance persists across scene loads.
 - The inventory UI is runtime-created in an overlay canvas. It exposes:

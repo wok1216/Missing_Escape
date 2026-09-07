@@ -144,6 +144,10 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         fieldInspectImage.preserveAspect = true;
         fieldInspectImage.gameObject.SetActive(false);
 
+        inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
+            !IsFieldChoiceOpen && !IsPhoneInterfaceOpen && !clearOverlay.activeSelf && !doorUnlockFeedbackPending &&
+            !SceneEntryInputGuard.IsBlocked && RoomCountdownTimer.SharedRemainingSeconds > 0f &&
+            RectTransformUtility.RectangleContainsScreenPoint(backButton, position, canvas.worldCamera));
         initialized = true;
         SetView(RoomView.Overview, false);
         ShowMessage("방 안의 책상, 문, 오른쪽 벽을 눌러 자세히 살펴보자.");
@@ -1012,7 +1016,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
                 continue;
 
             if (hotspot.highlight != null)
-                hotspot.highlight.color = new Color(0.95f, 0.72f, 0.25f, 0.11f);
+                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight);
             hintText.text = hotspot.hoverText;
             return;
         }
@@ -1116,6 +1120,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void OnDestroy()
     {
+        inventory?.UnregisterOutsideNavigation(this);
         if (magnifierMaskSprite != null)
             Destroy(magnifierMaskSprite);
         if (magnifierBorderSprite != null)

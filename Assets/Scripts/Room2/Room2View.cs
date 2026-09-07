@@ -127,6 +127,8 @@ public sealed class Room2View : MonoBehaviour
             inventoryDropFlow.RegisterTarget);
         RegisterHotspots();
         InstallRoom2InventoryPresentationPolicy();
+        inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
+            !IsFieldModalOpen && CanProcessRoomUiAction() && ContainsScreenPoint(backButton, position));
         if (inventory != null)
             inventory.ItemDragReleased += HandleInventoryItemDragReleased;
 
@@ -461,6 +463,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void OnDestroy()
     {
+        inventory?.UnregisterOutsideNavigation(this);
         if (inventory != null)
             inventory.ItemDragReleased -= HandleInventoryItemDragReleased;
         ClearRoom2InventoryPresentationPolicy();

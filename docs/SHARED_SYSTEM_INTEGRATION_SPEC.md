@@ -1,6 +1,30 @@
 # Shared System Integration Spec
 
-## Scope and authority
+## Current integration checkpoint: interaction QA and test distribution
+
+The sections under **Historical phase boundary** below describe the earlier adoption phase, not today's integrated ROOM1–5 state. Current timer/transition behavior is recorded in [SHARED_CURRENT_SNAPSHOT.md](SHARED_CURRENT_SNAPSHOT.md); the confirmed Back-navigation amendment is in [SHARED_INVENTORY_SPEC.md](SHARED_INVENTORY_SPEC.md).
+
+### Shared hotspot appearance contract
+
+- Field hotspot regions are invisible at rest. On hover, show a faint box-skin cue rather than a flat colored rectangle; existing hint sentences remain available.
+- The visual reference is `C:/Users/Minju/testproject`, `Room1Prototype.DrawHotspot()`. Reusing its runtime box skin in uGUI is not a claim of pixel-identical IMGUI rendering.
+- All five rooms share skin, tint and alpha through `Assets/Resources/HotspotVisualSettings.asset`. Existing visible buttons keep their own backgrounds; drag-target emphasis remains separately configurable.
+- Keep room-specific position, size, eligibility and action code unchanged. Do not introduce room/screen-specific alpha overrides yet: perceived contrast differs with the background, but the user deferred that decision until QA.
+- Acceptance: compare hover/rest states on light and dark backgrounds, check that hints and click targets still work, and ensure highlights neither obscure inventory/modals nor leave a solid-color flash. Current tuned values and verification limits are recorded in the shared snapshot.
+
+### Next cycle and release boundary
+
+1. Replace the pending ROOM4 full right-wall artwork, including the memo pad, then verify hotspot alignment and clue readability. No improvised wall replacement is requested.
+2. Run an internal demonstration using an actual build, ROOM1 through ending. Inventory continuity, the shared timer, progression and the ending are essential checks.
+3. Fix progression blockers and required clue/asset omissions before limited test distribution. Broader refactoring is deferred until QA identifies concrete recurring problems.
+4. Background music, sound effects and presentation refinement are polishing work unless their absence blocks a required clue. Inventory incomplete assets/audio during the demonstration; do not mark them complete merely because the game compiles.
+5. Plan limited test distribution after the demonstration and fixes; itch.io was discussed, but no page creation, upload, public release or push is authorized by this checkpoint. Packaging, controls/known-issues notes, version identification, feedback collection and asset-license checks remain preparation tasks.
+
+This checkpoint records implementation and pending QA, not deployment readiness. Updated smoke tests have not been executed in Unity.
+
+## Historical phase boundary
+
+### Scope and authority
 
 This document freezes the phase boundary for the current shared-system integration. It does not redesign any room puzzle. The authoritative baselines are:
 

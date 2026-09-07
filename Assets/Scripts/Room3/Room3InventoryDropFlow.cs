@@ -82,7 +82,7 @@ public sealed class Room3InventoryDropFlow
         {
             Image highlight = target.Bounds.GetComponent<Image>();
             if (highlight != null)
-                highlight.color = new Color(.98f, .82f, .18f, .58f);
+                HotspotVisualSettings.Current.ApplyDragHighlight(highlight);
         }
     }
 
@@ -92,7 +92,8 @@ public sealed class Room3InventoryDropFlow
             if (target.Id == id)
             {
                 Image highlight = target.Bounds.GetComponent<Image>();
-                return highlight != null && highlight.color.a >= .4f;
+                return highlight != null && highlight.gameObject.activeInHierarchy &&
+                    HotspotVisualSettings.Current.IsDragHighlightVisible(highlight.color);
             }
         return false;
     }

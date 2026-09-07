@@ -2,7 +2,16 @@
 
 **Branch:** `integration/room1-5-shared`
 
-**Snapshot point:** ROOM1 interaction updates following integration commit `1b48447`.
+### Shared hotspot appearance
+
+- Edit `Assets/Resources/HotspotVisualSettings.asset` in the Unity Inspector. `hoverSkin` selects a GUISkin's box style; leave it empty to use the runtime default. `hoverColor` tints that skin (including alpha). `dragTargetColor` controls compatible drag-target emphasis; `buttonHoverBlend` controls tint blending for already-visible buttons without changing their base opacity.
+- The confirmed reference is **`C:/Users/Minju/testproject/Assets/Scripts/Room1Prototype.cs`, `DrawHotspot()`**, not the temporary branch copy. It draws nothing normally, and tints `GUI.Box` white with alpha 0.10 on hover. ROOM1–5 now use (1, 1, 1, 0.25) with the box skin rather than a flat color rectangle. The user found 0.20 perceptible but still too faint and requested 0.25; visual acceptance of 0.25 remains pending. `HotspotBoxSkin` captures the runtime box texture and border in `OnGUI`; a sliced uGUI Image draws them so inventory/modal ordering, clipping and input remain with the existing Canvas. No IMGUI controls or overlay boxes are added. Before the skin is ready, the highlight stays transparent instead of flashing a solid fill.
+- Hover alpha multiplies the skin's own texture alpha; alpha 1 does not remove texture transparency. Normal field regions clear on exit. Already-visible navigation/control buttons retain their existing backgrounds. ROOM2/3 drag emphasis remains a filled region with alpha 0.58, explicitly resetting the hover sprite before drawing. The shared sprite is reused across rooms and released with its runtime owner. Visual equivalence with the reference is still pending Play Mode QA.
+- Position, size, room-specific availability and click actions remain in existing room code. This pass changes appearance configuration only, not hit testing, inventory dismissal or navigation behavior.
+- Verify custom colors/alpha in actual play across all rooms. The user observed the box cue at alpha 0.20 and requested 0.25; final all-room contrast acceptance remains pending. Direct compilation does not establish visual acceptance.
+- Confirmed scope and closeout plan: [Shared integration spec — current checkpoint](SHARED_SYSTEM_INTEGRATION_SPEC.md#current-integration-checkpoint-interaction-qa-and-test-distribution). No per-room contrast tuning or broad refactor now; pending ROOM4 wall art precedes internal build demonstration and later test distribution.
+
+**Snapshot point:** Shared Back-navigation and box-skin hover pass following ROOM5 checkpoint `d61c372`.
 
 **Purpose:** preserve current behavior before playtest-driven fixes and later refactoring. This is a snapshot of the implementation as-is, not a target design.
 
@@ -29,7 +38,8 @@ Primary files:
 Current shape:
 
 - Inventory has **4 columns × 5 rows (20 slots)** in a 420 × 600 reference-unit movable panel.
-- Outside pointer-down closes inventory and consumes that input. ROOM1 image/prototype and ROOM4/5 views check the consumed frame; ROOM2/3 retain their existing gesture blocking.
+- Ordinary outside pointer-down closes inventory and consumes the input. Exception: each ROOM1–5 view registers its currently available back control. Clicking that control outside inventory passes the same pointer-down to room navigation without closing inventory; the room changes on the first click and inventory remains open. Inventory-covered controls, previews, drags, inactive back controls, room inspection modals and expired/transition-blocked sessions do not qualify. Owner registrations are removed on view destruction. Inventory retains its earlier execution order so it decides consumption before room handlers.
+- Verification: inventory smoke coverage includes navigation passthrough, ordinary outside dismissal after unregistration and precedence of inventory controls over navigation. Tests are authored, not yet executed in Unity; all-room visual/back-navigation QA remains pending.
 - `InventoryManager` is a persistent shared runtime service created through `InventoryManager.GetOrCreate()`.
 - It implements `IInventoryAccess` and `IInventoryCombinationPolicyRegistry`.
 - It owns item storage, inventory window UI, card/detail UI, item preview UI, hover text, selected item state, item drag ghost, item release events, item replacement/removal, and registered combination policies.
