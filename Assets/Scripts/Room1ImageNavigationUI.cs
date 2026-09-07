@@ -59,7 +59,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     private Text hintText;
     private GameObject messageBar;
     private Text messageText;
-    private Coroutine messageRoutine;
     private GameObject passwordDisplayObject;
     private Text passwordDisplayText;
     private GameObject doorPasswordDisplayObject;
@@ -194,6 +193,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
             return;
         }
 
+        if (currentView == RoomView.Newspaper && !clearOverlay.activeSelf)
+        {
+            if (Pointer.current.press.wasPressedThisFrame) ProcessNewspaperPointer(pointerPosition);
+            return;
+        }
+
         bool pointerOverBack = backButton.gameObject.activeSelf &&
             RectTransformUtility.RectangleContainsScreenPoint(backButton, pointerPosition, canvas.worldCamera);
         UpdateHotspotHighlight(pointerPosition);
@@ -249,18 +254,33 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         if (messageBar == null)
             return;
 
-        messageText.text = message;
-        messageBar.SetActive(true);
-
-        if (messageRoutine != null)
-            StopCoroutine(messageRoutine);
-
-        messageRoutine = StartCoroutine(HideMessageAfterDelay());
+        // ROOM1 QA revision: separate guidance/result popups are intentionally hidden.
+        messageBar.SetActive(false);
     }
 
     public void ShowNewspaper()
     {
+        if (currentView != RoomView.Desk) SetView(RoomView.Desk, true);
         SetView(RoomView.Newspaper, true);
+    }
+
+    public void ProcessNewspaperPointer(Vector2 position)
+    {
+        if (currentView != RoomView.Newspaper) return;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(imageFrame, position, canvas.worldCamera, out Vector2 local)) return;
+        Rect bounds = imageFrame.rect;
+        Vector2 point = new Vector2((local.x - bounds.xMin) / bounds.width * ImageWidth,
+            (bounds.yMax - local.y) / bounds.height * ImageHeight);
+        // Match the paper silhouette in the supplied full desk/newspaper artwork.
+        Vector2[] outline = { new Vector2(380f, 235f), new Vector2(730f, 251f),
+            new Vector2(1102f, 232f), new Vector2(1215f, 1024f), new Vector2(315f, 1024f) };
+        bool inside = false;
+        for (int i = 0, j = outline.Length - 1; i < outline.Length; j = i++)
+            if ((outline[i].y > point.y) != (outline[j].y > point.y) &&
+                point.x < (outline[j].x - outline[i].x) * (point.y - outline[i].y) /
+                (outline[j].y - outline[i].y) + outline[i].x)
+                inside = !inside;
+        if (!inside) GoBack(); // Update returns immediately: this click cannot activate a desk hotspot.
     }
 
     public void ShowPhone(bool alreadyUnlocked)
@@ -396,8 +416,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         Image button = CreateImage(imageFrame, name, new Color(.08f, .06f, .04f, .95f));
         SetNormalizedRect(button.rectTransform, x, 925f, 150f, 48f);
-        Text label = CreateText(button.rectTransform, "Label", "서랍 닫기", 23, TextAnchor.MiddleCenter, Color.white);
-        Stretch(label.rectTransform);
         AddPixelHotspot(RoomView.Desk, x, 925f, 150f, 48f, "서랍 닫기", close,
             () => button.gameObject.activeInHierarchy);
         return button.gameObject;
@@ -428,8 +446,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         if (leftDrawerObject == null) return;
         bool desk = currentView == RoomView.Desk;
-        leftDrawerCloseButton.SetActive(desk && controller.LeftDrawerOpen && !controller.LeftDrawerCompleted);
-        rightDrawerCloseButton.SetActive(desk && controller.RightDrawerOpen && !controller.RightDrawerCompleted);
+        leftDrawerCloseButton.SetActive(desk && controller.LeftDrawerOpen);
+        rightDrawerCloseButton.SetActive(desk && controller.RightDrawerOpen);
         leftDrawerObject.gameObject.SetActive(desk && controller.LeftDrawerOpen);
         rightDrawerObject.gameObject.SetActive(desk && controller.RightDrawerOpen);
         BindDrawerCrop(leftDrawerObject, library.emptyPhotoDrawer != null ? library.emptyPhotoDrawer : library.photoDrawer,
@@ -496,6 +514,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         hintText = CreateText(hintBackground.rectTransform, "Hint", string.Empty, 23,
             TextAnchor.MiddleCenter, new Color(0.86f, 0.83f, 0.76f, 1f));
         Stretch(hintText.rectTransform, 10f);
+        hintBackground.gameObject.SetActive(false);
 
         Image bar = CreateImage(imageFrame, "MessageBar", new Color(0.025f, 0.022f, 0.02f, 0.94f));
         messageBar = bar.gameObject;
@@ -509,7 +528,8 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
     {
         Image display = CreateImage(imageFrame, "PhonePasswordDisplay", new Color(0.01f, 0.01f, 0.012f, 0.9f));
         passwordDisplayObject = display.gameObject;
-        SetNormalizedRect(display.rectTransform, 658f, 426f, 205f, 48f);
+        // Center on PhoneBody (x=582, width=390), preserving the keypad-relative height.
+        SetNormalizedRect(display.rectTransform, 674.5f, 426f, 205f, 48f);
         passwordDisplayText = CreateText(display.rectTransform, "Digits", "_ _ _ _", 28,
             TextAnchor.MiddleCenter, Color.white);
         Stretch(passwordDisplayText.rectTransform, 4f);
@@ -624,8 +644,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.Overview, 1170f, 175f, 366f, 585f,
             "오른쪽 벽의 도구 살펴보기", () => SetView(RoomView.RightWall, true));
         AddPixelHotspot(RoomView.Overview, 710f, 800f, 190f, 170f,
-            "바닥의 휴대전화 확인", () => OpenItemChoice(InventoryItemType.Phone),
-            () => !controller.PhoneCollected);
+            "바닥의 휴대전화 사용", controller.UsePhone);
 
         AddPixelHotspot(RoomView.Desk, 548f, 105f, 150f, 205f,
             "To Do List 읽기", () => SetView(RoomView.TodoList, true));
@@ -634,9 +653,9 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         AddPixelHotspot(RoomView.Desk, 555f, 440f, 345f, 180f,
             "신문 읽기", controller.ReadNewspaper);
         AddPixelHotspot(RoomView.Desk, 140f, 740f, 380f, 284f,
-            "왼쪽 서랍 열기·닫기", OpenPhotoDrawerView, () => !controller.LeftDrawerCompleted);
+            "왼쪽 서랍 열기·닫기", OpenPhotoDrawerView);
         AddPixelHotspot(RoomView.Desk, 1000f, 740f, 380f, 284f,
-            "오른쪽 서랍 열기·닫기", OpenUsbDrawerView, () => !controller.RightDrawerCompleted);
+            "오른쪽 서랍 열기·닫기", OpenUsbDrawerView);
 
         AddPixelHotspot(RoomView.UsbDrawer, 1040f, 700f, 275f, 230f,
             "서랍 안 USB 확인", () => OpenItemChoice(InventoryItemType.USB),
@@ -707,48 +726,20 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     public void OpenItemChoice(InventoryItemType type)
     {
-        if (inventory.HasItem(type)) return;
-        string title;
-        Sprite sprite;
-        Action acquire;
-        switch (type)
+        // Keep the existing entry point, but ROOM1 no longer presents pickup choices.
+        fieldChoiceModal?.Close();
+        if (type == InventoryItemType.Phone)
         {
-            case InventoryItemType.Phone:
-                title = "휴대전화"; sprite = library.phoneItem; acquire = controller.OpenPhone;
-                break;
-            case InventoryItemType.USB:
-                if (!controller.RightDrawerOpen || controller.RightDrawerCompleted) return;
-                title = "USB"; sprite = library.usbItem; acquire = controller.CollectUsb;
-                break;
-            case InventoryItemType.PhotoFragment:
-                if (!controller.LeftDrawerOpen || controller.LeftDrawerCompleted) return;
-                title = "사진 조각"; sprite = library.photoFragmentItem; acquire = controller.CollectPhotoFragment;
-                break;
-            default: return;
+            controller.UsePhone();
+            return;
         }
-        fieldInspectImage.gameObject.SetActive(false);
-        Action pickup = () =>
-        {
-            fieldChoiceModal.Close();
-            acquire();
-            sceneImage.sprite = GetSprite(currentView);
-            RefreshDrawerObjects();
-        };
-        fieldChoiceModal.Bind(title, string.Empty,
-            type == InventoryItemType.Phone ? "사용한다" : "확인한다", () =>
-            {
-                if (type == InventoryItemType.Phone)
-                {
-                    fieldChoiceModal.Close();
-                    controller.UsePhone();
-                    return;
-                }
-                fieldInspectImage.sprite = sprite;
-                fieldInspectImage.gameObject.SetActive(sprite != null);
-                fieldChoiceModal.BindTwoActions(title, string.Empty,
-                    "획득한다", pickup, "닫기", () => fieldChoiceModal.Close());
-            }, "획득한다", pickup, "취소", () => fieldChoiceModal.Close());
-        fieldChoiceModal.Open();
+        if (inventory.HasItem(type)) return;
+        if (type == InventoryItemType.USB && controller.RightDrawerOpen && !controller.RightDrawerCompleted)
+            controller.CollectUsb();
+        else if (type == InventoryItemType.PhotoFragment && controller.LeftDrawerOpen && !controller.LeftDrawerCompleted)
+            controller.CollectPhotoFragment();
+        sceneImage.sprite = GetSprite(currentView);
+        RefreshDrawerObjects();
     }
 
     private void InspectDoorKeypad()
@@ -795,10 +786,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private IEnumerator ReturnAfterDoorUnlock()
     {
-        yield return new WaitForSecondsRealtime(1f);
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.UnlockDelay);
         doorUnlockFeedbackPending = false;
         if (currentView == RoomView.DoorKeypad)
+        {
             GoBack();
+            controller.TryExitRoom();
+        }
     }
 
     private void RefreshDoorPasswordDisplay()
@@ -824,6 +818,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
         enteredPassword += number.ToString();
         RefreshPasswordDisplay();
+        if (enteredPassword.Length == 4) SubmitPassword();
     }
 
     private void DeletePasswordDigit()
@@ -837,11 +832,13 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void SubmitPassword()
     {
+        if (controller.PhoneUnlocked || enteredPassword.Length != 4) return;
         if (controller.SubmitPhonePassword(enteredPassword))
             return;
 
         enteredPassword = string.Empty;
-        RefreshPasswordDisplay();
+        passwordDisplayText.text = "입력 오류";
+        passwordDisplayText.color = new Color(1f, .35f, .35f, 1f);
     }
 
     private void RefreshPasswordDisplay()
@@ -858,6 +855,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         }
 
         passwordDisplayText.text = display;
+        passwordDisplayText.color = Color.white;
     }
 
     private void SetView(RoomView nextView, bool rememberCurrent)
@@ -873,12 +871,12 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         RefreshDrawerObjects();
         sceneImage.sprite = GetSprite(nextView);
         screenTitle.text = GetViewTitle(nextView);
-        backButton.gameObject.SetActive(history.Count > 0);
+        backButton.gameObject.SetActive(history.Count > 0 && nextView != RoomView.Newspaper);
         hintText.text = GetViewHint(nextView);
 
         passwordDisplayObject.SetActive(nextView == RoomView.Phone && !controller.PhoneUnlocked);
         doorPasswordDisplayObject.SetActive(nextView == RoomView.DoorKeypad && !controller.DoorUnlocked);
-        doorStatusObject.SetActive(nextView == RoomView.Door);
+        doorStatusObject.SetActive(false);
         RefreshDoorStatus();
         ClearHotspotHighlights();
     }
@@ -897,9 +895,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         switch (view)
         {
             case RoomView.Overview:
-                return controller.PhoneCollected && library.overviewWithoutPhone != null
-                    ? library.overviewWithoutPhone
-                    : library.overview;
+                return library.overview;
             case RoomView.Desk: return library.desk;
             case RoomView.RightWall: return library.rightWall;
             case RoomView.Door: return library.door;
@@ -1016,7 +1012,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
                 continue;
 
             if (hotspot.highlight != null)
-                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight);
+                hotspot.highlight.color = Color.clear;
             hintText.text = hotspot.hoverText;
             return;
         }
@@ -1165,13 +1161,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
         });
     }
 
-    private IEnumerator HideMessageAfterDelay()
-    {
-        yield return new WaitForSecondsRealtime(4f);
-        messageBar.SetActive(false);
-        messageRoutine = null;
-    }
-
     private Image CreateImage(RectTransform parent, string objectName, Color color)
     {
         GameObject imageObject = new GameObject(objectName);
@@ -1242,15 +1231,6 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private static Font CreateRuntimeFont()
     {
-        string[] preferredFonts =
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        };
-
-        return Font.CreateDynamicFontFromOSFont(preferredFonts, 32);
+        return GameUiFont.Current;
     }
 }

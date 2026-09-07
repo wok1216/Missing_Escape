@@ -4,6 +4,13 @@
 
 This Spec freezes the adopted shared inventory contract for this integration phase. The observable baseline is the ROOM1 inventory snapshot at `06bfbc188c225a4990465856ebe553afdbf130fc`, `Assets/Scripts/InventoryManager.cs` blob `2e43c64288ae69aa8a9e08c75ca09538450953df`, cross-checked with the ROOM1/ROOM5 smoke tests from the same snapshot. Current ROOM2/3 code is evidence only for compatibility outcomes; it is not baseline behavior.
 
+## Confirmed QA amendment: layout and initial placement
+
+- Shared inventory uses **2 columns × 6 rows (12 slots)**. First opening places the window in the lower-right with a margin; later openings retain its moved position, clamping to the visible screen if needed. Room transitions preserve the persistent window's position. No save/relaunch persistence is implied.
+- Keep draggable-header/close controls, capacity refusal, ownership and input protection. Do not silently discard items to fit the smaller capacity; full-run carryover capacity requires QA.
+- ROOM1 now grants USB/photo fragments directly on field click and never grants phone ownership. Its phone remains field-use-only. This ROOM1 policy does not change shared inventory capabilities. ROOM2 subsequently adopted direct hook/drawer-photo/sink-photo pickups under its own [QA amendment](ROOM2_SPEC.md#current-qa-interaction-amendment); other rooms keep their existing policies.
+- These confirmed amendments override conflicting historical baseline facts below. Current ROOM1 details: [ROOM1_CURRENT_SNAPSHOT.md](ROOM1_CURRENT_SNAPSHOT.md).
+
 ## Confirmed integration amendment: outside back navigation
 
 This amendment takes precedence over the historical baseline for pointer dismissal in the integrated ROOM1–5 build. Current implementation details are in [SHARED_CURRENT_SNAPSHOT.md](SHARED_CURRENT_SNAPSHOT.md).

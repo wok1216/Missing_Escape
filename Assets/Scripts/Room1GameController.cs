@@ -149,22 +149,19 @@ public class Room1GameController : MonoBehaviour
 
     public void ToggleLeftDrawer()
     {
-        if (LeftDrawerCompleted) return;
         LeftDrawerOpen = !LeftDrawerOpen;
         roomUI.SetDrawerOpened(RightDrawerOpen);
     }
 
     public void ToggleRightDrawer()
     {
-        if (RightDrawerCompleted) return;
         RightDrawerOpen = !RightDrawerOpen;
         roomUI.SetDrawerOpened(RightDrawerOpen);
     }
 
     public void OpenPhone()
     {
-        CollectRoomItem(InventoryItemType.Phone, imageLibrary != null ? imageLibrary.phoneItem : null,
-            "휴대전화");
+        UsePhone();
     }
 
     public void UsePhone()
@@ -256,6 +253,7 @@ public class Room1GameController : MonoBehaviour
 
     public void TryExitRoom()
     {
+        if (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) return;
         if (!DoorUnlocked)
         {
             ShowMessage("문은 굳게 잠겨 있다. 전자 잠금장치가 반응하지 않는다.");

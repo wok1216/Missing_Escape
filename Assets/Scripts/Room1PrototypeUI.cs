@@ -575,7 +575,7 @@ public class Room1PrototypeUI : MonoBehaviour, IRoom1View
 
     private IEnumerator HideMessageAfterDelay()
     {
-        yield return new WaitForSecondsRealtime(4f);
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
 
         if (messageText != null)
             messageText.transform.parent.gameObject.SetActive(false);
@@ -666,15 +666,6 @@ public class Room1PrototypeUI : MonoBehaviour, IRoom1View
 
     private static Font CreateRuntimeFont()
     {
-        string[] preferredFonts =
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        };
-
-        return Font.CreateDynamicFontFromOSFont(preferredFonts, 32);
+        return GameUiFont.Current;
     }
 }

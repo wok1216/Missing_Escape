@@ -2,6 +2,18 @@
 
 **Status:** Confirmed ROOM2 gameplay/UX contract. ROOM1→ROOM2→ROOM3 transition and shared-inventory continuity are integrated. Remaining room-local follow-up is limited to broad hotspot/presentation optimization and replacement with the final enlarger asset; timer behavior and save/load persistence remain later shared-integration work.
 
+## Current QA interaction amendment
+
+Understood as: apply ROOM1-style hidden guidance and direct field pickups to ROOM2, and align the left-wall computer-area drawer's open/close targets to the rendered drawer rather than the whole cabinet. This amendment overrides older conflicting interaction descriptions below.
+
+- Hide the separate context/hover hint and transient result-message text. Preserve monitor memo text, photo/mapping clues, keypad controls, Back and completion controls. Shared hotspot emphasis is unchanged.
+- Clicking the floor hook, drawer photo fragment, or drained-sink photos acquires directly without inspect/acquire/cancel choices. Controller-owned prerequisite, duplicate and capacity checks remain; the four-photo set still uses its existing acquisition path, marking the field set collected only after all four items are owned. That path is not atomic: a capacity failure can leave some photos already owned, with the field interaction available to retry. Reduced 12-slot full-run capacity needs QA.
+- Clicking the enlarger directly opens its base workspace without a use/inspect/cancel modal. **확대한다 remains**: loading a photo does not automatically magnify it.
+- Keypad input is constrained to the original red display interior, with a transparent UI background: reference rect `(559.2,113.5,266.8,75.6)` derived from the aspect-fitted 343×534 keypad art. Preserve digit entry/raycasting; do not paint over the display frame.
+- Successful door code waits for the shared unlock feedback duration (default 1 second), then requests the success overlay automatically, without a second door click. Both old-photo ownership prerequisites and expiration guards remain. The overlay's explicit ROOM3 button, not keypad release, loads the next scene. Missing pieces still require collecting them and using the unlocked door afterward.
+- Drawer opening targets only the closed middle drawer front `(960,715,270,145)`; closing targets the rendered open front `(1095,885,295,65)`, in the room's reference coordinates. Only the target for the current state is enabled. The close target is below the photo pickup area `(1000,700,220,180)` and does not overlap it. The empty drawer remains closable/reopenable without respawning its photo.
+- `Room2PlayerNavigationViewTest` expectations now cover direct pickups, hidden guidance and empty-drawer reopen. Actual Play Mode/pointer QA of this revision remains pending. Source changes do not update an existing WebGL package or hosted session.
+
 ## 1. Source and context binding
 
 This specification is bound to:
@@ -129,11 +141,8 @@ The ROOM2 inventory card for the carried phone does not expose its ROOM1-only `�
 
 - The enlarger operates on the four sink-photo contents, not on either old-photo piece.
 - Inventory retains four internal contents named `사진 1`, `사진 2`, `사진 3`, and `사진 4`, but all four cards use the same supplied drain-photo inspection image. X/Y/Z/W are hidden reveal results, not item names or distinct inventory art.
-- Clicking the enlarger opens exactly three actions: `확인한다 / 사용한다 / 취소`.
-  - `확인한다` keeps the current room surface and shows only a short sentence communicating that a photo could be enlarged. The exact prose remains a Design choice.
-  - `사용한다` enters the enlarger workspace on its base image: the enlarged empty floor, an active photo-drop area, and Back.
-  - `취소` closes the choice without changing ownership or puzzle state.
-- A carried sink photo may also be dragged directly onto the enlarger object. This skips the choice and opens the same workspace with that photo loaded but not magnified.
+- Clicking the enlarger directly enters its base workspace: the empty floor, active photo-drop area, and Back. No inspect/use/cancel choice is shown.
+- A carried sink photo may also be dragged directly onto the enlarger object, opening the same workspace with that photo loaded but not magnified.
 - In the workspace, dragging a photo onto the floor replaces the current presentation with that photo's non-magnified loaded state. It must not reveal X/Y/Z/W, display `X=1`-style text, call the Rules-owned photo inspection/reveal operation, or mark the photo revealed.
 - A clear `확대한다` button is visible and active only when a valid photo is loaded and not yet magnified. Clicking it is the only path that calls the Rules-owned photo inspection/reveal operation.
 - After `확대한다`, the workspace switches to the magnified presentation/result and only then displays the mapping. Result state does not disable the workspace drop area. Another photo can be dropped immediately, replacing the result with that new photo's loaded state and requiring `확대한다` again.

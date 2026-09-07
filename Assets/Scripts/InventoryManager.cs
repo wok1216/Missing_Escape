@@ -82,12 +82,13 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
     [Header("완성 신문 설정 (비워두면 이름으로 자동 탐색)")]
     public SpriteRenderer wholeNewspaperRenderer;
 
-    private const int Columns = 4;
-    private const int Rows = 5;
+    private const int Columns = 2;
+    private const int Rows = 6;
     private const int SlotCount = Columns * Rows;
     private const float DoubleClickInterval = 0.35f;
     private static readonly Vector2 UiReferenceResolution = new Vector2(1080f, 1920f);
-    private static readonly Vector2 InventoryPanelSize = new Vector2(420f, 600f);
+    private static readonly Vector2 InventoryPanelSize = new Vector2(250f, 700f);
+    private bool initialInventoryPositionSet;
 
     private readonly List<InventoryEntry> items = new List<InventoryEntry>();
     private readonly List<Image> slotBackgrounds = new List<Image>();
@@ -1121,7 +1122,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
         Image headerBackground = headerObject.AddComponent<Image>();
         headerBackground.color = new Color(0.095f, 0.09f, 0.11f, 1f);
 
-        Text title = CreateText(inventoryHeaderRect, "InventoryTitle", "인벤토리 · 드래그 이동", 20, TextAnchor.MiddleLeft);
+        Text title = CreateText(inventoryHeaderRect, "InventoryTitle", "인벤토리", 20, TextAnchor.MiddleLeft);
         title.rectTransform.anchorMin = Vector2.zero;
         title.rectTransform.anchorMax = Vector2.one;
         title.rectTransform.offsetMin = new Vector2(26f, 0f);
@@ -1382,6 +1383,20 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             return;
 
         inventoryPanel.SetActive(shouldOpen);
+        if (shouldOpen)
+        {
+            Canvas.ForceUpdateCanvases();
+            if (!initialInventoryPositionSet)
+            {
+                Rect bounds = inventoryCanvasRect.rect;
+                Vector2 size = inventoryPanelRect.rect.size;
+                inventoryPanelRect.anchoredPosition = ClampInventoryPosition(new Vector2(
+                    bounds.xMax - size.x * .5f - 24f, bounds.yMin + size.y * .5f + 24f));
+                initialInventoryPositionSet = true;
+            }
+            else
+                inventoryPanelRect.anchoredPosition = ClampInventoryPosition(inventoryPanelRect.anchoredPosition);
+        }
         isDraggingInventory = false;
 
         if (!shouldOpen)
@@ -1583,16 +1598,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
 
     private static Font CreateRuntimeFont()
     {
-        string[] preferredFonts =
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        };
-
-        return Font.CreateDynamicFontFromOSFont(preferredFonts, 18);
+        return GameUiFont.Current;
     }
 
     private static Color NormalSlotColor()

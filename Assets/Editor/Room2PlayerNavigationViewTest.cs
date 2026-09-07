@@ -63,23 +63,17 @@ public static class Room2PlayerNavigationViewTest
         Require(!view.HasBackControl, "Overview should not show Back before entering a viewpoint.");
 
         Require(view.ActivateHotspot("FloorHook"), "Floor hook hotspot was not clickable from overview.");
-        Require(view.IsFieldModalOpen && view.FieldModalBlocksRaycasts && view.ActiveHotspotIds.Count == 0,
-            "Field item modal did not consume room input.");
-        int before = controller.Rules.HasHook ? 1 : 0;
-        Require(view.InspectCollection() == Room2ActionResult.Success && !controller.Rules.HasHook,
-            "Inspecting the hook acquired it or mutated room facts.");
-        view.CancelCollection();
-        Require(!view.IsFieldModalOpen && !controller.Rules.HasHook && view.CurrentBackgroundSprite == overviewBase,
-            "Canceling the hook modal mutated state or swapped the stable overview base image.");
-        Require(view.ActivateHotspot("FloorHook") && view.AcquireCollection() == Room2ActionResult.Success,
-            "Acquiring the hook through its contextual modal failed.");
+        Require(!view.IsFieldModalOpen && controller.Rules.HasHook,
+            "Hook click did not acquire immediately without a modal.");
+        foreach (var text in view.GetComponentsInChildren<UnityEngine.UI.Text>(true))
+            if (text.name == "ContextHint" || text.name == "Message")
+                Require(!text.gameObject.activeSelf, "ROOM2 guidance text remains visible.");
         Require(controller.Rules.HasHook && !Contains(view.ActiveHotspotIds, "FloorHook") && !view.IsHookLayerVisible &&
                 view.CurrentBackgroundSprite == overviewBase,
             "Acquired hook stayed visible/interactable or changed the whole overview background.");
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook,
                     CenterOf(view.transform, "Hotspot_Overview_FloorHook")) == ItemUseResult.WrongItem,
             "Repeat interaction at the acquired hook region reached a puzzle target.");
-        _ = before;
     }
 
     private static void AssertComputerContext(Room2View view, Room2GameController controller, FakeInventoryAccess inventory)
@@ -99,17 +93,22 @@ public static class Room2PlayerNavigationViewTest
         Require(view.IsRightPhotoLayerVisible && view.RightPhotoLayerSprite == library.rightOldPhotoFragmentDrawerLayer &&
                 SameRect(view.transform, "RightPhotoLayer", "Hotspot_ComputerArea_DrawerRightPhoto"),
             "Delivered right-photo art and its acquisition hotspot were not aligned inside the open drawer.");
-        Require(HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "Drawer", "DrawerRightPhoto"),
+        Require(HasExactly(view.ActiveHotspotIds, "ComputerCloseup", "DrawerClose", "DrawerRightPhoto"),
             "Open drawer did not contextually expose the right old-photo piece.");
-        Require(view.ActivateHotspot("DrawerRightPhoto"), "Right old-photo piece was not clickable only from the open drawer.");
         int itemCount = inventory.ItemCount;
-        Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount && controller.IsDrawerOpen,
-            "Right old-photo inspect acquired inventory or closed the drawer.");
-        Require(view.AcquireCollection() == Room2ActionResult.Success && controller.IsDrawerOpen &&
+        Require(view.ActivateHotspot("DrawerRightPhoto"), "Right old-photo piece was not clickable only from the open drawer.");
+        Require(!view.IsFieldModalOpen && inventory.ItemCount == itemCount + 1 && controller.IsDrawerOpen &&
                 view.CurrentBackgroundSprite == library.computerAreaDrawerClosed && view.IsDrawerLayerVisible &&
                 !view.IsRightPhotoLayerVisible,
             "Right old-photo acquire closed the drawer, changed its stable background, or left the item art visible.");
         Require(!Contains(view.ActiveHotspotIds, "DrawerRightPhoto"), "Acquired right old-photo piece stayed interactable.");
+        Require(MatchesPixelRect(view.transform, "Hotspot_ComputerArea_Drawer", 960f, 715f, 270f, 145f) &&
+                MatchesPixelRect(view.transform, "Hotspot_ComputerArea_DrawerClose", 1095f, 885f, 295f, 65f),
+            "Drawer state-specific front targets changed unexpectedly.");
+        Require(view.ActivateHotspot("DrawerClose") && !controller.IsDrawerOpen &&
+                !Contains(view.ActiveHotspotIds, "DrawerClose"), "Empty drawer did not close or retire its close target.");
+        Require(view.ActivateHotspot("Drawer") && controller.IsDrawerOpen && !view.IsRightPhotoLayerVisible &&
+                inventory.ItemCount == itemCount + 1, "Reopening empty drawer respawned its photo or changed ownership.");
 
         Require(view.ActivateHotspot("ComputerCloseup"), "Computer closeup was not reachable from the computer area.");
         Require(view.CurrentBackgroundSprite == library.computerCloseup,
@@ -161,11 +160,9 @@ public static class Room2PlayerNavigationViewTest
         Require(view.UseItemOnTargetAtScreenPosition(InventoryItemType.OldMetalHook, sinkDrop) == ItemUseResult.WrongItem &&
                 controller.Rules.IsSinkDrained && inventory.HasItem(InventoryItemType.OldMetalHook),
             "Repeated hook drop after draining regressed state or consumed the hook.");
-        Require(view.ActivateHotspot("SinkPhotos"), "Sink photos were not clickable after drain.");
         itemCount = inventory.ItemCount;
-        Require(view.InspectCollection() == Room2ActionResult.Success && inventory.ItemCount == itemCount,
-            "Inspecting sink photos auto-acquired inventory.");
-        Require(view.AcquireCollection() == Room2ActionResult.Success && !Contains(view.ActiveHotspotIds, "SinkPhotos") &&
+        Require(view.ActivateHotspot("SinkPhotos"), "Sink photos were not clickable after drain.");
+        Require(!view.IsFieldModalOpen && inventory.ItemCount == itemCount + 4 && !Contains(view.ActiveHotspotIds, "SinkPhotos") &&
                 view.CurrentBackgroundSprite == library.sinkCloseupDrained,
             "Sink-photo acquisition did not select the delivered drained-empty sink frame.");
         Require(inventory.GetSprite(InventoryItemType.SinkPhoto1) == library.sinkPhoto1InventoryInspection &&
@@ -178,11 +175,7 @@ public static class Room2PlayerNavigationViewTest
         Require(view.ActivateHotspot("EnlargerCloseup"), "Enlarger closeup was not reachable contextually.");
         Require(HasExactly(view.ActiveHotspotIds, "EnlargerPhotoTarget"),
             "Enlarger closeup did not expose exactly one coherent click/drop target.");
-        Require(view.ActivateHotspot("EnlargerPhotoTarget") && view.InspectCollection() == Room2ActionResult.Success &&
-                view.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
-            "Unified enlarger target did not preserve the inspect choice.");
-        view.CancelCollection();
-        Require(view.ActivateHotspot("EnlargerPhotoTarget") && view.ConfirmCollection() == Room2ActionResult.Success &&
+        Require(view.ActivateHotspot("EnlargerPhotoTarget") && !view.IsFieldModalOpen &&
                 view.CurrentSurface == Room2ViewSurface.EnlargerReveal && view.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.BaseFloor,
             "Unified enlarger target did not preserve the empty projected-floor use path.");
         view.NavigateBack();
@@ -293,13 +286,13 @@ public static class Room2PlayerNavigationViewTest
             "3412 did not hold unlock feedback on the keypad closeup.");
         view.CompletePendingKeypadReleaseForTesting();
         Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(view.MessageText) &&
-                view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM1의 왼쪽"),
+                view.ActivateHotspot("DoorExit") && view.MessageText == "아직 확인하지 않은 게 있는 것 같다.",
             "Unlocked exit did not precisely report the missing ROOM1 left fragment.");
         FakeInventoryAccess inventory = (FakeInventoryAccess)typeof(Room2GameController)
             .GetField("inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             .GetValue(controller);
         inventory.AddItemOnce(InventoryItemType.PhotoFragment, null);
-        Require(view.ActivateHotspot("DoorExit") && view.MessageText.Contains("ROOM2 완료"),
+        Require(view.ActivateHotspot("DoorExit") && view.MessageText == "문이 열렸다.",
             "Unlocked exit did not present a ready-for-ROOM3 completion state once both fragments were carried.");
     }
 

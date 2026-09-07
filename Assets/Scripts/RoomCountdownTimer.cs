@@ -412,13 +412,6 @@ public class RoomCountdownTimer : MonoBehaviour
 
     private static Font CreateRuntimeFont()
     {
-        return Font.CreateDynamicFontFromOSFont(new[]
-        {
-            "Apple SD Gothic Neo",
-            "Malgun Gothic",
-            "Noto Sans CJK KR",
-            "Arial Unicode MS",
-            "Arial"
-        }, 32);
+        return GameUiFont.Current;
     }
 }

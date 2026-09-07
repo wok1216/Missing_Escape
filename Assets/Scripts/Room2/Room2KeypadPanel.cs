@@ -49,8 +49,10 @@ public sealed class Room2KeypadPanel
 
         GameObject inputObject = new GameObject("CodeInput", typeof(RectTransform), typeof(Image), typeof(InputField));
         inputObject.transform.SetParent(panel.transform, false);
-        SetPixelRect(inputObject.GetComponent<RectTransform>(), 542f, 103f, 318f, 96f);
-        inputObject.GetComponent<Image>().color = new Color(.32f, 0f, 0f, .72f);
+        // Original 343x534 art is aspect-fitted into 1402x1122. Its display interior
+        // (104,54)-(231,90) maps here; use the artwork's red glass, not a larger red overlay.
+        SetPixelRect(inputObject.GetComponent<RectTransform>(), 559.2f, 113.5f, 266.8f, 75.6f);
+        inputObject.GetComponent<Image>().color = Color.clear;
         input = inputObject.GetComponent<InputField>();
         input.characterLimit = 4;
         input.contentType = InputField.ContentType.IntegerNumber;

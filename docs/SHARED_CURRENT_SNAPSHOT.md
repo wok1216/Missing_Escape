@@ -2,6 +2,10 @@
 
 **Branch:** `integration/room1-5-shared`
 
+### ROOM1–2 QA checkpoint
+
+ROOM1–2 and shared inventory/timer/modal/exit UI use the bundled [font](FONTS.md). `InteractionTimingSettings` supplies a 1-second unlock wait and 2-second message duration; ROOM1/2 guide text is hidden. ROOM1 hotspot emphasis is suppressed. Later-room timing/presentation and WebGL build changes are outside this commit. Runtime/editor source compilation passed; revised Play Mode tests have not been executed.
+
 ### Shared hotspot appearance
 
 - Edit `Assets/Resources/HotspotVisualSettings.asset` in the Unity Inspector. `hoverSkin` selects a GUISkin's box style; leave it empty to use the runtime default. `hoverColor` tints that skin (including alpha). `dragTargetColor` controls compatible drag-target emphasis; `buttonHoverBlend` controls tint blending for already-visible buttons without changing their base opacity.
@@ -37,7 +41,7 @@ Primary files:
 
 Current shape:
 
-- Inventory has **4 columns × 5 rows (20 slots)** in a 420 × 600 reference-unit movable panel.
+- Inventory now has **2 columns × 6 rows (12 slots)** in a 250 × 700 reference-unit movable panel. First opening is lower-right with a margin; later openings retain the moved position (clamped if outside the current screen), including room transitions within the session. No automatic deletion of existing items is introduced.
 - Ordinary outside pointer-down closes inventory and consumes the input. Exception: each ROOM1–5 view registers its currently available back control. Clicking that control outside inventory passes the same pointer-down to room navigation without closing inventory; the room changes on the first click and inventory remains open. Inventory-covered controls, previews, drags, inactive back controls, room inspection modals and expired/transition-blocked sessions do not qualify. Owner registrations are removed on view destruction. Inventory retains its earlier execution order so it decides consumption before room handlers.
 - Verification: inventory smoke coverage includes navigation passthrough, ordinary outside dismissal after unregistration and precedence of inventory controls over navigation. Tests are authored, not yet executed in Unity; all-room visual/back-navigation QA remains pending.
 - `InventoryManager` is a persistent shared runtime service created through `InventoryManager.GetOrCreate()`.
@@ -48,7 +52,8 @@ Current shape:
 
 Room use:
 
-- ROOM1 image UI uses inventory for optional phone, required USB and photo fragment. Newspaper is field-read-only. Legacy torn/whole-newspaper paths remain outside the revised image interaction flow.
+- ROOM1 image UI directly collects required USB/photo fragments without choices; the phone is field-use-only and never acquired. Newspaper is field-read-only and closes to the desk on an outside-paper click. Empty drawers can close/reopen after collection without respawning items. ROOM1 hints/result bars and hotspot emphasis are hidden. Full contract: [ROOM1_CURRENT_SNAPSHOT.md](ROOM1_CURRENT_SNAPSHOT.md).
+- ROOM2 directly acquires field items, opens the enlarger workspace on click (retaining `확대한다`), and attempts completion after unlock feedback with both photo-piece prerequisites intact. Guide text is hidden; drawer targets and keypad entry align to their artwork. [ROOM2 QA amendment](ROOM2_SPEC.md#current-qa-interaction-amendment).
 - ROOM4 uses inventory for `Film`; using/activating film attempts to place it on the map when the current view is the map.
 - ROOM5 uses inventory for interview record, betrayal note, and student ID.
 

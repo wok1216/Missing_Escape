@@ -204,7 +204,7 @@ public sealed class FieldChoiceModal
         go.transform.SetParent(parent, false);
         Text text = go.AddComponent<Text>();
         text.text = value ?? string.Empty;
-        text.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = font != null ? font : GameUiFont.Current;
         text.fontSize = size;
         text.alignment = anchor;
         text.color = color;

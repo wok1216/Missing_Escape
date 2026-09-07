@@ -80,7 +80,10 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.Overview, "FloorHook", 760f, 925f, 320f, 115f, "바닥의 금속 고리를 확인한다", () => beginChoice(Room2FieldChoice.Hook), () => !controller.Rules.HasHook);
 
         Register(register, Room2ViewSurface.ComputerArea, "ComputerCloseup", 140f, 135f, 480f, 390f, "컴퓨터 화면을 가까이 본다", () => navigate(Room2ViewSurface.ComputerCloseup));
-        Register(register, Room2ViewSurface.ComputerArea, "Drawer", 925f, 430f, 450f, 560f, "서랍을 열어 본다", ToggleDrawer);
+        // Middle drawer only: closed front in the base art, opened front in DrawerOpenLayer.
+        // The open close-target starts below the photo (y=700..880), so pickup cannot toggle it.
+        Register(register, Room2ViewSurface.ComputerArea, "Drawer", 960f, 715f, 270f, 145f, "서랍을 연다", ToggleDrawer, () => !controller.IsDrawerOpen);
+        Register(register, Room2ViewSurface.ComputerArea, "DrawerClose", 1095f, 885f, 295f, 65f, "서랍을 닫는다", ToggleDrawer, () => controller.IsDrawerOpen);
         Register(register, Room2ViewSurface.ComputerArea, "DrawerRightPhoto", 1000f, 700f, 220f, 180f, "열린 서랍 안의 사진 조각", () => beginChoice(Room2FieldChoice.RightOldPhotoPiece), () => controller.IsDrawerOpen && !controller.Rules.HasRightOldPhotoPiece);
 
         Register(register, Room2ViewSurface.ComputerCloseup, "ComputerUsbTarget", 870f, 740f, 175f, 145f, "오른쪽 연결 패널에 USB를 끌어 놓는다", () => showMessage("인벤토리의 USB를 오른쪽 연결 패널에 끌어 놓자."), () => !controller.Rules.IsMemoAvailable);
@@ -95,7 +98,7 @@ public sealed class Room2HotspotMap
         Register(register, Room2ViewSurface.EnlargerReveal, "EnlargerWorkspacePhotoTarget", 380f, 295f, 650f, 465f, "다른 젖은 사진을 같은 확대기 대상에 끌어 놓아 바꿔 본다", ShowWorkspaceMessage);
 
         Register(register, Room2ViewSurface.DoorCloseup, "DoorKeypad", 770f, 350f, 170f, 250f, "문 옆 키패드를 누른다", () => navigate(Room2ViewSurface.Keypad), () => !controller.Rules.IsExitUnlocked);
-        Register(register, Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", ShowDoorExitStatus);
+        Register(register, Room2ViewSurface.DoorCloseup, "DoorExit", 430f, 110f, 330f, 760f, "잠금이 풀리면 문을 연다", TryExitRoom);
         Register(register, Room2ViewSurface.Keypad, "KeypadReopen", 344f, 0f, 714f, 1122f, "키패드 입력창을 다시 연다", openKeypadEntry,
             () => !controller.Rules.IsExitUnlocked && canOpenKeypadEntry());
     }
@@ -117,7 +120,7 @@ public sealed class Room2HotspotMap
         showMessage("USB의 메모가 모니터 화면에 열려 있다.");
     }
 
-    private void ShowDoorExitStatus()
+    public void TryExitRoom()
     {
         if (!controller.Rules.IsExitUnlocked)
         {

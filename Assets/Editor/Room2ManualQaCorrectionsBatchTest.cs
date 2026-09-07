@@ -49,13 +49,7 @@ public static class Room2ManualQaCorrectionsBatchTest
                 "Setup could not reach enlarger closeup.");
             Require(HasExactly(harness.View.ActiveHotspotIds, "EnlargerPhotoTarget"),
                 "Enlarger closeup must expose one coherent click/drop target rather than split regions.");
-            Require(harness.View.ActivateHotspot("EnlargerPhotoTarget") && harness.View.IsFieldModalOpen,
-                "Unified enlarger target did not preserve the inspect/use/cancel choice.");
-            Require(harness.View.InspectCollection() == Room2ActionResult.Success &&
-                    harness.View.CurrentSurface == Room2ViewSurface.EnlargerCloseup,
-                "Enlarger inspect choice changed surfaces or failed.");
-            harness.View.CancelCollection();
-            Require(harness.View.ActivateHotspot("EnlargerPhotoTarget") && harness.View.ConfirmCollection() == Room2ActionResult.Success &&
+            Require(harness.View.ActivateHotspot("EnlargerPhotoTarget") && !harness.View.IsFieldModalOpen &&
                     harness.View.CurrentSurface == Room2ViewSurface.EnlargerReveal &&
                     harness.View.ActiveEnlargerWorkspaceKind == Room2EnlargerWorkspaceKind.BaseFloor,
                 "Enlarger use choice did not preserve the empty projected-floor view.");
@@ -150,6 +144,20 @@ public static class Room2ManualQaCorrectionsBatchTest
             Require(harness.View.ActivateHotspot("KeypadReopen") && harness.View.IsKeypadEntryVisible,
                 "Could not reopen keypad entry on the same closeup after outside dismissal.");
             Transform keypadEntry = FindByName(harness.Root.transform, "KeypadEntry");
+            var codeInput = FindByName(keypadEntry, "CodeInput").GetComponent<UnityEngine.UI.Image>();
+            Require(codeInput.color.a == 0f && codeInput.raycastTarget,
+                "Keypad input must not paint over the artwork, but must remain clickable.");
+            RectTransform entryRect = codeInput.rectTransform;
+            float left = entryRect.anchorMin.x * 1402f;
+            float right = entryRect.anchorMax.x * 1402f;
+            float top = (1f - entryRect.anchorMax.y) * 1122f;
+            float bottom = (1f - entryRect.anchorMin.y) * 1122f;
+            // Original red glass is approximately (103,53)-(232,92) in the 343x534 art.
+            float scale = 1122f / 534f;
+            float inset = (1402f - 343f * scale) * .5f;
+            Require(left >= inset + 103f * scale && right <= inset + 232f * scale &&
+                    top >= 53f * scale && bottom <= 92f * scale,
+                "Keypad entry extends outside the artwork's display interior.");
             Canvas keypadCanvas = keypadEntry != null ? keypadEntry.GetComponent<Canvas>() : null;
             Require(keypadCanvas != null && keypadCanvas.overrideSorting && keypadCanvas.sortingOrder > 100,
                 "Keypad controls were not layered above the inventory canvas.");
@@ -183,7 +191,7 @@ public static class Room2ManualQaCorrectionsBatchTest
                 "Unlocked keypad entry remained reopenable during release feedback.");
             harness.View.CompletePendingKeypadReleaseForTesting();
             Require(harness.View.CurrentSurface == Room2ViewSurface.DoorCloseup && !harness.View.IsKeypadReleasePending &&
-                    string.IsNullOrEmpty(harness.View.MessageText) && !harness.View.ActivateHotspot("DoorKeypad"),
+                    harness.TransitionCount == 0 && !harness.View.ActivateHotspot("DoorKeypad"),
                 "Unlock feedback did not return automatically to the door closeup and clear its message.");
         }
     }
@@ -203,7 +211,7 @@ public static class Room2ManualQaCorrectionsBatchTest
             missingLeft.Controller.CollectRightOldPhotoPiece();
             missingLeft.Controller.SubmitKeypad("3412");
             Require(missingLeft.View.ActivateHotspot("DoorArea") && missingLeft.View.ActivateHotspot("DoorExit") &&
-                    missingLeft.TransitionCount == 0 && missingLeft.View.MessageText.Contains("ROOM1의 왼쪽"),
+                    missingLeft.TransitionCount == 0 && missingLeft.View.MessageText == "아직 확인하지 않은 게 있는 것 같다.",
                 "Unlocked exit without left piece did not give the precise refusal.");
         }
 
@@ -212,7 +220,7 @@ public static class Room2ManualQaCorrectionsBatchTest
             missingRight.Inventory.AddItemOnce(InventoryItemType.PhotoFragment, null);
             missingRight.Controller.SubmitKeypad("3412");
             Require(missingRight.View.ActivateHotspot("DoorArea") && missingRight.View.ActivateHotspot("DoorExit") &&
-                    missingRight.TransitionCount == 0 && missingRight.View.MessageText.Contains("서랍의 오른쪽"),
+                    missingRight.TransitionCount == 0 && missingRight.View.MessageText == "아직 확인하지 않은 게 있는 것 같다.",
                 "Unlocked exit without right piece did not give the precise refusal.");
         }
 
@@ -221,9 +229,14 @@ public static class Room2ManualQaCorrectionsBatchTest
             eligible.Inventory.AddItemOnce(InventoryItemType.PhotoFragment, null);
             eligible.Inventory.AddItemOnce(InventoryItemType.RightOldPhotoFragment, null);
             eligible.Controller.CollectRightOldPhotoPiece();
-            eligible.Controller.SubmitKeypad("3412");
-            Require(eligible.View.ActivateHotspot("DoorArea") && eligible.View.ActivateHotspot("DoorExit") && eligible.TransitionCount == 1,
-                "Eligible exit did not dispatch exactly one ROOM3 transition.");
+            Require(eligible.View.ActivateHotspot("DoorArea") && eligible.View.ActivateHotspot("DoorKeypad"),
+                "Could not reach keypad for automatic completion test.");
+            Require(eligible.View.SubmitKeypad("3412") == Room2ActionResult.Success &&
+                    eligible.View.IsKeypadReleasePending && eligible.TransitionCount == 0,
+                "Completion skipped unlock feedback.");
+            eligible.View.CompletePendingKeypadReleaseForTesting();
+            Require(eligible.TransitionCount == 1,
+                "Eligible unlock release did not request completion without a door click.");
             Require(eligible.View.ActivateHotspot("DoorExit") && eligible.TransitionCount == 1,
                 "Repeated eligible exit activation duplicated the ROOM3 transition.");
             Require(eligible.Inventory.HasItem(InventoryItemType.PhotoFragment) && eligible.Inventory.HasItem(InventoryItemType.RightOldPhotoFragment),

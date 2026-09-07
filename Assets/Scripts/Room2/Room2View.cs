@@ -30,7 +30,7 @@ public enum Room2FieldChoice
 
 public sealed class Room2View : MonoBehaviour
 {
-    public const float KeypadReleaseFeedbackDuration = 1f;
+    public static float KeypadReleaseFeedbackDuration => InteractionTimingSettings.Current.UnlockDelay;
     private const float ImageWidth = 1402f;
     private const float ImageHeight = 1122f;
 
@@ -47,6 +47,7 @@ public sealed class Room2View : MonoBehaviour
     private Text title;
     private Text hintText;
     private Text message;
+    private Coroutine messageRoutine;
     private RectTransform backButton;
     private RectTransform enlargeButton;
     private FieldChoiceModal fieldChoiceModal;
@@ -54,6 +55,7 @@ public sealed class Room2View : MonoBehaviour
     private Room2PresentationLayers presentationLayers;
     private Room2SurfacePresentation surfacePresentation;
     private Action transitionToRoom3;
+    private Room2HotspotMap hotspotMap;
     private bool roomPointerGestureBlocked;
     private bool keypadReleasePending;
     private float keypadReleaseRemaining;
@@ -228,7 +230,9 @@ public sealed class Room2View : MonoBehaviour
 
         background.sprite = surfacePresentation.GetBackground(CurrentSurface);
         title.text = surfacePresentation.GetTitle(CurrentSurface);
-        hintText.text = surfacePresentation.GetDefaultHint(CurrentSurface);
+        hintText.text = string.Empty;
+        hintText.gameObject.SetActive(false);
+        if (message != null) message.gameObject.SetActive(false);
         presentationLayers?.Refresh(CurrentSurface);
         RefreshHotspots();
         keypadPanel?.Refresh(CurrentSurface == Room2ViewSurface.Keypad, controller.Rules.IsExitUnlocked);
@@ -331,8 +335,10 @@ public sealed class Room2View : MonoBehaviour
         title.gameObject.SetActive(false);
         hintText = CreateText(imageFrame, "ContextHint", string.Empty, 23, TextAnchor.MiddleCenter, new Color(.86f, .82f, .72f, 1f), font);
         SetPixelRect(hintText.rectTransform, 250f, 1030f, 900f, 56f);
+        hintText.gameObject.SetActive(false);
         message = CreateText(imageFrame, "Message", string.Empty, 24, TextAnchor.MiddleCenter, new Color(.96f, .91f, .82f, 1f), font);
         SetPixelRect(message.rectTransform, 245f, 935f, 910f, 78f);
+        message.gameObject.SetActive(false); // Keep monitor/mapping clues in their dedicated presentation layers.
 
         Image back = CreateImage(imageFrame, "BackButton", new Color(.02f, .02f, .025f, .78f), true);
         backButton = back.rectTransform;
@@ -365,7 +371,7 @@ public sealed class Room2View : MonoBehaviour
 
     private void RegisterHotspots()
     {
-        Room2HotspotMap hotspotMap = new Room2HotspotMap(
+        hotspotMap = new Room2HotspotMap(
             controller, Navigate, BeginCollection, ShowMessage, Refresh, () => ActiveMappingLabel,
             transitionToRoom3, OpenKeypadEntry, () => keypadPanel != null && !keypadPanel.IsVisible);
         hotspotMap.RegisterAll(navigationSurface.Register);
@@ -436,9 +442,13 @@ public sealed class Room2View : MonoBehaviour
 
         keypadReleasePending = false;
         keypadReleaseRemaining = 0f;
+        if (SessionExpired || ExitConfirmationVisible) return;
         if (CurrentSurface == Room2ViewSurface.Keypad)
+        {
             GoBack();
-        ClearMessage();
+            ClearMessage();
+            hotspotMap?.TryExitRoom();
+        }
     }
 
     private bool CanProcessRoomUiAction()
@@ -512,8 +522,20 @@ public sealed class Room2View : MonoBehaviour
 
     private void ShowMessage(string value)
     {
-        if (message != null)
-            message.text = value ?? string.Empty;
+        if (messageRoutine != null) StopCoroutine(messageRoutine);
+        messageRoutine = null;
+        if (message == null) return;
+        // Suppress on every output, including an already-created UI, not only during CreateUi.
+        message.gameObject.SetActive(false);
+        message.text = value ?? string.Empty;
+        if (!string.IsNullOrEmpty(value)) messageRoutine = StartCoroutine(HideMessageAfterDelay());
+    }
+
+    private System.Collections.IEnumerator HideMessageAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
+        if (message != null) message.text = string.Empty;
+        messageRoutine = null;
     }
 
     private Room2ActionResult EnlargeLoadedPhoto()
@@ -602,6 +624,5 @@ public sealed class Room2View : MonoBehaviour
         eventSystemObject.AddComponent<InputSystemUIInputModule>();
     }
 
-    private static Font CreateRuntimeFont() => Font.CreateDynamicFontFromOSFont(
-        new[] { "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Arial Unicode MS", "Arial" }, 32);
+    private static Font CreateRuntimeFont() => GameUiFont.Current;
 }

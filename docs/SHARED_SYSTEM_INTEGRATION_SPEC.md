@@ -4,6 +4,10 @@
 
 The sections under **Historical phase boundary** below describe the earlier adoption phase, not today's integrated ROOM1–5 state. Current timer/transition behavior is recorded in [SHARED_CURRENT_SNAPSHOT.md](SHARED_CURRENT_SNAPSHOT.md); the confirmed Back-navigation amendment is in [SHARED_INVENTORY_SPEC.md](SHARED_INVENTORY_SPEC.md).
 
+### ROOM1 QA override
+
+The later confirmed [ROOM1 revision](ROOM1_QA_REVISION.md) overrides shared presentation where specified: ROOM1 hides hover/result guidance and hotspot emphasis, uses direct USB/photo pickup and field-only phone use, permits empty drawers to close, closes newspaper inspection on outside-paper click, and attempts completion automatically after successful unlock feedback. Shared inventory becomes 2×6 with first-open lower-right placement and subsequent position retention. ROOM2's subsequent [QA amendment](ROOM2_SPEC.md#current-qa-interaction-amendment) hides guidance, grants direct field pickups, opens the enlarger workspace without a use modal, and attempts completion after unlock feedback. ROOM3–5 keep their existing rules in this ROOM1–2 checkpoint.
+
 ### Shared hotspot appearance contract
 
 - Field hotspot regions are invisible at rest. On hover, show a faint box-skin cue rather than a flat colored rectangle; existing hint sentences remain available.

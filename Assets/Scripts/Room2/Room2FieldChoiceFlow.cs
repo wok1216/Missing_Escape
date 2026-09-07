@@ -29,6 +29,18 @@ public sealed class Room2FieldChoiceFlow
     public void Begin(Room2FieldChoice choice)
     {
         PendingChoice = choice;
+        if (choice == Room2FieldChoice.EnlargerObject)
+        {
+            UseEnlarger();
+            return;
+        }
+        if (choice == Room2FieldChoice.Hook || choice == Room2FieldChoice.RightOldPhotoPiece ||
+            choice == Room2FieldChoice.SinkPhotos)
+        {
+            // Field pickups are immediate; controller checks still own prerequisites and capacity.
+            Acquire();
+            return;
+        }
         BindChoice(choice);
         if (choice == Room2FieldChoice.None)
             modal.Close();

@@ -31,7 +31,7 @@ public sealed class RoomExitOverlay : MonoBehaviour
         background.rectTransform.anchorMin = Vector2.zero;
         background.rectTransform.anchorMax = Vector2.one;
         background.rectTransform.offsetMin = background.rectTransform.offsetMax = Vector2.zero;
-        Font font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Noto Sans CJK KR", "Arial" }, 32);
+        Font font = GameUiFont.Current;
         Label(background.transform, "ClearTitle", $"{roomNumber}번 방 탈출 성공", 58,
             new Color(.9f, .73f, .24f, 1f), new Vector2(.5f, .58f), new Vector2(900f, 120f), font);
         Label(background.transform, "ClearBody", "문이 열렸다.\n다음 방으로 이동할 수 있다.", 31,
