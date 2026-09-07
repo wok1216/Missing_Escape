@@ -27,7 +27,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 {
     private const float ImageWidth = 1536f;
     private const float ImageHeight = 1024f;
-    public const float LockReleaseFeedbackDuration = 1f;
+    public static float LockReleaseFeedbackDuration => InteractionTimingSettings.Current.UnlockDelay;
 
     private enum PendingReleaseTransition
     {
@@ -52,6 +52,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
     private Room3SurfacePresentation surfacePresentation;
     private Text hintText;
     private Text message;
+    private Coroutine messageRoutine;
     private RectTransform backButton;
     private FieldChoiceModal fieldChoiceModal;
     private Image pictureFrameLayer;
@@ -196,6 +197,9 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         if (Pointer.current.press.wasPressedThisFrame && blockedNow)
             roomPointerGestureBlocked = true;
 
+        if (Pointer.current.press.wasPressedThisFrame && !blockedNow && !roomPointerGestureBlocked)
+            ProcessNoticePointer(Pointer.current.position.ReadValue());
+
         if (inventory.IsDraggingItem)
         {
             roomPointerGestureBlocked = true;
@@ -212,6 +216,24 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
             roomPointerGestureBlocked = false;
             RefreshHotspots();
         }
+    }
+
+    public bool ProcessNoticePointer(Vector2 screenPosition)
+    {
+        if (CurrentSurface != Room3ViewSurface.InterviewNotice || !CanProcessRoomUiAction() ||
+            IsPointerBlockedByInventory(screenPosition)) return false;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(imageFrame, screenPosition,
+            canvas.worldCamera, out Vector2 local)) return false;
+        Rect frame = imageFrame.rect;
+        Vector2 pixel = new Vector2((local.x - frame.xMin) / frame.width * ImageWidth,
+            (frame.yMax - local.y) / frame.height * ImageHeight);
+        // Paper bounds in the delivered drawer/notice artwork; outside includes the drawer background.
+        if (new Rect(440f, 30f, 655f, 925f).Contains(pixel)) return false;
+        if (!GoBack()) return false;
+        // Consume the whole gesture so the newly exposed drawer cannot close on pointer release.
+        roomPointerGestureBlocked = true;
+        RefreshHotspots();
+        return true;
     }
 
     public bool IsPointerBlockedByInventory(Vector2 screenPosition)
@@ -456,6 +478,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         message = CreateText(imageFrame, "Message", string.Empty, 24, TextAnchor.MiddleCenter,
             new Color(.96f, .91f, .82f, 1f), font);
         SetPixelRect(message.rectTransform, 250f, 860f, 1036f, 62f);
+        message.gameObject.SetActive(false);
 
         Image back = CreateImage(imageFrame, "BackButton", new Color(.02f, .02f, .025f, .78f), true);
         backButton = back.rectTransform;
@@ -481,11 +504,11 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         pictureFrameLayer = CreateObjectLayer("PictureFrameLayer", 605f, 105f, 326f, 257f, "액자", font, out pictureFramePlaceholderLabel);
         sofaCushionLayer = CreateObjectLayer("SofaCushionLayer", 902f, 550f, 204f, 183f, "소파 쿠션", font, out sofaCushionPlaceholderLabel);
         tvCabinetLayer = CreateObjectLayer("TvCabinetLayer", 430f, 668f, 185f, 190f, "열린 TV장", font, out tvCabinetPlaceholderLabel);
-        magazineLayer = CreateObjectLayer("MagazineLayer", 1135f, 575f, 258f, 305f, "잡지", font, out magazinePlaceholderLabel);
+        magazineLayer = CreateObjectLayer("MagazineLayer", 1050f, 285f, 240f, 284f, "잡지", font, out magazinePlaceholderLabel);
         letterLLayer = CreateObjectLayer("LetterLLayer", 800f, 195f, 110f, 125f, "글자 L", font, out letterLPlaceholderLabel);
         letterBLayer = CreateObjectLayer("LetterBLayer", 460f, 725f, 112f, 105f, "글자 B", font, out letterBPlaceholderLabel);
         letterULayer = CreateObjectLayer("LetterULayer", 975f, 610f, 112f, 115f, "글자 U", font, out letterUPlaceholderLabel);
-        letterMLayer = CreateObjectLayer("LetterMLayer", 1208f, 650f, 112f, 104f, "글자 M", font, out letterMPlaceholderLabel);
+        letterMLayer = CreateObjectLayer("LetterMLayer", 1114f, 375f, 112f, 104f, "글자 M", font, out letterMPlaceholderLabel);
     }
 
     private Image CreateObjectLayer(string name, float x, float y, float width, float height, string label, Font font, out Text placeholderLabel)
@@ -722,9 +745,17 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         cabinetLockPanel?.HideReleaseFeedback();
         directionLockPanel?.HideReleaseFeedback();
 
+        if (RoomCountdownTimer.HasSharedSession && RoomCountdownTimer.SharedRemainingSeconds <= 0f) return;
+        if (completed == PendingReleaseTransition.Drawer && CurrentSurface == Room3ViewSurface.DirectionLock)
+        {
+            controller.OpenDrawer();
+            ShowMessage(string.Empty);
+            Refresh();
+            return;
+        }
+
         bool returnToPreviousSurface =
             (completed == PendingReleaseTransition.Cabinet && CurrentSurface == Room3ViewSurface.CabinetLock) ||
-            (completed == PendingReleaseTransition.Drawer && CurrentSurface == Room3ViewSurface.DirectionLock) ||
             (completed == PendingReleaseTransition.Calendar && CurrentSurface == Room3ViewSurface.Calendar);
         if (returnToPreviousSurface)
         {
@@ -750,8 +781,19 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
 
     private void ShowMessage(string value)
     {
-        if (message != null)
-            message.text = value ?? string.Empty;
+        if (messageRoutine != null) StopCoroutine(messageRoutine);
+        messageRoutine = null;
+        if (message == null) return;
+        message.gameObject.SetActive(false);
+        message.text = value ?? string.Empty;
+        if (!string.IsNullOrEmpty(value)) messageRoutine = StartCoroutine(HideMessageAfterDelay());
+    }
+
+    private System.Collections.IEnumerator HideMessageAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
+        if (message != null) message.text = string.Empty;
+        messageRoutine = null;
     }
 
 
@@ -828,8 +870,7 @@ public sealed class Room3View : MonoBehaviour, IRoom3SceneObjectLayerState, IRoo
         eventSystemObject.AddComponent<InputSystemUIInputModule>();
     }
 
-    private static Font CreateRuntimeFont() => Font.CreateDynamicFontFromOSFont(
-        new[] { "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Arial Unicode MS", "Arial" }, 32);
+    private static Font CreateRuntimeFont() => GameUiFont.Current;
 
     private void HandleInventoryItemUsed(InventoryItemType itemType)
     {

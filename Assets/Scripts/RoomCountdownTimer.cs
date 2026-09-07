@@ -40,6 +40,7 @@ public class RoomCountdownTimer : MonoBehaviour
     private RoomTimerSettings settings;
     private RectTransform trackRect;
     private Image redFill;
+    private Image timerPanel;
     private Image walker;
     private Text timerText;
     private float penaltyFlashUntil;
@@ -202,9 +203,9 @@ public class RoomCountdownTimer : MonoBehaviour
         timerRoot.anchoredPosition = settings.anchoredPosition;
         timerRoot.sizeDelta = settings.size;
 
-        Image panel = timerObject.AddComponent<Image>();
-        panel.color = settings.panelColor;
-        panel.raycastTarget = false;
+        timerPanel = timerObject.AddComponent<Image>();
+        timerPanel.color = settings.panelColor;
+        timerPanel.raycastTarget = false;
 
         GameObject trackObject = new GameObject("RedBarClipArea");
         trackObject.transform.SetParent(timerRoot, false);
@@ -296,6 +297,8 @@ public class RoomCountdownTimer : MonoBehaviour
             ? new Color(1f, 0.2f, 0.17f, 1f)
             : Color.white;
 
+        if (timerPanel != null) timerPanel.color = settings.panelColor;
+        redFill.color = settings.redBarColor;
         float progress = 1f - RemainingRatio;
         redFill.rectTransform.anchorMin = new Vector2(progress, 0f);
         redFill.rectTransform.anchorMax = Vector2.one;

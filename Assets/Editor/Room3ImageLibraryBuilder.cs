@@ -64,7 +64,7 @@ public static class Room3ImageLibraryBuilder
 
         library.dirtyMirror = Load("Assets/Art/Room3/Views/Mirror/room3_mirror_dirty.png");
         library.cleanMirror = Load("Assets/Art/Room3/Views/Mirror/room3_mirror_clean_face.png");
-        library.studentInterviewNotice = Load("Assets/Art/Room3/Items/room3_student_interview_notice.png");
+        library.studentInterviewNotice = Load("Assets/Art/Room3/Views/CenterWall/room3_drawer_notice_closeup.png");
         library.openExit = null;
         library.successFeedback = null;
         library.refusalFeedback = null;

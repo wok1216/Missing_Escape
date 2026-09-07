@@ -73,7 +73,10 @@ internal sealed class Room3SurfacePresentation
         if (title != null)
             title.text = GetTitle(surface);
         if (hintText != null)
-            hintText.text = GetContextHint(surface);
+        {
+            hintText.text = string.Empty;
+            hintText.gameObject.SetActive(false);
+        }
     }
 
     public string GetDefaultHint(Room3ViewSurface surface)

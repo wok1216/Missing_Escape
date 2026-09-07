@@ -111,29 +111,13 @@ public static class Room3DirectionNoticeBatchTest
         Require(view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.DirectionLock,
             "Direction unlock did not hold its closeup during release feedback.");
         view.CompletePendingReleaseForTesting();
-        Require(!view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.CenterWall &&
-                !view.IsDrawerReleaseFeedbackVisible && string.IsNullOrEmpty(view.MessageText),
-            "Direction release feedback did not return to the center-wall drawer view and clear its message.");
-        Require(view.ActivateHotspot("GoDrawerCloseup"), "Unlocked drawer area could not be opened from CenterWall.");
+        Require(!view.IsReleaseTransitionPending && view.CurrentSurface == Room3ViewSurface.DirectionLock &&
+                controller.Rules.IsDrawerOpen && !view.IsDrawerReleaseFeedbackVisible,
+            "Direction release must directly open the drawer.");
         Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
                 view.CurrentBackgroundSprite == library.drawerCloseupWithNotice,
             "CenterWall drawer click did not show the open drawer notice closeup.");
         Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was acquired before choosing acquire.");
-
-        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Drawer notice hotspot did not open modal.");
-        Require(view.IsFieldModalOpen && view.GetFieldModalActionLabel(0) == "확인하기" && view.GetFieldModalActionLabel(1) == "획득하기" && view.GetFieldModalActionLabel(2) == "취소",
-            "Notice modal labels were not exact.");
-        view.InvokeFieldModalAction(0);
-        Require(view.CurrentSurface == Room3ViewSurface.InterviewNotice && view.IsInterviewNoticeDateTextVisible,
-            "Notice preview did not open the readable notice surface.");
-        Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
-            "Notice preview acquired or mutated inventory.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.DirectionLock,
-            "Back from unacquired notice preview did not return to the drawer closeup.");
-        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Notice modal did not reopen after preview.");
-        view.InvokeFieldModalAction(2);
-        Require(!controller.Rules.IsNoticeAcquired && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
-            "Notice cancel acquired state.");
 
         int noticeItemUsedCount = 0;
         int unrelatedItemUsedCount = 0;
@@ -143,13 +127,14 @@ public static class Room3DirectionNoticeBatchTest
             if (type == InventoryItemType.WholeNewspaper) unrelatedItemUsedCount++;
         };
 
-        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Notice modal did not open for acquire.");
-        view.InvokeFieldModalAction(1);
+        Require(view.ActivateHotspot("DirectionNoticeCloseup") && !view.IsFieldModalOpen,
+            "Notice must acquire on click without opening a modal.");
         Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount >= 1,
             "Acquire did not add exactly the owned StudentInterviewNotice state.");
-        Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
-                view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
-            "Notice acquisition did not remain on the now-empty open drawer closeup.");
+        Require(view.CurrentSurface == Room3ViewSurface.InterviewNotice && controller.Rules.IsDrawerOpen,
+            "Notice pickup must immediately show the enlarged notice.");
+        Require(view.NavigateBack() && view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
+            "Back from the acquired notice must restore the empty drawer.");
         Require(view.ActivateHotspot("CloseDrawerCloseup") && !controller.Rules.IsDrawerOpen &&
                 view.CurrentSurface == Room3ViewSurface.CenterWall && view.CurrentBackgroundSprite == library.centerWall,
             "Acquired-notice drawer hotspot did not close the drawer and return to CenterWall.");
@@ -179,6 +164,18 @@ public static class Room3DirectionNoticeBatchTest
         inventory.ConfirmCard();
         Require(noticeItemUsedCount == 2 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount == countAfterAcquire + 1,
             "Repeated notice read duplicated/consumed inventory or failed to emit normal ItemUsed.");
+
+        inventory.CloseInventory();
+        Canvas.ForceUpdateCanvases();
+        var frame = viewRoot.transform.Find("Room3Canvas/ImageFrame");
+        Require(!view.ProcessNoticePointer(RectTransformUtility.WorldToScreenPoint(null, frame.position)) &&
+                view.CurrentSurface == Room3ViewSurface.InterviewNotice,
+            "Inside-paper click must keep the notice open.");
+        Require(view.ProcessNoticePointer(new Vector2(-10000f, -10000f)) &&
+                view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
+                view.CurrentBackgroundSprite == library.drawerCloseupEmpty && inventory.HasItem(InventoryItemType.StudentInterviewNotice),
+            "Outside-paper click must restore the empty drawer without changing ownership.");
+        Require(!view.ActivateHotspot("CloseDrawerCloseup"), "Notice-dismissal gesture clicked through to close the drawer.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
         InventoryItemPresentation restored = inventory.GetItemPresentation(InventoryItemType.StudentInterviewNotice);

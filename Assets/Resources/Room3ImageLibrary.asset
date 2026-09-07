@@ -53,7 +53,7 @@ MonoBehaviour:
   tissueRawWhiteBackgroundReference: {fileID: 21300000, guid: 0df1b420a0f04757b173100bf46ad60b, type: 3}
   dirtyMirror: {fileID: 21300000, guid: 38da77fa85b2448cb4093909ccbf68d0, type: 3}
   cleanMirror: {fileID: 21300000, guid: 40d91070df3742ef9cc0304c3eeb7158, type: 3}
-  studentInterviewNotice: {fileID: 21300000, guid: 4982f7b8f1aa4428a1ceed77d447dfa4, type: 3}
+  studentInterviewNotice: {fileID: 21300000, guid: bca8509c056d45b58af35cf0565a3726, type: 3}
   openExit: {fileID: 0}
   successFeedback: {fileID: 0}
   refusalFeedback: {fileID: 0}

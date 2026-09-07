@@ -58,20 +58,10 @@ public static class Room3MirrorTissueBatchTest
         Require(!controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine) && !view.IsLetterLayerVisible(Room3BoardLetter.M),
             "Initial magazine/M state was unexpectedly advanced.");
 
-        Require(view.ActivateHotspot("TissueHotspot"), "Tissue hotspot did not open modal.");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
-            "Tissue modal labels do not match the three-button acquisition grammar.");
-        view.InvokeFieldModalAction(0);
-        Require(!inventory.HasItem(InventoryItemType.CleanTissue) && !controller.Rules.IsTissueAcquired && view.IsTissueFieldLayerVisible,
-            "Tissue confirm-only action acquired or hid the field item.");
-        Require(view.ActivateHotspot("TissueHotspot"), "Tissue hotspot did not reopen after confirm-only.");
-        view.InvokeFieldModalAction(2);
-        Require(!inventory.HasItem(InventoryItemType.CleanTissue) && !controller.Rules.IsTissueAcquired && view.IsTissueFieldLayerVisible,
-            "Tissue cancel action acquired or hid the field item.");
-        Require(view.ActivateHotspot("TissueHotspot"), "Tissue hotspot did not reopen for acquisition.");
         int addedEvents = 0;
         inventory.ItemAdded += type => { if (type == InventoryItemType.CleanTissue) addedEvents++; };
-        view.InvokeFieldModalAction(1);
+        Require(view.ActivateHotspot("TissueHotspot") && !view.IsFieldModalOpen,
+            "Tissue must acquire on the first click without choices.");
         Require(inventory.HasItem(InventoryItemType.CleanTissue) && controller.Rules.IsTissueAcquired && addedEvents == 1,
             "Tissue acquisition did not add exactly one CleanTissue.");
         Require(!view.IsTissueFieldLayerVisible && !view.IsLetterLayerVisible(Room3BoardLetter.M) && !controller.Rules.IsSourceOpened(Room3LetterSource.CoffeeTableMagazine),

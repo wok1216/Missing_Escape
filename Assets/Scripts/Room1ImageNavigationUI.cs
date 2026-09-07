@@ -637,7 +637,7 @@ public class Room1ImageNavigationUI : MonoBehaviour, IRoom1View
 
     private void RegisterHotspots()
     {
-        AddPixelHotspot(RoomView.Overview, 40f, 445f, 520f, 455f,
+        AddPixelHotspot(RoomView.Overview, 0f, 250f, 580f, 700f,
             "책상을 자세히 살펴보기", () => SetView(RoomView.Desk, true));
         AddPixelHotspot(RoomView.Overview, 610f, 245f, 315f, 425f,
             "잠긴 문을 자세히 살펴보기", () => SetView(RoomView.Door, true));

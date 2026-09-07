@@ -49,6 +49,8 @@ public static class Room3PlayablePathBatchTest
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoCoffeeTable") && view.CurrentSurface == Room3ViewSurface.CoffeeTable,
             "Could not reach the stable coffee-table puzzle surface.");
+        Require(view.ActivateHotspot("TissueHotspot") && controller.Rules.IsTissueAcquired && !view.IsFieldModalOpen,
+            "Tissue click must acquire directly without opening choices.");
         Vector2 boardDrop = CenterOf(viewRoot.transform, "Hotspot_CoffeeTable_LetterBoardDropTarget");
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterL, boardDrop);
         DropInventoryItem(view, inventory, InventoryItemType.Room3LetterB, boardDrop);
@@ -58,6 +60,16 @@ public static class Room3PlayablePathBatchTest
             "Actual ordered letter drops did not complete ALBUM or retire its hotspot.");
         Require(view.CurrentSurface == Room3ViewSurface.CoffeeTable && view.IsCoffeeTableBoardProgressLayerVisible,
             "Completed puzzle-board overlay was not reflected on the stable coffee table.");
+        var boardLayer = FindByName(viewRoot.transform, "CoffeeTableBoardProgressCrop").GetComponent<UnityEngine.UI.RawImage>();
+        var boardRect = boardLayer.rectTransform;
+        Require(Mathf.Abs(boardRect.anchorMin.x * 1536f - 469f) < .1f &&
+                Mathf.Abs((1f - boardRect.anchorMax.y) * 1024f - 320f) < .1f &&
+                Mathf.Abs((boardRect.anchorMax.x - boardRect.anchorMin.x) * 1536f - 517f) < .1f &&
+                Mathf.Abs((boardRect.anchorMax.y - boardRect.anchorMin.y) * 1024f - 398f) < .1f,
+            "Progress overlay is not registered to the tabletop board bounds.");
+        Require(Mathf.Abs(boardLayer.uvRect.width * boardLayer.texture.width - 664f) < .1f &&
+                Mathf.Abs(boardLayer.uvRect.height * boardLayer.texture.height - 512f) < .1f,
+            "Progress overlay is not cropping the board independently of its destination size.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoCenterWall"), "Could not reach center wall for cabinet lock.");
@@ -66,8 +78,10 @@ public static class Room3PlayablePathBatchTest
         Require(controller.Rules.IsCabinetUnlocked, "Actual cabinet buttons did not unlock ALBUM lock.");
         view.CompletePendingReleaseForTesting();
         Require(view.CurrentSurface == Room3ViewSurface.CenterWall && view.ActivateHotspot("GoActivityAlbum"), "Could not enter unlocked activity album.");
-        Require(view.ActivateHotspot("ActivityAlbumInvestigation"), "Could not investigate album.");
-        view.InvokeFieldModalAction(1);
+        Require(!controller.Rules.IsCutOutDiscovered && !controller.Rules.IsAlbumInspected,
+            "Opening the album must not satisfy the combination prerequisite.");
+        Require(view.ActivateHotspot("ActivityAlbumInvestigation") && !view.IsFieldModalOpen,
+            "Album area click must investigate directly without a choice window.");
         Require(controller.Rules.IsCutOutDiscovered, "Album investigation did not discover cut-out.");
 
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.PhotoFragment), "Could not open an old-photo fragment card.");
@@ -78,8 +92,8 @@ public static class Room3PlayablePathBatchTest
         Vector2 cutoutDrop = CenterOf(viewRoot.transform, "Hotspot_ActivityAlbum_ActivityAlbumInvestigation");
         DropInventoryItem(view, inventory, InventoryItemType.CombinedOldPhoto, cutoutDrop);
         Require(controller.Rules.IsCombinedPhotoPlaced && !inventory.HasItem(InventoryItemType.CombinedOldPhoto), "Combined photo was not consumed into cut-out.");
-        Require(view.ActivateHotspot("CompletedPhotoHotspot"), "Could not inspect completed photo.");
-        view.InvokeFieldModalAction(1);
+        Require(view.ActivateHotspot("CompletedPhotoHotspot") && !view.IsFieldModalOpen,
+            "Completed photo should inspect directly without choices.");
         Require(controller.Rules.IsGazeAvailable && !view.IsGazeClueVisible && !view.MessageText.Contains("↑ ↓ ← ↓ →"),
             "Detailed photo inspection exposed the direction answer as text instead of leaving it in the photo art.");
 
@@ -88,12 +102,14 @@ public static class Room3PlayablePathBatchTest
         SolveDirection(view);
         Require(controller.Rules.IsDrawerUnlocked, "Actual direction buttons did not unlock drawer.");
         view.CompletePendingReleaseForTesting();
-        Require(view.CurrentSurface == Room3ViewSurface.CenterWall && view.ActivateHotspot("GoDrawerCloseup") &&
-                view.CurrentSurface == Room3ViewSurface.DirectionLock,
-            "Direction release did not return to CenterWall before the drawer was opened manually.");
-        Require(view.ActivateHotspot("DirectionNoticeCloseup"), "Could not open earned notice choices.");
-        view.InvokeFieldModalAction(1);
-        Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Notice was not explicitly acquired.");
+        Require(view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen,
+            "Direction unlock must lead directly to the open drawer without Back or another click.");
+        Require(view.ActivateHotspot("DirectionNoticeCloseup") && !view.IsFieldModalOpen,
+            "Earned notice click must acquire directly without choices.");
+        Require(view.CurrentBackgroundSprite == Resources.Load<Room3ImageLibrary>("Room3ImageLibrary").studentInterviewNotice,
+            "Acquired notice must show the mapped drawer-and-notice artwork.");
+        Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) &&
+                view.CurrentSurface == Room3ViewSurface.InterviewNotice, "Notice click must acquire and open the enlarged notice.");
         Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open notice inventory card.");
         inventory.ConfirmCard();
         Require(view.InterviewNoticeText.Contains("작성일: 2015-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2015-05-20"),
@@ -101,16 +117,12 @@ public static class Room3PlayablePathBatchTest
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach calendar.");
-        Require(view.CurrentCalendarValue == new Room3CalendarValue(2014, 8, 3) && !controller.Rules.IsExitOpen,
-            "Creation-date calendar did not remain closed.");
-        view.GetCalendarPreviousButton(3).onClick.Invoke();
-        for (int i = 0; i < 3; i++) view.GetCalendarNextButton(5).onClick.Invoke();
-        view.GetCalendarPreviousButton(6).onClick.Invoke();
-        view.GetCalendarPreviousButton(6).onClick.Invoke();
-        view.GetCalendarNextButton(7).onClick.Invoke();
-        view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(!controller.Rules.IsExitOpen, "Wrong calendar date opened exit.");
-        view.GetCalendarNextButton(7).onClick.Invoke();
+        Require(view.CurrentCalendarValue == new Room3CalendarValue(0, 0, 0) && !controller.Rules.IsExitOpen,
+            "Date device must start at all zeros without unlocking.");
+        int[] answer = { 2, 0, 1, 5, 0, 5, 2, 0 };
+        for (int digit = 0; digit < answer.Length; digit++)
+            for (int step = 0; step < answer[digit]; step++)
+                view.GetCalendarPreviousButton(digit).onClick.Invoke();
         Require(controller.Rules.IsExitOpen && view.CurrentCalendarValue == new Room3CalendarValue(2015, 5, 20),
             "Actual calendar buttons did not auto-open exit on interview date.");
         view.CompletePendingReleaseForTesting();
@@ -137,10 +149,10 @@ public static class Room3PlayablePathBatchTest
     {
         ReturnToOverview(view);
         Require(view.ActivateHotspot(surfaceHotspot), "Could not navigate for " + item + ".");
-        Require(view.ActivateHotspot(sourceHotspot), "Could not inspect source for " + item + ".");
-        view.InvokeFieldModalAction(1);
-        Require(view.ActivateHotspot(letterHotspot), "Could not inspect revealed " + item + ".");
-        view.InvokeFieldModalAction(1);
+        Require(view.ActivateHotspot(sourceHotspot) && !view.IsFieldModalOpen,
+            "Source click must move/open directly without choices: " + item + ".");
+        Require(view.ActivateHotspot(letterHotspot) && !view.IsFieldModalOpen && InventoryManager.Instance.HasItem(item),
+            "Revealed letter click did not acquire directly: " + item + ".");
     }
 
     private static void SolveCabinet(Room3View view)

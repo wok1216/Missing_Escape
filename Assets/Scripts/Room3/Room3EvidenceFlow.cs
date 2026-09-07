@@ -157,12 +157,10 @@ internal sealed class Room3EvidenceFlow
 
     public void OpenTissueModal()
     {
-        fieldChoiceModal.Bind("각티슈", "커피 테이블 위에 각티슈가 놓여 있다.",
-            "확인한다", () => { host.ShowMessage("거울을 닦는 데 쓸 수 있는 각티슈다."); host.CloseFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireTissue(); ShowTissueAcquireResult(result); host.CloseFieldModal(); host.RefreshView(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
-        host.RefreshHotspots();
+        Room3ControllerActionResult result = controller.AcquireTissue();
+        ShowTissueAcquireResult(result);
+        host.CloseFieldModal();
+        host.RefreshView();
     }
 
     public void OpenNoticeModalOrSurface()
@@ -173,12 +171,13 @@ internal sealed class Room3EvidenceFlow
             return;
         }
 
-        fieldChoiceModal.Bind("서랍 속 종이", "열린 서랍 안에 접힌 학생 면담 통지서가 있다.",
-            "확인하기", OpenNoticePreview,
-            "획득하기", () => { Room3ControllerActionResult result = controller.AcquireNotice(); isNoticePreviewOpen = false; ShowNoticeAcquireResult(result); host.CloseFieldModal(); host.RefreshView(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
-        host.RefreshHotspots();
+        Room3ControllerActionResult result = controller.AcquireNotice();
+        isNoticePreviewOpen = false;
+        ShowNoticeAcquireResult(result);
+        host.CloseFieldModal();
+        if (result == Room3ControllerActionResult.Success)
+            OpenInterviewNoticeFromRoom();
+        host.RefreshView();
     }
 
     public void OpenInterviewNoticeFromRoom()
@@ -207,22 +206,17 @@ internal sealed class Room3EvidenceFlow
 
     public void OpenActivityAlbumModal()
     {
-        fieldChoiceModal.Bind("활동 앨범", "잠금이 풀린 장식장 안에 낡은 활동 앨범이 있다.",
-            "확인한다", () => { host.ShowMessage("활동 기록 앨범이다. 더 조사하면 내용을 확인할 수 있을 것 같다."); host.CloseFieldModal(); },
-            "조사한다", () => { Room3ActionResult result = controller.InspectAlbum(); ShowAlbumInspectResult(result); host.CloseFieldModal(); host.RefreshView(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
-        host.RefreshHotspots();
+        // Only this explicit album-area click earns the photo-combination prerequisite.
+        controller.InspectAlbum();
+        host.CloseFieldModal();
+        host.RefreshView();
     }
 
     public void OpenCompletedPhotoModal()
     {
-        fieldChoiceModal.Bind("완성된 단체 사진", "빈 자리에 맞춰진 단체 사진이다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.",
-            "확인한다", () => { host.ShowMessage("다섯 사람이 나란히 찍힌 오래된 활동 사진이다."); host.CloseFieldModal(); },
-            "자세히 본다", () => { Room3ActionResult result = controller.InspectCompletedPhoto(); ShowCompletedPhotoInspectResult(result); host.CloseFieldModal(); host.RefreshView(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
-        host.RefreshHotspots();
+        controller.InspectCompletedPhoto();
+        host.CloseFieldModal();
+        host.RefreshView();
     }
 
     public void OpenActivityAlbumCutoutModal()
@@ -233,39 +227,27 @@ internal sealed class Room3EvidenceFlow
             return;
         }
 
-        string description = "사진이 있어야 할 빈 자리가 드러나 있다.";
-        if (controller.Rules.IsCombinedPhotoPlaced)
-            description = "빈 자리에 이미 완성된 사진이 맞춰져 있다.";
-        else if (controller.Rules.IsCombinedPhotoCreated || controller.HasCombinedOldPhoto)
-            description = "완성한 오래된 사진을 이 빈 자리에 끌어 놓으면 될 것 같다.";
-        else if (!controller.HasItem(InventoryItemType.PhotoFragment) || !controller.HasItem(InventoryItemType.RightOldPhotoFragment))
-            description = "사진이 있어야 할 빈 자리다. 맞는 오래된 사진 조각 두 장이 모두 필요하다.";
-
-        fieldChoiceModal.BindTwoActions("앨범의 빈 사진 자리", description,
-            "확인한다", () => { ShowAlbumCutoutInspectMessage(); host.CloseFieldModal(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
+        // No explanatory choice window; actual placement still requires an inventory drop.
+        host.CloseFieldModal();
         host.RefreshHotspots();
     }
 
     public void OpenMirrorModal()
     {
-        bool cleaned = controller != null && controller.Rules.IsMirrorCleaned;
-        fieldChoiceModal.Bind("거울", cleaned ? "닦인 거울 표면에 얼굴이 비친다." : "먼지와 얼룩이 끼어 얼굴을 알아보기 어렵다.",
-            "확인한다", () => { host.ShowMessage(cleaned ? "닦인 거울이다. 더 자세히 보면 얼굴과 목을 확인할 수 있다." : "먼지 때문에 얼굴을 알아볼 수 없다."); host.CloseFieldModal(); },
-            "자세히 본다", () => { Room3ActionResult result = cleaned ? controller.InspectMirrorEvidence() : Room3ActionResult.MissingPrerequisite; ShowMirrorEvidenceInspectResult(result); host.CloseFieldModal(); host.RefreshView(); },
-            "취소", host.CloseFieldModal);
-        fieldChoiceModal.Open();
-        host.RefreshHotspots();
+        // Looking is direct, but a dirty mirror still cannot establish evidence.
+        if (controller != null && controller.Rules.IsMirrorCleaned)
+            controller.InspectMirrorEvidence();
+        host.CloseFieldModal();
+        host.RefreshView();
     }
 
     private void RefreshActivityAlbumOverlays(Room3ViewSurface currentSurface)
     {
         bool albumVisible = currentSurface == Room3ViewSurface.ActivityAlbum && controller != null && controller.Rules.IsAlbumInspected;
         bool placed = albumVisible && controller.Rules.IsCombinedPhotoPlaced;
-        SetOverlay(activityAlbumEarnedText, albumVisible, "2014 축제 준비위원회\n행사일 2014.09.21");
-        SetOverlay(activityAlbumCutoutText, albumVisible && !placed, "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다.");
-        SetOverlay(completedPhotoText, placed, "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.");
+        SetOverlay(activityAlbumEarnedText, false, "2014 축제 준비위원회\n행사일 2014.09.21");
+        SetOverlay(activityAlbumCutoutText, false, "사진이 있어야 할 자리가 비어 있다. 누군가 오려낸 흔적이다.");
+        SetOverlay(completedPhotoText, false, "빈 자리에 오래된 사진이 맞춰졌다. 다섯 사람이 왼쪽에서 오른쪽 순서로 서 있다.");
         SetOverlay(gazeClueText, false, string.Empty);
         RefreshFaceMatchOverlay(currentSurface);
     }
@@ -281,7 +263,7 @@ internal sealed class Room3EvidenceFlow
     private void RefreshMirrorOverlays(Room3ViewSurface currentSurface)
     {
         bool evidenceVisible = currentSurface == Room3ViewSurface.Mirror && controller != null && controller.Rules.IsMirrorEvidenceInspected;
-        SetOverlay(mirrorEvidenceText, evidenceVisible, "닦인 거울 속 얼굴이 또렷하다. 목에는 눌린 듯한 자국이 선명하다.");
+        SetOverlay(mirrorEvidenceText, false, "닦인 거울 속 얼굴이 또렷하다. 목에는 눌린 듯한 자국이 선명하다.");
         RefreshFaceMatchOverlay(currentSurface);
     }
 
@@ -289,7 +271,7 @@ internal sealed class Room3EvidenceFlow
     {
         bool visible = controller != null && controller.Rules.IsFaceMatchEstablished &&
             (currentSurface == Room3ViewSurface.Mirror || currentSurface == Room3ViewSurface.ActivityAlbum);
-        SetOverlay(faceMatchText, visible, "거울 속 얼굴은 완성된 단체 사진의 다섯 번째 인물과 같다.");
+        SetOverlay(faceMatchText, false, "거울 속 얼굴은 완성된 단체 사진의 다섯 번째 인물과 같다.");
     }
 
     private void ShowTissueAcquireResult(Room3ControllerActionResult result)

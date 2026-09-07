@@ -96,15 +96,16 @@ public sealed class Room3NavigationSurface
         {
             if (!IsActive(hotspot)) return;
             HotspotVisualSettings.Current.ApplyHover(image);
-            hintText.text = hint;
+            hintText.text = string.Empty;
+            hintText.gameObject.SetActive(false);
         });
         trigger.triggers.Add(enter);
         EventTrigger.Entry exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
         exit.callback.AddListener(_ =>
         {
             image.color = Color.clear;
-            if (CurrentSurface == hotspot.Surface)
-                hintText.text = defaultHint(hotspot.Surface);
+            hintText.text = string.Empty;
+            hintText.gameObject.SetActive(false);
         });
         trigger.triggers.Add(exit);
 

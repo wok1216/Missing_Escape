@@ -101,7 +101,7 @@ public sealed class Room3Rules
         new[] { Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up });
     public static readonly IReadOnlyList<Room3Direction> DirectionSolutionValues = Array.AsReadOnly(
         new[] { Room3Direction.Up, Room3Direction.Down, Room3Direction.Left, Room3Direction.Down, Room3Direction.Right });
-    public static readonly Room3CalendarValue InitialCalendarValue = new Room3CalendarValue(2014, 8, 3);
+    public static readonly Room3CalendarValue InitialCalendarValue = new Room3CalendarValue(0, 0, 0);
     public static readonly Room3CalendarValue ExitCalendarValue = new Room3CalendarValue(2015, 5, 20);
 
     private readonly bool[] sourceOpened = new bool[4];

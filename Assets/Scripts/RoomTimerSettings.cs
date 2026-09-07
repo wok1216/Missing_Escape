@@ -11,7 +11,7 @@ public class RoomTimerSettings : ScriptableObject
     public Vector2 size = new Vector2(476f, 132f);
 
     [Tooltip("타이머 뒤 배경색입니다. 현재 기획값은 RGBA(53, 52, 52, 189)입니다.")]
-    public Color panelColor = new Color32(53, 52, 52, 189);
+    public Color panelColor = new Color32(53, 52, 52, 0);
 
     [Header("게이지 그림")]
     public Sprite gaugeSprite;
@@ -37,7 +37,7 @@ public class RoomTimerSettings : ScriptableObject
     [Tooltip("빨간 바의 높이입니다.")]
     public float trackHeight = 34f;
 
-    public Color redBarColor = new Color(0.78f, 0.035f, 0.05f, 0.9f);
+    public Color redBarColor = new Color(0.52f, 0f, 0.01f, 1f);
 
     [Header("걷는 사람")]
     public Vector2 walkerSize = new Vector2(42f, 78f);

@@ -66,21 +66,19 @@ public static class Room3CalendarExitBatchTest
         Require(view.CurrentBackgroundSprite == library.calendarBlank, "Calendar did not use calendarBlank background.");
         Require(!view.IsCalendarDevicePlaceholderVisible, "Supplied blank calendar art incorrectly showed an extra device placeholder.");
         Require(view.AreCalendarDigitsSevenSegment, "Calendar digits were not rendered as eight seven-segment digital displays.");
-        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2014, 8, 3)) && view.RenderedCalendarValue == "2014 / 08 / 03",
-            "Initial calendar rendering was not 2014 / 08 / 03.");
-
+        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(0, 0, 0)) && view.RenderedCalendarValue == "0000 / 00 / 00",
+            "Date device must start at all zeros.");
+        foreach (var image in root.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            if (image.name.StartsWith("Segment"))
+                Require(image.color.a == 0f || image.color == Color.white, "Date digit segment is not white.");
         view.GetCalendarPreviousButton(7).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Day == 4 && view.RenderedCalendarValue == "2014 / 08 / 04",
-            "Calendar up-arrow did not increase its digit.");
+        Require(view.RenderedCalendarValue == "0000 / 00 / 01" && !controller.Rules.IsExitOpen,
+            "Partial date entry must remain editable without unlocking.");
         view.GetCalendarNextButton(7).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Day == 3, "Calendar down-arrow did not decrease back to the initial value.");
-
-        view.GetCalendarPreviousButton(4).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2014, 8, 3)) && view.RenderedCalendarValue == "2014 / 08 / 03",
-            "Calendar allowed an invalid month outside 01-12.");
+        Require(view.RenderedCalendarValue == "0000 / 00 / 00", "Down arrow failed to restore zero.");
         view.GetCalendarNextButton(6).onClick.Invoke();
-        Require(view.CurrentCalendarValue.Equals(new Room3CalendarValue(2014, 8, 23)) && view.RenderedCalendarValue == "2014 / 08 / 23",
-            "Calendar down-arrow did not wrap the day-tens digit to another valid date.");
+        Require(view.RenderedCalendarValue == "0000 / 00 / 90" && view.CurrentCalendarValue == Room3Rules.InitialCalendarValue,
+            "Partial digit wrap should not commit an invalid date to Rules.");
         Require(!controller.Rules.IsExitOpen && !view.MessageText.Contains("2015/05/20") && !view.MessageText.Contains("20"),
             "Arbitrary/wrong in-range date opened exit or disclosed the answer.");
 

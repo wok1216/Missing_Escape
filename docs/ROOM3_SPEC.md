@@ -2,6 +2,38 @@
 
 **Status:** Confirmed implemented ROOM3 gameplay/product baseline. Remaining room-local work is presentation and hotspot optimization; Unity structure remains in `ROOM3_DESIGN.md`.
 
+## Current coffee-table / direct-pickup QA amendment
+
+Understood as: extend direct field acquisition to ROOM3, place the magazine opposite the tissue box at a similar vertical position, move it downward to uncover M, and fit the puzzle-progress cutout to the existing tabletop puzzle. This overrides conflicting older acquisition descriptions below; other investigation/lock/navigation rules are unchanged.
+
+- Exposed L/B/U/M pieces, tissue and the earned interview notice are acquired on click without inspect/acquire/cancel choices. Existing prerequisite, capacity and duplicate checks remain. Owned notice reading remains available through inventory. Source-object movement and non-collectible evidence investigation are not globally converted to pickups.
+- Magazine starts at `(1050,285,240,284)` opposite the tissue `(230,285,190,290)`. Its existing move action slides it downward 240 reference pixels to y=525, without rotation. M and its hotspot move with the magazine's initial hiding location, and remain exposed above the moved magazine. Do not acquire M merely by moving the magazine.
+- Board progression art contains a larger board than the coffee-table background despite sharing a 1536×1024 canvas. Sample its `(436,256,664,512)` board region and render all four progression states into tabletop bounds `(469,320,517,398)`. Source art is preserved; image-canvas equality is not proof of visual registration.
+- Updated letter/notice/tissue/playable-path test expectations cover direct acquisition, downward magazine pose/revisit, and board crop/destination geometry. Actual Play Mode and visual seam/alignment QA remain pending; compilation is not visual acceptance.
+
+### Notice dismissal and commit checkpoint
+
+- After acquisition opens the drawer/notice artwork, clicking outside the paper `(440,30,655,925)` returns to the empty open drawer. Inside-paper clicks keep it open. Preserve notice ownership and consume the dismissal gesture so it cannot also close the drawer. Inventory-covered/consumed input retains priority. Inventory-initiated reading returns to its prior surface rather than fabricating a drawer visit.
+- Shared timer styling is separately tuned in `RoomTimerSettings`: red bar `(0.52,0,0.01,1)`, panel alpha 0. Digits, gauge artwork, walker, remaining-time calculation and expiration behavior are unchanged.
+- Runtime/editor source compilation is the automated verification available in this session. Revised scene/gesture tests are authored, not executed; older album/mirror modal-visibility tests still require reconciliation. No claim of full regression or hosted-build acceptance.
+
+### Latest QA follow-up: direct movement and drawer reveal
+
+- Picture frame, sofa cushion, TV compartment and magazine source clicks directly perform their existing move/open action with no choice modal; revealed letters still require a separate pickup. Mirror clicks directly inspect only when cleaned, retaining the tissue-cleaning prerequisite and evidence rules.
+- Direction-lock success finishes its shared feedback delay on the open drawer/notice view, not by backing out to CenterWall. Expiration still blocks this automatic opening.
+- Notice acquisition shows `ArtSource/Room3/Incoming/3번방/3번방_가운데벽_서랍확대_면담통지서.png`, copied unchanged to `Assets/Art/Room3/Views/CenterWall/room3_drawer_notice_closeup.png` and mapped through `studentInterviewNotice` in the library and builder. Original/reference artwork remains untouched.
+- These rules supersede older source-modal and manual-after-unlock drawer steps below. Playable-path expectations have been updated; broader legacy modal tests remain to be reconciled/run.
+
+### Follow-up: album targets, silent interactions and date display
+
+- On the unlocked center-wall cabinet, only the visible album/book area `(470,435,72,90)` opens the album, not the whole cabinet.
+- Merely opening the album does not earn inspection/cutout discovery. Clicking its investigation area directly calls the existing investigation rule without a choice window. Photo combination remains blocked until this explicit investigation; photo placement remains a separate inventory drop. Completed-photo inspection is likewise direct on click, preserving its evidence gate.
+- Hide hover/context/result guidance and added album/cutout/completed-photo/face-comparison explanatory text. Preserve the actual artwork, readable notice and operational controls. Do not replace hidden prose with automatic puzzle completion.
+- TV cabinet compartment opens on click without a source-choice modal; its exposed B still requires a separate pickup click.
+- Successfully acquiring the interview notice immediately opens its enlarged notice surface, without another choice. Back returns to the empty drawer closeup; failed acquisition does not open the preview.
+- The date device, not the shared timer, starts at `0000-00-00` with white seven-segment digits. Individual digits allow partial/invalid intermediate input; only a valid in-range date is submitted to the existing Rules. Exit answer remains `2015-05-20`. The one-hour session clock is unchanged.
+- Playable-path, calendar, Rules and TV-source tests have updated expectations. Broader legacy modal/text-visibility tests still need alignment and execution; compilation alone is not a Play Mode or visual pass.
+
 ## 1. Source and context binding
 
 This specification is bound to:

@@ -32,9 +32,10 @@ internal sealed class Room3SceneObjectLayers
         tissueField = SceneObjectLayer.Create(parent, "TissueFieldLayer", 230f, 285f, 190f, 290f, "각티슈", font);
         cabinetOpenCrop = SpriteCropLayer.Create(parent, "CenterWallCabinetOpenCrop", 130f, 270f, 476f, 396f);
         drawerOpenCrop = SpriteCropLayer.Create(parent, "CenterWallDrawerOpenCrop", 626f, 797f, 253f, 124f);
-        // Supplied board progress art is a full-canvas transparent overlay already registered
-        // to the 1536x1024 coffee-table base, so present the entire texture without recropping.
-        coffeeTableBoardProgressCrop = SpriteCropLayer.Create(parent, "CoffeeTableBoardProgressCrop", 0f, 0f, ImageWidth, ImageHeight);
+        // Progress art uses a larger board than the coffee-table background.
+        // Crop its board and register every progress state to the same tabletop board bounds.
+        coffeeTableBoardProgressCrop = SpriteCropLayer.Create(parent, "CoffeeTableBoardProgressCrop",
+            469f, 320f, 517f, 398f, new Rect(436f, 256f, 664f, 512f));
         mirrorState = SceneObjectLayer.Create(parent, "MirrorStateLayer", 468f, 132f, 600f, 560f, "먼지가 낀 거울", font);
     }
 
@@ -126,7 +127,7 @@ internal sealed class Room3SceneObjectLayers
             this.sourcePixelRect = sourcePixelRect;
         }
 
-        public static SpriteCropLayer Create(RectTransform parent, string name, float x, float y, float width, float height)
+        public static SpriteCropLayer Create(RectTransform parent, string name, float x, float y, float width, float height, Rect? sourceRect = null)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(RawImage));
             go.transform.SetParent(parent, false);
@@ -134,7 +135,7 @@ internal sealed class Room3SceneObjectLayers
             image.raycastTarget = false;
             SetPixelRect(image.rectTransform, x, y, width, height);
             image.gameObject.SetActive(false);
-            return new SpriteCropLayer(image, new Rect(x, y, width, height));
+            return new SpriteCropLayer(image, sourceRect ?? new Rect(x, y, width, height));
         }
 
         public void Refresh(bool visible, Sprite sprite)

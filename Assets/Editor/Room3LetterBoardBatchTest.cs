@@ -55,20 +55,6 @@ public static class Room3LetterBoardBatchTest
         Require(!view.IsLetterLayerVisible(Room3BoardLetter.L) && !view.IsLetterLayerVisible(Room3BoardLetter.U),
             "Letters were visible before source actions.");
 
-        Require(view.ActivateHotspot("PictureFrameSource"), "Picture frame source hotspot did not open modal.");
-        Require(view.IsFieldModalOpen && view.FieldModalBlocksRaycasts, "Source modal did not block raycasts.");
-        Require(view.VisibleFieldModalActionCount == 3 && view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "움직인다" && view.GetFieldModalActionLabel(2) == "취소",
-            "Picture frame source modal labels were not exact.");
-        Require(!view.ActivateHotspot("SofaCushionSource"), "Modal allowed unrelated source hotspot behind it.");
-        view.InvokeFieldModalAction(0);
-        Require(!controller.Rules.IsSourceOpened(Room3LetterSource.PictureFrame) && !view.IsLetterLayerVisible(Room3BoardLetter.L) && !inventory.HasItem(InventoryItemType.Room3LetterL),
-            "Inspect-only mutated source, revealed a letter, or acquired an item.");
-
-        Require(view.ActivateHotspot("PictureFrameSource"), "Picture frame source modal did not reopen.");
-        view.InvokeFieldModalAction(2);
-        Require(!controller.Rules.IsSourceOpened(Room3LetterSource.PictureFrame) && !view.IsLetterLayerVisible(Room3BoardLetter.L),
-            "Cancel mutated picture frame source state.");
-
         ExerciseSource(view, controller, inventory, "CoffeeToOverview", Room3ViewSurface.CoffeeTable, "MagazineSource", "LetterMHotspot",
             Room3LetterSource.CoffeeTableMagazine, Room3BoardLetter.M, InventoryItemType.Room3LetterM, "움직인다");
         ExerciseSource(view, controller, inventory, "RightToOverview", Room3ViewSurface.RightWall, "TvCabinetSource", "LetterBHotspot",
@@ -94,9 +80,9 @@ public static class Room3LetterBoardBatchTest
             "Stable revisited cushion rotation did not preserve -4 degrees.");
         ReturnToOverview(revisit);
         Require(revisit.RequestNavigate(Room3ViewSurface.CoffeeTable), "Could not revisit coffee table.");
-        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.CoffeeTableMagazine), new Rect(1135f, 335f, 258f, 305f), "Stable revisited magazine pose");
-        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.CoffeeTableMagazine) - 356f) <= .5f,
-            "Stable revisited magazine rotation did not preserve -4 degrees.");
+        RequireRectClose(revisit.GetSourceLayerPixelRect(Room3LetterSource.CoffeeTableMagazine), new Rect(1050f, 525f, 240f, 284f), "Stable revisited magazine pose");
+        Require(Mathf.Abs(revisit.GetSourceLayerRotationZ(Room3LetterSource.CoffeeTableMagazine)) <= .5f,
+            "Stable revisited magazine should remain unrotated.");
         UnityEngine.Object.DestroyImmediate(revisitRoot);
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
@@ -118,9 +104,7 @@ public static class Room3LetterBoardBatchTest
         Require(view.ActivateHotspot(sourceHotspot), "Source hotspot did not open modal: " + sourceHotspot);
         Require(view.CurrentSurface == sourceSurfaceBefore && view.HistoryDepth == sourceHistoryBefore,
             "Source click navigated or changed history for " + sourceHotspot + ".");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == actionLabel && view.GetFieldModalActionLabel(2) == "취소",
-            "Source modal labels were wrong for " + sourceHotspot);
-        view.InvokeFieldModalAction(1);
+        Require(!view.IsFieldModalOpen, "Source click must move/open directly without choices.");
         Require(view.CurrentSurface == sourceSurfaceBefore && view.HistoryDepth == sourceHistoryBefore,
             "Source action navigated or changed history for " + sourceHotspot + ".");
         Require(controller.Rules.IsSourceOpened(source) && controller.Rules.IsLetterRevealed(letter),
@@ -136,13 +120,7 @@ public static class Room3LetterBoardBatchTest
         Require(view.ActivateHotspot(letterHotspot), "Letter hotspot did not open acquisition modal: " + letterHotspot);
         Require(view.CurrentSurface == letterSurfaceBefore && view.HistoryDepth == letterHistoryBefore,
             "Letter click navigated or changed history for " + letter + ".");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
-            "Letter modal labels were wrong for " + letter + ".");
-        view.InvokeFieldModalAction(0);
-        Require(!controller.Rules.WasLetterAcquired(letter) && !inventory.HasItem(item) && view.IsLetterLayerVisible(letter),
-            "Letter inspect-only acquired or hid letter " + letter + ".");
-        Require(view.ActivateHotspot(letterHotspot), "Letter hotspot did not reopen after inspect-only: " + letter + ".");
-        view.InvokeFieldModalAction(1);
+        Require(!view.IsFieldModalOpen, "Direct letter pickup opened a choice modal.");
         Require(controller.Rules.WasLetterAcquired(letter) && inventory.HasItem(item), "Letter acquisition failed for " + letter + ".");
         Require(!view.IsLetterLayerVisible(letter), "Acquired letter content layer remained visible for " + letter + ".");
         if (source == Room3LetterSource.PictureFrame)
@@ -164,9 +142,9 @@ public static class Room3LetterBoardBatchTest
         else if (source == Room3LetterSource.CoffeeTableMagazine)
         {
             Require(view.IsSourceLayerVisible(source), "Opened magazine was hidden instead of moved.");
-            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(1135f, 335f, 258f, 305f), "Opened magazine target pose");
-            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source) - (-4f)) <= .5f,
-                "Opened magazine target angle was not approximately -4 degrees.");
+            RequireRectClose(view.GetSourceLayerTargetPixelRect(source), new Rect(1050f, 525f, 240f, 284f), "Downward magazine target pose");
+            Require(Mathf.Abs(view.GetSourceLayerTargetRotationZ(source)) <= .5f,
+                "Downward magazine movement should not rotate it.");
         }
         else
         {
@@ -189,8 +167,8 @@ public static class Room3LetterBoardBatchTest
             Room3LetterSource.SofaCushion, new Rect(902f, 550f, 204f, 183f));
         VerifyGeometryPair(view, Room3ViewSurface.RightWall, "TvCabinetSource", new Rect(410f, 648f, 225f, 230f),
             Room3LetterSource.TvCabinetCompartment, new Rect(430f, 668f, 185f, 190f));
-        VerifyGeometryPair(view, Room3ViewSurface.CoffeeTable, "MagazineSource", new Rect(1115f, 555f, 298f, 345f),
-            Room3LetterSource.CoffeeTableMagazine, new Rect(1135f, 575f, 258f, 305f));
+        VerifyGeometryPair(view, Room3ViewSurface.CoffeeTable, "MagazineSource", new Rect(1050f, 285f, 240f, 284f),
+            Room3LetterSource.CoffeeTableMagazine, new Rect(1050f, 285f, 240f, 284f));
         NavigateDirect(view, Room3ViewSurface.CoffeeTable);
         RequireRectClose(PixelRect(view.GetHotspotRect("LetterBoardDropTarget")), new Rect(436f, 256f, 664f, 512f), "Coffee-table board target geometry");
 
@@ -201,7 +179,7 @@ public static class Room3LetterBoardBatchTest
         OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.LeftWall, "SofaCushionSource", "LetterUHotspot",
             Room3LetterSource.SofaCushion, Room3BoardLetter.U, new Rect(955f, 590f, 152f, 155f), new Rect(975f, 610f, 112f, 115f));
         OpenAndVerifyLetterGeometry(view, controller, Room3ViewSurface.CoffeeTable, "MagazineSource", "LetterMHotspot",
-            Room3LetterSource.CoffeeTableMagazine, Room3BoardLetter.M, new Rect(1188f, 630f, 152f, 144f), new Rect(1208f, 650f, 112f, 104f));
+            Room3LetterSource.CoffeeTableMagazine, Room3BoardLetter.M, new Rect(1094f, 355f, 152f, 144f), new Rect(1114f, 375f, 112f, 104f));
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
     }
@@ -233,9 +211,8 @@ public static class Room3LetterBoardBatchTest
         Require(view.ActivateHotspot(letterHotspot), "Could not open letter modal for geometry: " + letterHotspot);
         Require(view.CurrentSurface == beforeSurface && view.HistoryDepth == beforeHistory,
             "Letter modal changed surface/history for " + letter + ".");
-        Require(view.GetFieldModalActionLabel(0) == "확인한다" && view.GetFieldModalActionLabel(1) == "획득한다" && view.GetFieldModalActionLabel(2) == "취소",
-            "Letter modal did not expose exact three-choice same-surface actions for " + letter + ".");
-        view.InvokeFieldModalAction(2);
+        Require(!view.IsFieldModalOpen && controller.Rules.WasLetterAcquired(letter),
+            "Letter click must acquire directly without changing surfaces.");
     }
 
     private static void NavigateDirect(Room3View view, Room3ViewSurface surface)

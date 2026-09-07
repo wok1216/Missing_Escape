@@ -126,22 +126,13 @@ internal sealed class Room3CalendarExitFlow
             index < 0 || index >= digits.Length)
             return;
 
-        int original = digits[index];
-        for (int attempt = 0; attempt < 10; attempt++)
-        {
-            digits[index] = Wrap(digits[index] + delta, 0, 9);
-            if (TryBuildCalendarValue(out Room3CalendarValue value))
-            {
-                hasLocalDigitInput = true;
-                RenderDigits();
-                SetCalendar(value);
-                return;
-            }
-        }
-
-        digits[index] = original;
+        // Permit intermediate digit combinations from 0000-00-00. Only a valid date
+        // reaches the Rules; zero/partial input cannot unlock the exit.
+        digits[index] = Wrap(digits[index] + delta, 0, 9);
+        hasLocalDigitInput = true;
         RenderDigits();
-        host.ShowMessage("선택할 수 있는 날짜 범위가 아니다.");
+        if (TryBuildCalendarValue(out Room3CalendarValue value))
+            SetCalendar(value);
     }
 
     private void SyncDigits(Room3CalendarValue value)
@@ -250,8 +241,8 @@ internal sealed class Room3CalendarExitFlow
     private sealed class SevenSegmentDigit
     {
         private static readonly int[] Masks = { 0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f };
-        private static readonly Color Lit = new Color(1f, .2f, .08f, 1f);
-        private static readonly Color Unlit = new Color(.16f, .035f, .02f, .38f);
+        private static readonly Color Lit = Color.white;
+        private static readonly Color Unlit = Color.clear;
         private readonly GameObject root;
         private readonly Image[] segments;
 

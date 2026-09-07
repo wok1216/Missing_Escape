@@ -64,33 +64,19 @@ public sealed class Room3LetterFlow
 
     public void OpenSourceModal(Room3LetterSource source)
     {
-        Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        if (controller.Rules.IsSourceOpened(source))
-        {
-            fieldChoiceModal.BindTwoActions(GetSourceTitle(source), "이미 움직여 둔 곳이다.",
-                "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
-                "취소", closeFieldModal);
-        }
-        else
-        {
-            fieldChoiceModal.Bind(GetSourceTitle(source), "무언가 숨겨져 있을지도 모른다.",
-                "확인한다", () => { showMessage(GetInspectSourceMessage(source)); closeFieldModal(); },
-                GetSourceActionLabel(source), () => { Room3ActionResult result = controller.OpenLetterSource(source); ShowSourceActionResult(source, letter, result); closeFieldModal(); if (result == Room3ActionResult.Success) AnimateOpenedSource(source); refreshView(); },
-                "취소", closeFieldModal);
-        }
-        fieldChoiceModal.Open();
-        refreshHotspots();
+        Room3ActionResult result = controller.OpenLetterSource(source);
+        closeFieldModal();
+        if (result == Room3ActionResult.Success) AnimateOpenedSource(source);
+        refreshView();
     }
 
     public void OpenLetterModal(Room3LetterSource source)
     {
         Room3BoardLetter letter = controller.Rules.GetLetterForSource(source);
-        fieldChoiceModal.Bind("글자 " + letter, "작은 글자 조각이 드러나 있다.",
-            "확인한다", () => { showMessage("글자 " + letter + " 조각이다."); closeFieldModal(); },
-            "획득한다", () => { Room3ControllerActionResult result = controller.AcquireLetter(source); ShowAcquireResult(letter, result); closeFieldModal(); refreshView(); },
-            "취소", closeFieldModal);
-        fieldChoiceModal.Open();
-        refreshHotspots();
+        Room3ControllerActionResult result = controller.AcquireLetter(source);
+        ShowAcquireResult(letter, result);
+        closeFieldModal();
+        refreshView();
     }
 
     public void RefreshLayers(Room3ViewSurface currentSurface)
@@ -112,7 +98,7 @@ public sealed class Room3LetterFlow
         sofaCushionLayer.SetStablePose(cushionOpened ? -150f : 0f, cushionOpened ? 40f : 0f, cushionOpened ? -4f : 0f);
         tvCabinetLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && tvOpened && (library == null || library.rightWallTvCabinetOpen == null), null, new Color(.10f, .075f, .045f, .72f));
         magazineLayer.Refresh(currentSurface == Room3ViewSurface.CoffeeTable, library != null ? library.magazineLayer : null, new Color(.10f, .075f, .045f, .72f));
-        magazineLayer.SetStablePose(0f, magazineOpened ? -240f : 0f, magazineOpened ? -4f : 0f);
+        magazineLayer.SetStablePose(0f, magazineOpened ? 240f : 0f, 0f);
         letterLLayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.PictureFrame), library != null ? library.letterLLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterBLayer.Refresh(currentSurface == Room3ViewSurface.RightWall && IsCollectibleLetterVisible(Room3LetterSource.TvCabinetCompartment), library != null ? library.letterBLayer : null, new Color(.13f, .11f, .02f, .86f));
         letterULayer.Refresh(currentSurface == Room3ViewSurface.LeftWall && IsCollectibleLetterVisible(Room3LetterSource.SofaCushion), library != null ? library.letterULayer : null, new Color(.13f, .11f, .02f, .86f));
@@ -206,7 +192,7 @@ public sealed class Room3LetterFlow
                 sofaCushionLayer.AnimatePoseTo(-150f, 40f, -4f, .2f);
                 break;
             case Room3LetterSource.CoffeeTableMagazine:
-                magazineLayer.AnimatePoseTo(0f, -240f, -4f, .2f);
+                magazineLayer.AnimatePoseTo(0f, 240f, 0f, .2f);
                 break;
         }
     }

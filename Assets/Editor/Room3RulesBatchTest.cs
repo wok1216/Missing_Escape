@@ -51,7 +51,7 @@ public static class Room3RulesBatchTest
         RequireSequence(rules.CabinetLockValues, new[] { 'C', 'D', 'E', 'R', 'C' }, "Cabinet initial values changed.");
         RequireSequence(rules.DirectionLockCandidates, new[] { Room3Direction.Up, Room3Direction.Right, Room3Direction.Down, Room3Direction.Left }, "Direction candidates changed.");
         RequireSequence(rules.DirectionLockValues, new[] { Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up, Room3Direction.Up }, "Direction initial values changed.");
-        Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Calendar must start at 2014/08/03.");
+        Require(rules.CalendarValue == new Room3CalendarValue(0, 0, 0), "Date device must start at all zeros.");
     }
 
     private static void TestSourceOpeningRevealAndLetterAcquisitionHistory()
@@ -201,15 +201,15 @@ public static class Room3RulesBatchTest
     {
         Room3Rules rules = new Room3Rules();
 
-        Require(!rules.IsExitOpen && rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Initial calendar date should be closed.");
+        Require(!rules.IsExitOpen && rules.CalendarValue == new Room3CalendarValue(0, 0, 0), "Initial zero input should remain locked.");
         Require(rules.UseExit() == Room3ActionResult.MissingPrerequisite, "Closed exit use should be refused.");
         Require(rules.SetCalendar(new Room3CalendarValue(2013, 5, 20)) == Room3ActionResult.IncorrectInput, "Year below range should reject.");
-        Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Out-of-range year mutated calendar.");
+        Require(rules.CalendarValue == new Room3CalendarValue(0, 0, 0), "Out-of-range year mutated calendar.");
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 0, 20)) == Room3ActionResult.IncorrectInput, "Month below range should reject.");
-        Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Out-of-range month mutated calendar.");
+        Require(rules.CalendarValue == new Room3CalendarValue(0, 0, 0), "Out-of-range month mutated calendar.");
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 5, 32)) == Room3ActionResult.IncorrectInput, "Day above range should reject.");
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 2, 30)) == Room3ActionResult.IncorrectInput, "Impossible month/day should reject.");
-        Require(rules.CalendarValue == new Room3CalendarValue(2014, 8, 3), "Out-of-range day mutated calendar.");
+        Require(rules.CalendarValue == new Room3CalendarValue(0, 0, 0), "Out-of-range day mutated calendar.");
         Require(rules.SetCalendar(new Room3CalendarValue(2014, 12, 31)) == Room3ActionResult.Success, "Wrong in-range date should be accepted.");
         Require(rules.CalendarValue == new Room3CalendarValue(2014, 12, 31) && !rules.IsExitOpen, "Wrong in-range date should stay closed.");
         Require(rules.SetCalendar(new Room3CalendarValue(2015, 5, 17)) == Room3ActionResult.Success, "Creation-date trap should be accepted.");
