@@ -1,0 +1,88 @@
+# Web QA builds
+
+## Release preparation — 1.0.1 (not yet packaged)
+
+Understood as: commit the accepted ROOM5 changes, bump the existing 1.0 player version to 1.0.1, then produce a fresh WebGL QA ZIP; do not push, upload, overwrite an older package, or forcibly close the interactive editor.
+
+- ROOM5 checkpoint: `b17609a`; includes enlarged scrollable record, UI event dispatch, hidden hint/result bars and corrected note/student-ID resource bindings. Earlier ROOM1–4 checkpoints are included in branch history.
+- Player version: `1.0.1`. Product name is unchanged. Builder records the player version in its output summary.
+- Pending: user closes the interactive Unity editor, fresh external WebGL build, ZIP integrity/content/version checks and SHA-256 receipt. No 1.0.1 ZIP or successful build is claimed yet.
+- Retention: the new player, logs and package manifest will stay under a fresh `C:/Users/Minju/AppData/Local/GhostGameQA/` run folder; the upload ZIP will be a new versioned file under `C:/Users/Minju/Downloads/`. Prior releases remain untouched. No project copy or dependency installation is planned. Failed partial player outputs are removed by the builder; compile scratch is removed on success and failure.
+- Build provenance must list remaining local settings/package/shared-style differences separately; the working tree is not a clean release checkout. Unrelated editor settings, incoming originals and IDE files are not silently committed.
+- This is QA distribution preparation, not full ROOM1–5 regression acceptance. Source compilation passed; revised Play Mode tests and current-version browser playthrough have not run.
+
+Historical build evidence below does not apply to the new 1.0.1 player.
+
+## Prepared itch.io QA package — 20260907-155438
+
+- Upload artifact: `C:/Users/Minju/Downloads/GhostGame-qa-20260907-155438.zip` (157,634,496 bytes, about 157.6 MB). Prepared only; not uploaded or published.
+- Output/evidence root: `C:/Users/Minju/AppData/Local/GhostGameQA/itch-qa-20260907-155438`. Includes successful build report, passing non-default timing wiring test, browser screenshots/report and `package-manifest.json` with archive/source hashes.
+- Includes latest working-tree content and shared settings: unlock wait 1 second, result messages 2 seconds. Source is `e235cad` plus uncommitted changes, not a committed release tag.
+- ZIP integrity check passed. `index.html` is at the archive root; all 18 player files are included, including the matching font copyright/license notice. Extracted total 222,303,292 bytes; largest file `Build/WebGL.data` is 170,852,044 bytes. File counts/path lengths/sizes satisfy the default limits documented at https://itch.io/docs/creators/html5 at inspection.
+- SHA-256: `95935b7a1ac146f4fbad01b357d33113b21cab93197fff93fdfeaea4521d3e00`.
+- Local headless Chromium loaded ROOM1 with Korean text. Screenshots show the startup message present and then absent after a further 2.3-second observation interval, while the permanent hint remains; inventory opening/header dragging were also observed. No console/page errors or failed requests were captured. This is not full-room gameplay or hosted-itch validation.
+- ROOM4 film-drop smoke failure remains unresolved; do not imply that packaging clears it. User-driven QA remains necessary before sharing with testers.
+- Temporary browser tool installation and port-8766 test server were removed/stopped. The existing port-8765 crossword preview was left untouched so ongoing user play was not interrupted; it is older than this ZIP.
+- Suggested itch page setup: HTML Game, In development, No payments, browser-play ZIP, Embed in page at 960×640, Click to play enabled, Mobile friendly off. Save Draft for owner preview first; tester access/public visibility is a separate step.
+
+## Current local preview: crossword closeup and terminal ending
+
+- `http://localhost:8765` now serves `C:/Users/Minju/AppData/Local/GhostGameQA/webgl-20260907-crossword-01/WebGL`. Rebuild succeeded and local HTTP returned 200. Reload with Ctrl+F5. The previous font-preview server was verified and stopped; its build/screenshots remain retained as evidence.
+- Added ROOM4 newspaper-two crossword closeup and Back returning to that newspaper; kept wall/memo art and existing hints. ROOM5 now hides room-view name tags, shows `마지막 진실` instead of the numbered ending heading, and ends on `게임 클리어` without restart.
+- `room5-smoke.log`: updated Unity Play Mode smoke PASS, including terminal no-reset and hidden-tag assertions.
+- `room4-smoke.log`: crossword action/artwork and back-stack assertions passed before the suite failed at `Film-on-map state was not saved`. Do not treat the whole ROOM4 suite as passed or assume a cause without diagnosis.
+- This revision has not had a browser playthrough of rooms 4/5. Earlier font/startup browser evidence below applies to the previous build, not a full visual validation of the new content.
+- Current server PID/log are in this root. Restart command: `python3 -m http.server 8765 --bind 127.0.0.1 --directory /mnt/c/Users/Minju/AppData/Local/GhostGameQA/webgl-20260907-crossword-01/WebGL`.
+
+## Previous follow-up: Korean font and common drag skin
+
+- Previous output/log root: `C:/Users/Minju/AppData/Local/GhostGameQA/webgl-20260907-font-01`; this build was served for the font smoke, and is now superseded by the preview above. The previous server was stopped after checking its command line; its stale PID file was removed. The previous build/evidence remains retained as the failing font reference.
+- Rebuild succeeded. Browser screenshot review confirmed Korean ROOM1 instructions/hints, `남은 시간` and `인벤토리 · 드래그 이동`, previously absent. Inventory opening, window dragging and timer decrease remain visible; no page/console errors or failed requests were captured in this smoke.
+- Nanum Gothic Regular is bundled and all OS-font factories in runtime scripts were replaced by `GameUiFont`. Its OFL copyright/license notice was fetched from the built HTTP output and matched against the source notice. Provenance and license: [FONTS.md](FONTS.md).
+- Drag-target highlighting now uses the same sliced box skin and RGB as field hover. Both default to alpha 0.25; only drag alpha can be adjusted independently. Actual item-target dragging and all-room contrast still require play QA; this smoke exercised inventory-window dragging, not item drops.
+- `browser-report.json`, the three `browser-*.png` screenshots and `browser-check.cjs` are retained in the current root. Temporary browser dependencies were removed and the headless browser closed; the local-only HTTP preview remains running. Reload with Ctrl+F5 to fetch the updated build.
+
+## Initial build result and limits (historical)
+
+- Built the existing project with Unity **6000.3.23f1** and its installed Web build support. `ProjectVersion.txt` previously recorded 6000.3.22f1; Unity updated it on this run.
+- Build succeeded with all five enabled scenes, starting at `Assets/Scenes/HorrorRoom.unity`. BuildReport: 219,483,704 bytes, 13 minutes 25 seconds (not including the initial editor/platform import).
+- Local headless Chromium with software WebGL2 loaded ROOM1. Screenshot review confirmed inventory-button activation, inventory-window header dragging and timer decrease (59:58 → 59:56 → 59:54). No page errors, console errors or failed requests were captured during this smoke.
+- **Blocker: Korean UI text is absent in the browser captures.** Runtime UI currently creates fonts from OS font names, and no `.ttf`/`.otf` files were found under Assets. A redistributable Korean font must be bundled and connected, then the same browser check repeated. Do not copy a Windows system font into the distribution without checking its redistribution rights.
+- This is not item drag/drop verification, full ROOM1→5 progression, expiration testing, audio QA, visual parity acceptance, or public deployment readiness. The default web template still shows the product label `My project`.
+
+## Build mechanism
+
+`Assets/Editor/WebQaBuild.cs` exposes `WebQaBuild.Run` for batch invocation:
+
+```text
+Unity.exe -batchmode -quit
+  -projectPath C:/Users/Minju/dev/Ghost_Game
+  -buildTarget WebGL
+  -executeMethod WebQaBuild.Run
+  -qaOutputRoot <new absolute output directory outside the project>
+  -logFile <build log path>
+```
+
+Use the editor under `C:/Program Files/Unity/Hub/Editor/6000.3.23f1/Editor/`. Close the project's interactive editor before a batch build. Do not create another full project copy.
+
+The builder refuses an existing `WebGL` output subdirectory, checks the enabled scene list and platform support, and removes its partial player output on a failed build. First-pass QA output is uncompressed for simple HTTP hosting; compression settings are restored after the build. Build success does not imply browser correctness.
+
+## Retained local artifacts and preview
+
+- Output/log root: `C:/Users/Minju/AppData/Local/GhostGameQA/webgl-20260903-01`. The folder suffix is a run identifier; the browser receipt timestamp is 2026-09-07 UTC.
+- `WebGL/`: retained QA player, including `index.html`, `Build/` and `TemplateData/`.
+- `build.log`, `build-summary.txt`: Unity build evidence.
+- `browser-report.json`, `browser-initial.png`, `browser-inventory.png`, `browser-inventory-drag.png`, `browser-check.cjs`: browser smoke evidence and probe source.
+- Local-only preview: `http://localhost:8765`, served from the output's `WebGL` directory by a WSL Python HTTP server. Windows HTTP access returned 200 during this run. This is not a shareable internet URL.
+- `http.pid` and `http.log` identify the preview process and requests. Before stopping it later, verify that the recorded PID still belongs to this server; do not blindly kill a reused PID.
+- To restart locally from WSL, run `python3 -m http.server 8765 --bind 127.0.0.1 --directory /mnt/c/Users/Minju/AppData/Local/GhostGameQA/webgl-20260903-01/WebGL`.
+
+Build outputs and evidence are deliberately retained for QA. Existing Unity Library/Bee caches now include WebGL artifacts; no project clone was made and old temporary projects were not deleted. The temporary Playwright dependency installation and headless browser process used for this smoke were removed/closed after testing; the local preview server remains available for the user.
+
+## Source changes to review before committing
+
+Unity migrated some URP settings and package versions when opening the project in 6000.3.23f1. WebGL batching and platform-specific defines were also recorded. These changes are not a room refactor. Preserve the user's pre-existing Standalone `SENTIS_ANALYTICS_ENABLED` define and unrelated settings/artwork. No commit, push or upload is part of this build checkpoint.
+
+## Next action
+
+Internally play the current web build through all rooms: Korean text and layout beyond the sampled screens, item drag/drop and matching target cues, shared inventory/time and ending. The default product title still needs attention. Existing ROOM4 wall/memo art is now intentionally retained for QA; verify the newly added crossword closeup instead. Only after blockers are addressed should a QA distribution ZIP/page be prepared.
