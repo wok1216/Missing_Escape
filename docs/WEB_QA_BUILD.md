@@ -1,15 +1,17 @@
 # Web QA builds
 
-## Release preparation — 1.0.2 (not yet packaged)
+## Prepared QA package — 1.0.2 (20260908-152017)
 
 Understood as: commit the user-accepted current gameplay/presentation, retain but disable saving, and prepare the next WebGL release. Preserve the original 1.0.1 ZIP; do not push/upload or force-close Unity.
 
 - Version bumped to `1.0.2`. Scope: ROOM2 drawer/photo normalization, ROOM3 field-only notice and transparent ROOM3/5 hotspots, ROOM5 bottom note-acquisition instruction, start/time-over artwork, police + one-shot knock + flashback + credits. See [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md).
 - The user reports the current Unity flow appears to work. That is not a complete hosted-WebGL or all-room regression result. Staged-index runtime/editor and non-editor conditional C# compilation passed using the installed Unity assemblies; this also checks the excluded shared-style source does not create a compile dependency. Latest execution testing remains user-owned.
 - Builder now refuses an enabled save service or missing presentation media, and verifies the exported flashback's SHA-256 before declaring success. Actual browser audio/video playback still needs validation.
-- Build is pending while the interactive Unity editor is open. No 1.0.2 player/ZIP or upload exists yet. After the user closes Unity, use the existing builder with a fresh external `release-1.0.2-<timestamp>` root and produce a separate Downloads ZIP.
-- Before building, capture HEAD, status/diff and source hashes. Pre-existing Unity/URP/package migration, shared-style changes and unrelated docs remain outside this feature commit; a working-tree build must record them and must not be described as a clean-checkout build. Incoming ArtSource originals and IDE files remain untouched/uncommitted; required runtime media copies are tracked.
-- Packaging gates: build succeeds; root index declares 1.0.2; font notice and `StreamingAssets/Presentation/flashback.mp4` exist; ZIP CRC and every file hash match the player; earlier 1.0.1 ZIP remains unchanged. Local/hosted browser checks must include start, retry/menu, police/knock timing, full video completion and credits.
+- User closed Unity. Unity 6000.3.23f1 WebGL build succeeded in 5m12.53s and exited with code 0. All five enabled scenes are included; saving is disabled. No upload or push performed.
+- ZIP: `C:/Users/Minju/Downloads/GhostGame-v1.0.2-WebGL-20260908-152017.zip` — 172,093,354 bytes; 19 files; 237,722,707 bytes extracted. SHA-256: `cf22f7b3438e577d60e4fa4f364eac44b5f05f8c1ff50021db5c055bdf82da58`.
+- Evidence/player root: `C:/Users/Minju/AppData/Local/GhostGameQA/release-1.0.2-20260908-152017`. Includes build log/summary, package manifest, HEAD/status/local diff, source-before/after hashes and previous ZIP hash. Build source is `d5e9bca6861260679edf7f5f70428585cb9e2a34` plus captured local Unity/URP/package/shared-style differences, not a clean checkout. No files under Assets/Packages/ProjectSettings changed during the build. Incoming originals and IDE files remain uncommitted.
+- Packaging gates PASS: root index version 1.0.2, bundled font notice, exact flashback video hash, ZIP CRC, every archived file hash, unchanged original 1.0.1 ZIP. No temporary dependencies/server/project copy were created; the temporary `.zip.partial` is absent after finalization. Build player and evidence are intentionally retained externally.
+- Browser playback was not executed for this package. Local/hosted checks still need to cover start, retry/menu, police/knock timing, full video completion and credits; packaging checks do not prove these.
 - Supplied start/time-over art still contains its original `VER 1.0.0` lettering. This is baked artwork, not the player/package version, and has not been silently repainted.
 
 
