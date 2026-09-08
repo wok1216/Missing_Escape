@@ -72,6 +72,7 @@ public sealed class Room3NavigationSurface
         image.raycastTarget = true;
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
+        button.transition = Selectable.Transition.None;
 
         Hotspot hotspot = new Hotspot
         {
@@ -95,7 +96,7 @@ public sealed class Room3NavigationSurface
         enter.callback.AddListener(_ =>
         {
             if (!IsActive(hotspot)) return;
-            HotspotVisualSettings.Current.ApplyHover(image);
+            image.color = Color.clear; // Invisible field hit region; do not darken clue artwork.
             hintText.text = string.Empty;
             hintText.gameObject.SetActive(false);
         });

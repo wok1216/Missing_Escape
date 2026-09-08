@@ -44,8 +44,8 @@ internal sealed class Room3HotspotMap
         Register(Room3ViewSurface.LeftWall, "PictureFrameSource", 585f, 85f, 366f, 297f, "액자를 살핀다", () => host.InspectLetterSource(Room3LetterSource.PictureFrame), () => IsSourceClosed(Room3LetterSource.PictureFrame));
         Register(Room3ViewSurface.LeftWall, "SofaCushionSource", 882f, 530f, 244f, 223f, "소파 쿠션을 살핀다", () => host.InspectLetterSource(Room3LetterSource.SofaCushion), () => IsSourceClosed(Room3LetterSource.SofaCushion));
         Register(Room3ViewSurface.RightWall, "TvCabinetSource", 410f, 648f, 225f, 230f, "TV장 칸을 살핀다", () => host.InspectLetterSource(Room3LetterSource.TvCabinetCompartment), () => IsSourceClosed(Room3LetterSource.TvCabinetCompartment));
-        Register(Room3ViewSurface.DirectionLock, "DirectionNoticeCloseup", 530f, 230f, 500f, 470f, "열린 서랍 안의 통지서를 살핀다", host.OpenNoticeModalOrSurface, () => Rules != null && Rules.IsDrawerOpen && !Rules.IsNoticeAcquired);
-        Register(Room3ViewSurface.DirectionLock, "CloseDrawerCloseup", 530f, 230f, 500f, 470f, "빈 서랍을 닫는다", host.CloseDrawer, () => Rules != null && Rules.IsDrawerOpen && Rules.IsNoticeAcquired);
+        Register(Room3ViewSurface.DirectionLock, "DirectionNoticeCloseup", 530f, 230f, 500f, 470f, "열린 서랍 안의 통지서를 살핀다", host.OpenNoticeModalOrSurface, () => Rules != null && Rules.IsDrawerOpen);
+        Register(Room3ViewSurface.DirectionLock, "CloseDrawerCloseup", 530f, 735f, 500f, 110f, "서랍을 닫는다", host.CloseDrawer, () => Rules != null && Rules.IsDrawerOpen);
         Register(Room3ViewSurface.RightWall, "GoCalendar", 385f, 265f, 192f, 118f, "벽의 달력 장치를 자세히 본다", () => host.Navigate(Room3ViewSurface.Calendar));
         Register(Room3ViewSurface.RightWall, "UseExitDoor", 748f, 242f, 306f, 612f, "출구 문을 사용한다", host.OpenExitDoorUse);
         Register(Room3ViewSurface.CoffeeTable, "MagazineSource", 1050f, 285f, 240f, 284f, "잡지를 살핀다", () => host.InspectLetterSource(Room3LetterSource.CoffeeTableMagazine), () => IsSourceClosed(Room3LetterSource.CoffeeTableMagazine));

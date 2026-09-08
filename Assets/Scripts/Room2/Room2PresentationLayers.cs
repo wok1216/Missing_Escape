@@ -70,7 +70,7 @@ public sealed class Room2PresentationLayers
     public bool IsHookLayerVisible => hookObjectLayer.activeSelf;
     public bool IsHookPlaceholderVisible => hookObjectLayer.activeSelf && library != null && library.oldMetalHook == null;
     public Sprite HookLayerSprite => hookObjectLayer.GetComponent<Image>().sprite;
-    public bool IsDrawerLayerVisible => drawerVisualOpen && drawerOpenLayer.gameObject.activeSelf;
+    public bool IsDrawerLayerVisible => drawerVisualOpen && library != null && library.computerAreaDrawerOpen != null;
     public bool IsRightPhotoLayerVisible => rightPhotoLayer.gameObject.activeSelf;
     public Sprite RightPhotoLayerSprite => rightPhotoLayer.sprite;
     public bool IsComputerMemoLayerVisible => computerMemoText.gameObject.activeSelf;
@@ -84,7 +84,8 @@ public sealed class Room2PresentationLayers
         RefreshActiveMapping();
         RefreshHook(surface);
         drawerVisualOpen = surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen;
-        drawerOpenLayer.gameObject.SetActive(drawerVisualOpen && drawerOpenLayer.texture != null);
+        // The opened artwork is now the full background, not a mismatched rectangular patch.
+        drawerOpenLayer.gameObject.SetActive(false);
         rightPhotoLayer.gameObject.SetActive(surface == Room2ViewSurface.ComputerArea && controller.IsDrawerOpen &&
             !controller.Rules.HasRightOldPhotoPiece && rightPhotoLayer.sprite != null);
         computerMemoText.gameObject.SetActive(surface == Room2ViewSurface.ComputerCloseup && controller.Rules.IsMemoAvailable);

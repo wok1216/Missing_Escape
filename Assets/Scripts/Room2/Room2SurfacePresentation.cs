@@ -22,7 +22,8 @@ public sealed class Room2SurfacePresentation
             case Room2ViewSurface.Overview:
                 return library.overviewHookCollected;
             case Room2ViewSurface.ComputerArea:
-                return library.computerAreaDrawerClosed;
+                return controller.IsDrawerOpen && library.computerAreaDrawerOpen != null
+                    ? library.computerAreaDrawerOpen : library.computerAreaDrawerClosed;
             case Room2ViewSurface.ComputerCloseup:
                 return controller.Rules.IsMemoAvailable && library.computerCloseupUsbInserted != null
                     ? library.computerCloseupUsbInserted

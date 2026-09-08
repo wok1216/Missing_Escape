@@ -108,12 +108,13 @@ public static class Room3PlayablePathBatchTest
             "Earned notice click must acquire directly without choices.");
         Require(view.CurrentBackgroundSprite == Resources.Load<Room3ImageLibrary>("Room3ImageLibrary").studentInterviewNotice,
             "Acquired notice must show the mapped drawer-and-notice artwork.");
-        Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) &&
-                view.CurrentSurface == Room3ViewSurface.InterviewNotice, "Notice click must acquire and open the enlarged notice.");
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open notice inventory card.");
-        inventory.ConfirmCard();
-        Require(view.InterviewNoticeText.Contains("작성일: 2015-05-17") && view.InterviewNoticeText.Contains("실제 면담일: 2015-05-20"),
-            "Inventory notice confirmation did not show the distinct dates.");
+        Require(controller.Rules.IsNoticeInspected && !inventory.HasItem(InventoryItemType.StudentInterviewNotice) &&
+                view.CurrentSurface == Room3ViewSurface.InterviewNotice, "Notice must be read in place without acquisition.");
+        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.DirectionLock &&
+                view.CurrentBackgroundSprite == Resources.Load<Room3ImageLibrary>("Room3ImageLibrary").drawerCloseupWithNotice,
+            "Read notice must remain in the drawer.");
+        Require(view.ActivateHotspot("DirectionNoticeCloseup") && view.CurrentSurface == Room3ViewSurface.InterviewNotice,
+            "The field notice could not be read again.");
 
         ReturnToOverview(view);
         Require(view.ActivateHotspot("GoRightWall") && view.ActivateHotspot("GoCalendar"), "Could not reach calendar.");
@@ -136,8 +137,8 @@ public static class Room3PlayablePathBatchTest
         int itemCountAfterCompletion = inventory.ItemCount;
         Require(view.ActivateHotspot("UseExitDoor") && controller.Rules.IsExitUsed && inventory.ItemCount == itemCountAfterCompletion,
             "Repeated exit use duplicated completion or changed inventory.");
-        Require(inventory.HasItem(InventoryItemType.StudentInterviewNotice) && !inventory.HasItem(InventoryItemType.PhotoFragment) &&
-                !inventory.HasItem(InventoryItemType.RightOldPhotoFragment), "Final inventory did not retain notice or consume photo pieces correctly.");
+        Require(!inventory.HasItem(InventoryItemType.StudentInterviewNotice) && !inventory.HasItem(InventoryItemType.PhotoFragment) &&
+                !inventory.HasItem(InventoryItemType.RightOldPhotoFragment), "Final inventory retained the field notice or consumed photo pieces.");
 
         UnityEngine.Object.DestroyImmediate(viewRoot);
         UnityEngine.Object.DestroyImmediate(inventoryRoot);

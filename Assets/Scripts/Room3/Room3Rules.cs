@@ -85,7 +85,7 @@ public readonly struct Room3CalendarValue : IEquatable<Room3CalendarValue>
     }
 }
 
-public sealed class Room3Rules
+public sealed partial class Room3Rules
 {
     public static readonly IReadOnlyList<Room3BoardLetter> BoardMovableOrder = Array.AsReadOnly(
         new[] { Room3BoardLetter.L, Room3BoardLetter.B, Room3BoardLetter.U, Room3BoardLetter.M });
@@ -140,7 +140,9 @@ public sealed class Room3Rules
     public bool IsGazeAvailable => IsCompletedPhotoInspected;
     public bool IsDrawerUnlocked => directionLock.IsSolved;
     public bool IsDrawerOpen { get; private set; }
-    public bool IsNoticeAcquired { get; private set; }
+    public bool IsNoticeInspected { get; private set; }
+    // Compatibility for existing callers/save fixtures: this now records reading, not ownership.
+    public bool IsNoticeAcquired => IsNoticeInspected;
     public bool IsTissueAcquired { get; private set; }
     public bool IsTissueConsumed { get; private set; }
     public bool IsMirrorCleaned { get; private set; }
@@ -375,13 +377,15 @@ public sealed class Room3Rules
         if (prerequisiteCheck != Room3ActionResult.Success)
             return prerequisiteCheck;
 
-        IsNoticeAcquired = true;
+        IsNoticeInspected = true;
         return Room3ActionResult.Success;
     }
 
     public Room3ActionResult InspectNotice()
     {
-        return IsNoticeAcquired ? Room3ActionResult.Success : Room3ActionResult.MissingPrerequisite;
+        if (!IsDrawerUnlocked || !IsDrawerOpen) return Room3ActionResult.MissingPrerequisite;
+        IsNoticeInspected = true;
+        return Room3ActionResult.Success;
     }
 
     public Room3ActionResult CanAcquireTissue()

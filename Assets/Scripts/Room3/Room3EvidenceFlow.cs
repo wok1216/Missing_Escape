@@ -130,7 +130,8 @@ internal sealed class Room3EvidenceFlow
         if (itemType != InventoryItemType.StudentInterviewNotice || controller == null || !controller.HasStudentInterviewNotice)
             return;
 
-        if (controller.InspectNotice() == Room3ActionResult.Success)
+        // Older saves may already own this retired collectible; preserve their read action.
+        if (controller.Rules.IsNoticeInspected || controller.InspectNotice() == Room3ActionResult.Success)
             host.Navigate(Room3ViewSurface.InterviewNotice);
     }
 
@@ -165,18 +166,8 @@ internal sealed class Room3EvidenceFlow
 
     public void OpenNoticeModalOrSurface()
     {
-        if (controller != null && controller.Rules.IsNoticeAcquired)
-        {
-            OpenInterviewNoticeFromRoom();
-            return;
-        }
-
-        Room3ControllerActionResult result = controller.AcquireNotice();
-        isNoticePreviewOpen = false;
-        ShowNoticeAcquireResult(result);
         host.CloseFieldModal();
-        if (result == Room3ControllerActionResult.Success)
-            OpenInterviewNoticeFromRoom();
+        OpenInterviewNoticeFromRoom();
         host.RefreshView();
     }
 

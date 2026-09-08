@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class Room4GameController : MonoBehaviour
+public partial class Room4GameController : MonoBehaviour
 {
     public static Room4GameController Instance { get; private set; }
 

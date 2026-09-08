@@ -34,7 +34,7 @@ public enum InventoryItemType
 
 // Inventory must claim pointer-down before room views evaluate the same frame.
 [DefaultExecutionOrder(-1000)]
-public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombinationPolicyRegistry
+public partial class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombinationPolicyRegistry
 {
     private readonly Dictionary<object, Func<Vector2, bool>> outsideNavigation = new Dictionary<object, Func<Vector2, bool>>();
 
@@ -147,6 +147,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
     public bool IsHoverVisible => IsOpen && hoverVisible;
     public bool ConsumedPointerDownThisFrame => consumedPointerDownFrame == Time.frameCount;
     public bool IsDraggingItem => itemDragActive;
+    public bool IsDraggingPanel => isDraggingInventory;
     public bool DragGhostVisible => dragGhost != null && dragGhost.activeSelf;
     public int DragReleaseCount => dragReleaseCount;
     public InventoryItemType DraggedItemType => itemDragActive && dragSlotIndex >= 0 && dragSlotIndex < items.Count
@@ -306,6 +307,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
 
     private void OnDestroy()
     {
+        DisposeInventoryPhotoSprites();
         if (ReferenceEquals(Instance, this))
             Instance = null;
     }
@@ -767,7 +769,7 @@ public class InventoryManager : MonoBehaviour, IInventoryAccess, IInventoryCombi
             return false;
         }
 
-        items.Add(new InventoryEntry { type = type, sprite = sprite });
+        items.Add(new InventoryEntry { type = type, sprite = NormalizeInventoryPhoto(type, sprite) });
         selectedIndex = -1;
         DismissTransientPresentation();
         RefreshUI();

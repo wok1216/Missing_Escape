@@ -8,6 +8,7 @@ public sealed class Room4MapRouteGraphic : MaskableGraphic
 {
     private readonly List<Vector2> points = new List<Vector2>();
     public int PointCount => points.Count;
+    public Vector2[] CapturePoints() => points.ToArray();
 
     public void Append(Vector2 point)
     {

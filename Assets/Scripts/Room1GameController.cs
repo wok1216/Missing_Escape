@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class Room1GameController : MonoBehaviour
+public partial class Room1GameController : MonoBehaviour
 {
     public static Room1GameController Instance { get; private set; }
 
@@ -30,6 +30,18 @@ public class Room1GameController : MonoBehaviour
     private Room1ImageLibrary imageLibrary;
     private RoomCountdownTimer countdownTimer;
     private bool roomTransitionStarted;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void RegisterSceneEntry()
+    {
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
+    }
+
+    private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name == "HorrorRoom") AutoCreateInHorrorRoom();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void AutoCreateInHorrorRoom()

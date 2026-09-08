@@ -82,6 +82,15 @@ public class Room4ImageNavigationUI : MonoBehaviour
     public bool CanDrawMapRoute => IsMapView && controller != null &&
         (!controller.FilmPlacedOnMap || !controller.FilmOverlayVisible) && !controller.TimeExpired && !controller.RoomCleared;
     public int MapRoutePointCount => mapRoute != null ? mapRoute.PointCount : 0;
+    public bool MapExampleInitialized => mapExampleInitialized;
+    public Vector2[] CaptureMapRoute() => mapRoute.CapturePoints();
+    public void RestoreMapRoute(bool initialized, Vector2[] points)
+    {
+        mapExampleInitialized = initialized;
+        mapRoute.ClearRoute();
+        if (points != null) foreach (Vector2 point in points) mapRoute.Append(point);
+        RefreshMapInvestigation();
+    }
     private FieldChoiceModal filmModal;
     private Image filmObject;
     private Image filmInspectImage;

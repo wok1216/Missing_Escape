@@ -7,6 +7,7 @@ public sealed class CyclingLock<TCandidate>
     private readonly List<TCandidate> candidates;
     private readonly ReadOnlyCollection<TCandidate> readOnlyCandidates;
     private readonly TCandidate[] values;
+    private readonly TCandidate[] initialValues;
     private readonly ReadOnlyCollection<TCandidate> readOnlyValues;
     private readonly TCandidate[] solution;
     private readonly EqualityComparer<TCandidate> comparer = EqualityComparer<TCandidate>.Default;
@@ -30,6 +31,7 @@ public sealed class CyclingLock<TCandidate>
         ValidateValuesPresent(initialList, nameof(initialValues));
         ValidateValuesPresent(solutionList, nameof(solutionValues));
 
+        this.initialValues = initialList.ToArray();
         values = initialList.ToArray();
         solution = solutionList.ToArray();
         readOnlyCandidates = new ReadOnlyCollection<TCandidate>(this.candidates);
@@ -72,6 +74,13 @@ public sealed class CyclingLock<TCandidate>
         return IsSolved && !wasSolved
             ? CyclingLockStepResult.CreateUnlockedNow(positionIndex, IsSolved, IsRetired)
             : CyclingLockStepResult.CreateChanged(positionIndex, IsSolved, IsRetired);
+    }
+
+    public void RestoreSolvedState(bool solved)
+    {
+        Array.Copy(solved ? solution : initialValues, values, values.Length);
+        IsSolved = solved;
+        IsRetired = solved;
     }
 
     private static List<TCandidate> CopyRequired(IEnumerable<TCandidate> source, string parameterName)

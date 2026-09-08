@@ -57,6 +57,10 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private GameObject messageBar;
     private Text messageText;
     private Coroutine messageRoutine;
+    private float deskInstructionUntil;
+    public const float DeskInstructionDuration = 15f;
+    public bool IsDeskInstructionVisible => messageBar != null && messageBar.activeInHierarchy &&
+        Time.realtimeSinceStartup < deskInstructionUntil;
 
     private GameObject lockOverlay;
     private readonly Text[] lockDigitTexts = new Text[4];
@@ -64,19 +68,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private Coroutine lockErrorRoutine;
     private bool unlockFeedbackPending;
 
-    private Canvas overlayCanvas;
-    private GameObject endingOverlay;
-    private Text endingTitle;
-    private Text endingBody;
-    private Text endingPageText;
-    private Text endingButtonText;
-    private RectTransform endingNextButton;
-    private int endingPage;
     private FieldChoiceModal fieldChoice;
     private bool readingReturnsToInventory;
-    private Image endingStudentIdImage;
     private Sprite croppedNoteDetail;
-    private Sprite croppedStudentIdDetail;
     private Image inspectionImage;
     private ScrollRect recordScroll;
     private RectTransform recordViewport;
@@ -103,7 +97,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
         inventory = inventoryManager;
         library = imageLibrary;
         croppedNoteDetail = CropDetail(library.noteDetail, new Rect(438f, 254f, 660f, 515f));
-        croppedStudentIdDetail = CropDetail(library.studentIdDetail, new Rect(384f, 258f, 770f, 510f));
         uiFont = CreateRuntimeFont();
 
         CreateCanvas();
@@ -111,7 +104,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
         CreateLockerWallLayers();
         CreateCabinetOverlay();
         CreateLockOverlay();
-        CreateResultOverlays();
         RegisterHotspots();
         CreateInterviewRecordObject();
         CreateFieldChoice();
@@ -124,7 +116,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         inventory.ItemUsed += HandleInventoryRead;
 
         inventory?.RegisterOutsideNavigation(this, position => backButton != null && backButton.gameObject.activeInHierarchy &&
-            !fieldChoice.IsOpen && !endingOverlay.activeSelf && !controller.TimeExpired && !IsCabinetOpen &&
+            !fieldChoice.IsOpen && !controller.EndingStarted && !controller.TimeExpired && !IsCabinetOpen &&
             !SceneEntryInputGuard.IsBlocked && RoomCountdownTimer.SharedRemainingSeconds > 0f &&
             RectTransformUtility.RectangleContainsScreenPoint(backButton, position, canvas.worldCamera));
         initialized = true;
@@ -134,6 +126,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     private void Update()
     {
+        // Reading the note can raise its modal above ordinary scene chrome.
+        // Keep the required instruction visible instead of hiding it behind that modal.
+        if (IsDeskInstructionVisible) messageBar.transform.SetAsLastSibling();
         if (SceneEntryInputGuard.IsBlocked) return;
         if (!initialized || Pointer.current == null)
             return;
@@ -141,13 +136,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         Vector2 pointerPosition = Pointer.current.position.ReadValue();
         bool pressed = Pointer.current.press.wasPressedThisFrame;
 
-        if (endingOverlay.activeSelf)
-        {
-            if (pressed && RectTransformUtility.RectangleContainsScreenPoint(
-                    endingNextButton, pointerPosition, overlayCanvas.worldCamera))
-                AdvanceEnding();
-            return;
-        }
+        if (controller.EndingStarted) return;
 
         if (inventory != null && (inventory.ConsumedPointerDownThisFrame ||
             inventory.IsPointerOverInventory(pointerPosition)))
@@ -223,7 +212,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
     public void ShowMessage(string message)
     {
-        if (messageText == null)
+        if (messageText == null || Time.realtimeSinceStartup < deskInstructionUntil)
             return;
 
         if (messageRoutine != null)
@@ -232,6 +221,17 @@ public class Room5ImageNavigationUI : MonoBehaviour
         messageRoutine = null;
         messageText.text = string.Empty;
         messageBar.SetActive(false);
+    }
+
+    public void ShowDeskInstruction()
+    {
+        if (controller.TimeExpired || controller.EndingStarted) return;
+        if (messageRoutine != null) StopCoroutine(messageRoutine);
+        deskInstructionUntil = Time.realtimeSinceStartup + DeskInstructionDuration;
+        messageText.text = "민준의 책상을 움직이시오.\n다른 사람 책상을 움직이면 시간이 1분 차감됩니다.";
+        messageBar.SetActive(true);
+        messageBar.transform.SetAsLastSibling();
+        messageRoutine = StartCoroutine(HideMessageAfterDelay(DeskInstructionDuration));
     }
 
     private void CreateInterviewRecordObject()
@@ -271,7 +271,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
     private void OnDestroy()
     {
         if (croppedNoteDetail != null) Destroy(croppedNoteDetail);
-        if (croppedStudentIdDetail != null) Destroy(croppedStudentIdDetail);
         if (inventory == null) return;
         inventory.UnregisterOutsideNavigation(this);
         inventory.ItemUsed -= HandleInventoryRead;
@@ -369,7 +368,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
         if (lockErrorRoutine != null) StopCoroutine(lockErrorRoutine);
         lockErrorRoutine = null;
         lockErrorVisible = false;
-        messageBar.SetActive(false);
+        // Closing an inspection must not cancel the timed instruction from a successful note pickup.
+        if (!IsDeskInstructionVisible) messageBar.SetActive(false);
         RefreshLockerWallLayers();
         ClearHotspotHighlights();
     }
@@ -458,6 +458,7 @@ public class Room5ImageNavigationUI : MonoBehaviour
         SetInspection(sprite);
         fieldChoice.Open();
         fieldPanel.gameObject.SetActive(false);
+        if (IsDeskInstructionVisible) messageBar.transform.SetAsLastSibling();
     }
 
     public bool ProcessInspectionPointer(Vector2 position)
@@ -489,18 +490,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
     public void ShowEnding()
     {
         fieldChoice.Close();
-        if (endingStudentIdImage == null)
-        {
-            endingStudentIdImage = CreateImage(endingOverlay.GetComponent<RectTransform>(), "EndingStudentId", Color.white);
-            endingStudentIdImage.preserveAspect = true;
-            endingStudentIdImage.raycastTarget = false;
-            endingStudentIdImage.rectTransform.anchorMin = endingStudentIdImage.rectTransform.anchorMax = new Vector2(.5f, .55f);
-            endingStudentIdImage.rectTransform.sizeDelta = new Vector2(900f, 580f);
-        }
-        endingStudentIdImage.sprite = croppedStudentIdDetail;
-        endingPage = 0;
-        RefreshEndingPage();
-        endingOverlay.SetActive(true);
+        messageBar.SetActive(false);
+        GamePresentation.GetOrCreate().BeginEnding();
     }
 
     private void CreateCanvas()
@@ -572,10 +563,15 @@ public class Room5ImageNavigationUI : MonoBehaviour
         Image messageBackground = CreateImage(imageFrame, "MessageBar",
             new Color(0.015f, 0.014f, 0.019f, 0.95f));
         messageBar = messageBackground.gameObject;
-        SetNormalizedRect(messageBackground.rectTransform, 268f, 824f, 1000f, 112f);
+        SetNormalizedRect(messageBackground.rectTransform, 268f, 860f, 1000f, 140f);
         messageText = CreateText(messageBackground.rectTransform, "Message", string.Empty, 27,
             TextAnchor.MiddleCenter, new Color(0.98f, 0.93f, 0.82f, 1f));
-        Stretch(messageText.rectTransform, 24f);
+        Stretch(messageText.rectTransform, 12f);
+        // Keep both the instruction and penalty visible, including in smaller Game views.
+        messageText.resizeTextForBestFit = true;
+        messageText.resizeTextMinSize = 14;
+        messageText.resizeTextMaxSize = 27;
+        messageText.verticalOverflow = VerticalWrapMode.Overflow;
         messageBar.SetActive(false);
     }
 
@@ -612,49 +608,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
 
 
         lockOverlay.SetActive(false);
-    }
-
-    private void CreateResultOverlays()
-    {
-        GameObject canvasObject = new GameObject("Room5ResultCanvas");
-        canvasObject.transform.SetParent(transform, false);
-        overlayCanvas = canvasObject.AddComponent<Canvas>();
-        overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        overlayCanvas.sortingOrder = 300;
-
-        CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(ImageWidth, ImageHeight);
-        scaler.matchWidthOrHeight = 0.5f;
-        canvasObject.AddComponent<GraphicRaycaster>();
-
-        RectTransform canvasRect = canvasObject.GetComponent<RectTransform>();
-
-        Image endingBackground = CreateImage(canvasRect, "EndingOverlay",
-            new Color(0.006f, 0.007f, 0.012f, 0.985f));
-        endingOverlay = endingBackground.gameObject;
-        Stretch(endingBackground.rectTransform);
-
-        endingTitle = CreateText(endingBackground.rectTransform, "EndingTitle", string.Empty, 62,
-            TextAnchor.MiddleCenter, new Color(0.86f, 0.68f, 0.24f, 1f));
-        SetNormalizedRect(endingTitle.rectTransform, 270f, 160f, 996f, 115f);
-
-        endingBody = CreateText(endingBackground.rectTransform, "EndingBody", string.Empty, 32,
-            TextAnchor.MiddleCenter, new Color(0.92f, 0.9f, 0.84f, 1f));
-        SetNormalizedRect(endingBody.rectTransform, 290f, 300f, 956f, 390f);
-
-        endingPageText = CreateText(endingBackground.rectTransform, "Page", string.Empty, 20,
-            TextAnchor.MiddleCenter, new Color(0.55f, 0.55f, 0.58f, 1f));
-        SetNormalizedRect(endingPageText.rectTransform, 668f, 710f, 200f, 42f);
-
-        Image nextButton = CreateImage(endingBackground.rectTransform, "EndingNextButton",
-            new Color(0.44f, 0.25f, 0.08f, 0.96f));
-        endingNextButton = nextButton.rectTransform;
-        SetNormalizedRect(endingNextButton, 618f, 790f, 300f, 84f);
-        endingButtonText = CreateText(endingNextButton, "Label", "다음", 29,
-            TextAnchor.MiddleCenter, Color.white);
-        Stretch(endingButtonText.rectTransform, 8f);
-        endingOverlay.SetActive(false);
     }
 
     private void RegisterHotspots()
@@ -906,7 +859,8 @@ public class Room5ImageNavigationUI : MonoBehaviour
                 continue;
 
             if (hotspot.highlight != null)
-                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight, hotspot.normalColor);
+                // Keep actual control backgrounds, but never paint field hotspot regions.
+                hotspot.highlight.color = hotspot.normalColor;
             hintText.text = hotspot.hoverText;
             return;
         }
@@ -928,48 +882,6 @@ public class Room5ImageNavigationUI : MonoBehaviour
         return hotspot.view == InteractionView &&
                hotspot.rect.gameObject.activeInHierarchy &&
                (hotspot.isEnabled == null || hotspot.isEnabled());
-    }
-
-    private void AdvanceEnding()
-    {
-        // Final page is a terminal clear display, not a restart control.
-        if (endingPage >= 2) return;
-
-        endingPage++;
-        RefreshEndingPage();
-    }
-
-    private void RefreshEndingPage()
-    {
-        if (endingStudentIdImage != null) endingStudentIdImage.gameObject.SetActive(endingPage == 0);
-        endingBody.gameObject.SetActive(endingPage != 0);
-        endingPageText.text = $"{endingPage + 1} / 3";
-        endingButtonText.text = endingPage == 2 ? "게임 클리어" : "다음";
-
-        switch (endingPage)
-        {
-            case 0:
-                endingTitle.text = "마지막 진실";
-                endingBody.text =
-                    "민준의 학생증을 발견했다.\n\n" +
-                    "칠판 뒤의 글씨와 배신을 모의한 쪽지,\n" +
-                    "그리고 책상 위에 남은 필체가 하나의 진실을 가리킨다.";
-                break;
-            case 1:
-                endingTitle.text = "그날의 진실";
-                endingBody.text =
-                    "모두가 아무 일 없었다는 듯 졸업했지만,\n" +
-                    "민준의 이름만은 그날의 교실에 남아 있었다.\n\n" +
-                    "마지막 캐비넷이 열리며 멈춰 있던 시간이 다시 흐르기 시작한다.";
-                break;
-            default:
-                endingTitle.text = "ENDING CREDITS";
-                endingBody.text =
-                    "ROOM 1–5 ESCAPE PROJECT\n\n" +
-                    "기획팀  ·  아트팀  ·  개발팀\n\n" +
-                    "함께해 주셔서 감사합니다.\n\nTHE END";
-                break;
-        }
     }
 
     private void AddPixelHotspot(
@@ -1007,9 +919,9 @@ public class Room5ImageNavigationUI : MonoBehaviour
         });
     }
 
-    private IEnumerator HideMessageAfterDelay()
+    private IEnumerator HideMessageAfterDelay(float seconds)
     {
-        yield return new WaitForSecondsRealtime(InteractionTimingSettings.Current.MessageDuration);
+        yield return new WaitForSecondsRealtime(seconds);
         messageBar.SetActive(false);
         messageRoutine = null;
     }

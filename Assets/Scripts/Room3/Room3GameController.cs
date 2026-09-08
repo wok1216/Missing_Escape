@@ -104,12 +104,10 @@ public sealed class Room3GameController : IInventoryCombinationPolicy, IDisposab
     public CyclingLockStepResult CycleDirectionLock(int positionIndex, int delta) => Rules.CycleDirectionLock(positionIndex, delta);
     public Room3ActionResult OpenDrawer() => Rules.OpenDrawer();
     public Room3ActionResult CloseDrawer() => Rules.CloseDrawer();
-    public Room3ActionResult InspectNotice() => HasStudentInterviewNotice
-        ? Rules.InspectNotice()
-        : Room3ActionResult.MissingPrerequisite;
+    public Room3ActionResult InspectNotice() => Rules.InspectNotice();
     public Room3ActionResult InspectMirrorEvidence() => Rules.InspectMirrorEvidence();
     public Room3ActionResult SetCalendar(Room3CalendarValue value) => Rules.SetCalendar(value);
-    public bool HasRequiredCarryover => inventory.HasItem(InventoryItemType.StudentInterviewNotice);
+    public bool HasRequiredCarryover => Rules.IsNoticeInspected;
 
     public Room3ActionResult UseExit()
     {
@@ -128,11 +126,9 @@ public sealed class Room3GameController : IInventoryCombinationPolicy, IDisposab
 
     public Room3ControllerActionResult AcquireNotice()
     {
-        Room3ActionResult precheck = Rules.CanAcquireNotice();
-        if (precheck != Room3ActionResult.Success)
-            return ToControllerResult(precheck);
-
-        return AddThenCommit(InventoryItemType.StudentInterviewNotice, Rules.CommitNoticeAcquired);
+        // Legacy entry point now reads the field document without adding any inventory item.
+        if (Rules.IsNoticeInspected) return Room3ControllerActionResult.AlreadyComplete;
+        return ToControllerResult(Rules.InspectNotice());
     }
 
     public InventoryCombinationResult TryCombine(IInventoryAccess inventoryAccess, InventoryItemType first, InventoryItemType second)

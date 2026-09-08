@@ -115,7 +115,7 @@ internal sealed class Room3SurfacePresentation
         {
             if (controller != null && controller.Rules.IsDrawerOpen)
             {
-                Sprite drawerCloseup = library.DrawerCloseupFor(controller.Rules.IsNoticeAcquired);
+                Sprite drawerCloseup = library.DrawerCloseupFor(false);
                 if (drawerCloseup != null)
                     return drawerCloseup;
             }

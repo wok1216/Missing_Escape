@@ -42,6 +42,14 @@ public class RoomCountdownTimer : MonoBehaviour
     private Image redFill;
     private Image timerPanel;
     private Image walker;
+    private Sprite[] characterFrames;
+
+    public void SetCharacterFrames(Sprite[] frames)
+    {
+        if (frames == null || frames.Length == 0) return;
+        characterFrames = frames;
+        if (walker != null) walker.sprite = frames[0];
+    }
     private Text timerText;
     private float penaltyFlashUntil;
     private Canvas expiredCanvas;
@@ -70,6 +78,22 @@ public class RoomCountdownTimer : MonoBehaviour
         sharedSessionStopped = false;
     }
 
+    public static void RestoreSharedSession(float remainingSeconds, bool stopped)
+    {
+        if (float.IsNaN(remainingSeconds) || float.IsInfinity(remainingSeconds) || remainingSeconds < 0f || remainingSeconds > 3600f)
+            throw new ArgumentOutOfRangeException(nameof(remainingSeconds));
+        ResetSharedSession();
+        sharedRemainingSeconds = remainingSeconds;
+        sharedSessionStopped = stopped;
+        foreach (var timer in FindObjectsByType<RoomCountdownTimer>(FindObjectsSortMode.None))
+        {
+            timer.SynchronizeSharedTime();
+            timer.IsRunning = !stopped;
+            timer.RefreshVisual();
+            if (remainingSeconds <= 0f) timer.Expire();
+        }
+    }
+
     public void Initialize(float durationSeconds, Action onExpired = null, Action onRetry = null)
     {
         EnsureSharedSession(durationSeconds);
@@ -93,7 +117,7 @@ public class RoomCountdownTimer : MonoBehaviour
 
         if (IsExpired)
         {
-            expiredOverlay.SetActive(true);
+            GamePresentation.GetOrCreate().ShowTimeOver();
             expiredAction?.Invoke();
         }
     }
@@ -105,11 +129,7 @@ public class RoomCountdownTimer : MonoBehaviour
 
         AnimateWalker();
 
-        if (IsExpired)
-        {
-            HandleRetryInput();
-            return;
-        }
+        if (IsExpired) return; // Shared presentation owns retry/menu input.
 
         if (!IsRunning || sharedSessionStopped)
             return;
@@ -154,7 +174,7 @@ public class RoomCountdownTimer : MonoBehaviour
         IsExpired = true;
         RefreshVisual();
         InventoryManager.Instance?.CloseInventory();
-        expiredOverlay.SetActive(true);
+        GamePresentation.GetOrCreate().ShowTimeOver();
         expiredAction?.Invoke();
     }
 
@@ -319,6 +339,11 @@ public class RoomCountdownTimer : MonoBehaviour
 
     private static void AdvanceSharedTime()
     {
+        if (GameSaveSession.InputBlocked || GamePresentation.ClockBlocked)
+        {
+            sharedLastClockTime = Time.realtimeSinceStartupAsDouble;
+            return;
+        }
         if (!sharedSessionInitialized || sharedSessionStopped || sharedRemainingSeconds <= 0f)
             return;
 
@@ -345,12 +370,12 @@ public class RoomCountdownTimer : MonoBehaviour
 
     private void AnimateWalker()
     {
-        if (walker == null || settings.walkingFrames == null || settings.walkingFrames.Length == 0)
+        Sprite[] frames = characterFrames ?? settings.walkingFrames;
+        if (walker == null || frames == null || frames.Length == 0)
             return;
 
-        int frame = Mathf.FloorToInt(Time.unscaledTime * settings.animationFramesPerSecond) %
-                    settings.walkingFrames.Length;
-        walker.sprite = settings.walkingFrames[frame];
+        int frame = Mathf.FloorToInt(Time.unscaledTime * settings.animationFramesPerSecond) % frames.Length;
+        walker.sprite = frames[frame];
         Vector2 position = walker.rectTransform.anchoredPosition;
         position.y = settings.walkerY + Mathf.Sin(Time.unscaledTime * 16f) * 2f;
         walker.rectTransform.anchoredPosition = position;

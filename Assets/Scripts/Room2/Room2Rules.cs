@@ -43,7 +43,7 @@ public enum Room2OnwardResult
     MissingRightPiece = 2
 }
 
-public sealed class Room2Rules
+public sealed partial class Room2Rules
 {
     public const string ExpectedExitCode = "3412";
 

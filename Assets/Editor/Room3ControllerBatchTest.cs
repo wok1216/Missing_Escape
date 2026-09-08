@@ -188,20 +188,21 @@ public static class Room3ControllerBatchTest
             "Notice became acquirable before the drawer was opened.");
         Require(controller.OpenDrawer() == Room3ActionResult.Success, "Unlocked drawer did not open explicitly.");
         Require(controller.AcquireNotice() == Room3ControllerActionResult.Success, "Notice acquisition failed.");
-        Require(inventory.HasItem(InventoryItemType.StudentInterviewNotice) && controller.Rules.IsNoticeAcquired,
-            "Notice add-once did not commit rules.");
+        Require(!inventory.HasItem(InventoryItemType.StudentInterviewNotice) && controller.Rules.IsNoticeInspected,
+            "Field notice reading must not add an inventory item.");
         Require(controller.InspectNotice() == Room3ActionResult.Success, "Acquired notice should be reinspectable.");
         Require(controller.AcquireNotice() == Room3ControllerActionResult.AlreadyComplete, "Notice duplicate should be stable.");
-        Require(inventory.TryRemoveItem(InventoryItemType.StudentInterviewNotice), "Notice ownership test setup failed.");
-        Require(controller.InspectNotice() == Room3ActionResult.MissingPrerequisite,
-            "Notice inspection succeeded without current inventory ownership.");
+        controller.CloseDrawer();
+        Require(controller.InspectNotice() == Room3ActionResult.MissingPrerequisite, "Closed drawer allowed notice inspection.");
+        controller.OpenDrawer();
+        Require(controller.InspectNotice() == Room3ActionResult.Success, "Notice disappeared from the reopened drawer.");
 
         FakeInventory fail = new FakeInventory { FailAdd = true };
         Room3GameController failController = new Room3GameController(fail);
         SolveDirection(failController);
         Require(failController.OpenDrawer() == Room3ActionResult.Success, "Failing-inventory fixture could not open drawer.");
-        Require(failController.AcquireNotice() == Room3ControllerActionResult.InventoryRejected && !failController.Rules.IsNoticeAcquired,
-            "Notice add failure must leave rules unchanged.");
+        Require(failController.AcquireNotice() == Room3ControllerActionResult.Success && failController.Rules.IsNoticeInspected,
+            "A full inventory must not prevent field notice reading.");
     }
 
     private static void TestTissueMirror()
@@ -249,9 +250,9 @@ public static class Room3ControllerBatchTest
             "Interview date should open exit.");
         Require(controller.UseExit() == Room3ActionResult.MissingPrerequisite && !controller.Rules.IsExitUsed,
             "Exit must reject a player without the notice, even when the calendar is solved.");
-        inventory.AddItemOnce(InventoryItemType.StudentInterviewNotice, null);
+        SolveDirection(controller); controller.OpenDrawer(); controller.InspectNotice();
         Require(controller.UseExit() == Room3ActionResult.Success && controller.Rules.IsExitUsed, "Exit use failed.");
-        Require(inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Exit consumed the required carryover notice.");
+        Require(!inventory.HasItem(InventoryItemType.StudentInterviewNotice), "Field notice was incorrectly carried through the exit.");
         Require(controller.UseExit() == Room3ActionResult.AlreadyComplete, "Exit completion should be idempotent.");
     }
 

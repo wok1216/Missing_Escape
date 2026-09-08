@@ -12,10 +12,10 @@ Understood as: match ROOM3-style pickup-and-enlarge for normal collectibles, req
 - `HasOpenedDoyunLocker` gates desk movement and penalties. Correct dial combination unlocks, waits for `InteractionTimingSettings.UnlockDelay` (default 1 second), then opens the cabinet. Closing/reopening later does not revoke earned desk access. The correct desk and once-per-wrong-desk penalty rules remain unchanged.
 - Each dial change checks whether the full combination matches; there is no submit button and intermediate combinations remain editable. During success feedback, room interaction is blocked while the shared timer continues.
 - Open cabinet door surfaces are close targets, not separate labeled close buttons. Empty Doyun cabinet can close/reopen after note pickup. The numeric inspection overlay still has its exit control for aborting an unsolved lock.
-- Student ID click does not acquire anything. It immediately starts the ending, stops the shared clock, and displays the mapped ID on the first ending page. No extra final-truth confirmation or outside-image dismissal. Existing Next pages and terminal game-clear/no-reset behavior remain.
+- Student ID click does not acquire anything. It starts the [presentation ending](PRESENTATION_RELEASE.md): stop the shared clock → change the gauge person to police (1.5-second reveal) → supplied flashback video → terminal credits. No extra final-truth confirmation, outside-image dismissal or old text/ID Next pages.
 - New originals `ArtSource/5번방_쪽지.png` and `ArtSource/5번방_학생증.png` are copied unchanged to the corresponding `_QA.png` files in `Assets/5번방/누끼/`. Library and builder bind their detail sprites. UI crops transparent canvas margins for legible enlargement; originals and prior assets are preserved.
 - Interview record is displayed at width 1000 in a 1000×760 clipped viewport, preserving aspect ratio, with vertical wheel/drag scrolling. Field and inventory readings use the same view and reopen at the top. ROOM5 initializes EventSystem/InputSystemUIInputModule for actual scroll dispatch; merely adding ScrollRect was insufficient. Outside-viewport press dismisses without scene clickthrough. Note and student-ID display are not scrollable.
-- Separate guidance, hover and result-message bars are hidden. Artwork clues, operation controls and ending text remain.
+- Separate guidance, hover and result-message bars are hidden. Artwork clues, operation controls and ending text remain. Exception: successful first acquisition of the betrayal note shows both complete sentences at the bottom of the screen: “민준의 책상을 움직이시오.” and “다른 사람 책상을 움직이면 시간이 1분 차감됩니다.” The display lasts 15 realtime seconds and stays above the note inspection, with a taller text area, reduced padding and font best-fit to prevent the penalty sentence being truncated. Ordinary messages must not cancel it; the shared timer continues. Unlocking/opening/reopening a cabinet, failed/duplicate pickup and save restoration do not trigger or restart it. Expiration/ending can dismiss it.
 - Smoke expectations cover desk prerequisites, pickup previews, note inventory reading, scroll geometry/input infrastructure and direct student-ID ending. Runtime/editor source compilation passed; the user accepted the local scroll correction. Updated automated Play Mode and complete browser playthrough remain unexecuted.
 
 ## 1. Purpose and continuity
@@ -97,7 +97,9 @@ The lower-center desk carrying the record is **desk 4**, not the correct desk 3.
 - The record's independent target remains usable until acquired, including after the desk puzzle is solved.
 - Independent persistent rendering of every moved desk is not part of this pass. The current last-moved-background limitation is recorded in the snapshot and must be evaluated during full-run QA.
 
-## 7. Student ID and ending
+## 7. Earlier student-ID/ending proposal — superseded
+
+The latest QA amendment and [presentation release](PRESENTATION_RELEASE.md) replace the following earlier confirmation/text-page proposal; it is retained only as narrative history.
 
 - Clicking the ID offers **확인 / 취소**. Neither clicking nor cancelling automatically acquires anything or starts the ending.
 - Inspection displays the name/photo document and records that it has been inspected. **No StudentId inventory item is created.**

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -9,6 +10,13 @@ using UnityEngine;
 // -qaOutputRoot <new absolute directory outside the project>
 public static class WebQaBuild
 {
+    private static string HashFile(string path)
+    {
+        using (var hash = SHA256.Create())
+        using (var stream = File.OpenRead(path))
+            return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+    }
+
     public static void Run()
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -45,6 +53,19 @@ public static class WebQaBuild
         if (!File.Exists("Assets/StreamingAssets/ThirdParty/NanumGothic-OFL.txt"))
             throw new InvalidOperationException("Font redistribution notice is missing.");
 
+        if (GameSaveSession.FeatureEnabled)
+            throw new InvalidOperationException("This release must keep save installation disabled.");
+        foreach (string name in new[] { "game-start", "time-over", "police" })
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Presentation/" + name + ".png") == null)
+                throw new InvalidOperationException("Missing presentation texture: " + name);
+        var knocks = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/Presentation/door-knocks.mp3");
+        if (knocks == null || knocks.length <= 0f)
+            throw new InvalidOperationException("Door-knock audio failed to import.");
+        const string flashback = "Assets/StreamingAssets/Presentation/flashback.mp4";
+        if (!File.Exists(flashback) || new FileInfo(flashback).Length == 0)
+            throw new InvalidOperationException("Flashback video is missing.");
+        string flashbackHash = HashFile(flashback);
+
         Directory.CreateDirectory(root);
         WebGLCompressionFormat originalCompression = PlayerSettings.WebGL.compressionFormat;
         bool originalFallback = PlayerSettings.WebGL.decompressionFallback;
@@ -62,12 +83,18 @@ public static class WebQaBuild
                 target = BuildTarget.WebGL,
                 options = BuildOptions.None
             });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException("Web QA build failed: " + report.summary.result);
+            string packagedVideo = Path.Combine(output, "StreamingAssets", "Presentation", "flashback.mp4");
+            if (!File.Exists(packagedVideo) || HashFile(packagedVideo) != flashbackHash)
+                throw new InvalidOperationException("Built player is missing the exact flashback video.");
             string summary = "Unity: " + Application.unityVersion + "\nVersion: " + PlayerSettings.bundleVersion + "\nResult: " + report.summary.result +
                 "\nBytes: " + report.summary.totalSize + "\nDuration: " + report.summary.totalTime +
-                "\nScenes:\n" + string.Join("\n", scenes) + "\nBrowser/play verification: not executed\n";
+                "\nScenes:\n" + string.Join("\n", scenes) +
+                "\nSave feature: disabled\nFlashback SHA-256: " + flashbackHash +
+                "\nBrowser/video playback verification: not executed\n";
             File.WriteAllText(Path.Combine(root, "build-summary.txt"), summary);
-            succeeded = report.summary.result == BuildResult.Succeeded;
-            if (!succeeded) throw new InvalidOperationException("Web QA build failed: " + report.summary.result);
+            succeeded = true;
             Debug.Log("[WebQaBuild] Build succeeded: " + output + ". Browser QA is still required.");
         }
         finally

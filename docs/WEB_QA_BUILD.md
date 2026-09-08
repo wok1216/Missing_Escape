@@ -1,5 +1,18 @@
 # Web QA builds
 
+## Release preparation — 1.0.2 (not yet packaged)
+
+Understood as: commit the user-accepted current gameplay/presentation, retain but disable saving, and prepare the next WebGL release. Preserve the original 1.0.1 ZIP; do not push/upload or force-close Unity.
+
+- Version bumped to `1.0.2`. Scope: ROOM2 drawer/photo normalization, ROOM3 field-only notice and transparent ROOM3/5 hotspots, ROOM5 bottom note-acquisition instruction, start/time-over artwork, police + one-shot knock + flashback + credits. See [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md).
+- The user reports the current Unity flow appears to work. That is not a complete hosted-WebGL or all-room regression result. Staged-index runtime/editor and non-editor conditional C# compilation passed using the installed Unity assemblies; this also checks the excluded shared-style source does not create a compile dependency. Latest execution testing remains user-owned.
+- Builder now refuses an enabled save service or missing presentation media, and verifies the exported flashback's SHA-256 before declaring success. Actual browser audio/video playback still needs validation.
+- Build is pending while the interactive Unity editor is open. No 1.0.2 player/ZIP or upload exists yet. After the user closes Unity, use the existing builder with a fresh external `release-1.0.2-<timestamp>` root and produce a separate Downloads ZIP.
+- Before building, capture HEAD, status/diff and source hashes. Pre-existing Unity/URP/package migration, shared-style changes and unrelated docs remain outside this feature commit; a working-tree build must record them and must not be described as a clean-checkout build. Incoming ArtSource originals and IDE files remain untouched/uncommitted; required runtime media copies are tracked.
+- Packaging gates: build succeeds; root index declares 1.0.2; font notice and `StreamingAssets/Presentation/flashback.mp4` exist; ZIP CRC and every file hash match the player; earlier 1.0.1 ZIP remains unchanged. Local/hosted browser checks must include start, retry/menu, police/knock timing, full video completion and credits.
+- Supplied start/time-over art still contains its original `VER 1.0.0` lettering. This is baked artwork, not the player/package version, and has not been silently repainted.
+
+
 ## Prepared QA package — 1.0.1 (20260908-010633)
 
 Understood as: commit the accepted ROOM5 changes, bump the existing 1.0 player version to 1.0.1, then produce a fresh WebGL QA ZIP; do not push, upload, overwrite an older package, or forcibly close the interactive editor.

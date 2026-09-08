@@ -31,7 +31,7 @@ public static class Room3DirectionNoticeBatchTest
         EnsureEventSystem();
         VerifyDirectionLockAndNoticePath();
         CleanupTransientObjects();
-        Debug.Log("[Room3DirectionNoticeBatchTest] PASS - ROOM3 direction lock, drawer notice acquisition, inventory re-read, and cleanup verified.");
+        Debug.Log("[Room3DirectionNoticeBatchTest] PASS - ROOM3 direction lock, persistent field notice reading, outside dismissal and cleanup verified.");
     }
 
     private static void VerifyDirectionLockAndNoticePath()
@@ -129,17 +129,17 @@ public static class Room3DirectionNoticeBatchTest
 
         Require(view.ActivateHotspot("DirectionNoticeCloseup") && !view.IsFieldModalOpen,
             "Notice must acquire on click without opening a modal.");
-        Require(controller.Rules.IsNoticeAcquired && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount >= 1,
-            "Acquire did not add exactly the owned StudentInterviewNotice state.");
+        Require(controller.Rules.IsNoticeInspected && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
+            "Field notice reading must not acquire an item.");
         Require(view.CurrentSurface == Room3ViewSurface.InterviewNotice && controller.Rules.IsDrawerOpen,
             "Notice pickup must immediately show the enlarged notice.");
-        Require(view.NavigateBack() && view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
+        Require(view.NavigateBack() && view.CurrentBackgroundSprite == library.drawerCloseupWithNotice,
             "Back from the acquired notice must restore the empty drawer.");
         Require(view.ActivateHotspot("CloseDrawerCloseup") && !controller.Rules.IsDrawerOpen &&
                 view.CurrentSurface == Room3ViewSurface.CenterWall && view.CurrentBackgroundSprite == library.centerWall,
             "Acquired-notice drawer hotspot did not close the drawer and return to CenterWall.");
         Require(view.ActivateHotspot("GoDrawerCloseup") && controller.Rules.IsDrawerOpen &&
-                view.CurrentSurface == Room3ViewSurface.DirectionLock && view.CurrentBackgroundSprite == library.drawerCloseupEmpty,
+                view.CurrentSurface == Room3ViewSurface.DirectionLock && view.CurrentBackgroundSprite == library.drawerCloseupWithNotice,
             "Closed empty drawer could not be reopened from CenterWall.");
         int countAfterAcquire = inventory.ItemCount;
         Require(controller.AcquireNotice() == Room3ControllerActionResult.AlreadyComplete && inventory.ItemCount == countAfterAcquire,
@@ -151,19 +151,11 @@ public static class Room3DirectionNoticeBatchTest
         Require(unrelatedItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.DirectionLock,
             "Unrelated ItemUsed was not normal or affected ROOM3 notice surface.");
 
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not open owned notice inventory card.");
-        InventoryItemPresentation card = inventory.CurrentCardPresentation;
-        Require(card.Action == InventoryCardAction.Read && card.DetailDescription.Contains("작성일: 2015-05-17") && card.DetailDescription.Contains("실제 면담일: 2015-05-20"),
-            "Owned notice inventory card did not expose the ROOM3 Read presentation with distinct dates.");
-        inventory.ConfirmCard();
-        Require(noticeItemUsedCount == 1 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice),
-            "Notice inventory Read did not emit ItemUsed, open surface, or preserve ownership.");
-        Require(view.IsInterviewNoticeDateTextVisible, "Notice inventory Read opened without date text.");
-        Require(view.NavigateBack() && view.CurrentSurface == Room3ViewSurface.DirectionLock, "Back after inventory notice read failed.");
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Could not reopen notice card for repeated read.");
-        inventory.ConfirmCard();
-        Require(noticeItemUsedCount == 2 && view.CurrentSurface == Room3ViewSurface.InterviewNotice && inventory.HasItem(InventoryItemType.StudentInterviewNotice) && inventory.ItemCount == countAfterAcquire + 1,
-            "Repeated notice read duplicated/consumed inventory or failed to emit normal ItemUsed.");
+        inventory.CloseInventory();
+        Require(view.ActivateHotspot("DirectionNoticeCloseup") && view.CurrentSurface == Room3ViewSurface.InterviewNotice,
+            "Reopened drawer must still allow field reading.");
+        Require(noticeItemUsedCount == 0 && inventory.ItemCount == countAfterAcquire + 1,
+            "Field reading changed inventory or emitted ItemUsed.");
 
         inventory.CloseInventory();
         Canvas.ForceUpdateCanvases();
@@ -173,7 +165,7 @@ public static class Room3DirectionNoticeBatchTest
             "Inside-paper click must keep the notice open.");
         Require(view.ProcessNoticePointer(new Vector2(-10000f, -10000f)) &&
                 view.CurrentSurface == Room3ViewSurface.DirectionLock && controller.Rules.IsDrawerOpen &&
-                view.CurrentBackgroundSprite == library.drawerCloseupEmpty && inventory.HasItem(InventoryItemType.StudentInterviewNotice),
+                view.CurrentBackgroundSprite == library.drawerCloseupWithNotice && !inventory.HasItem(InventoryItemType.StudentInterviewNotice),
             "Outside-paper click must restore the empty drawer without changing ownership.");
         Require(!view.ActivateHotspot("CloseDrawerCloseup"), "Notice-dismissal gesture clicked through to close the drawer.");
 
@@ -181,9 +173,7 @@ public static class Room3DirectionNoticeBatchTest
         InventoryItemPresentation restored = inventory.GetItemPresentation(InventoryItemType.StudentInterviewNotice);
         Require(restored.DetailDescription == InventoryItemPresentationCatalog.Get(InventoryItemType.StudentInterviewNotice).DetailDescription,
             "Destroy did not clear ROOM3 notice presentation override.");
-        Require(inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Owned notice card could not open after view destroy.");
-        inventory.ConfirmCard();
-        Require(noticeItemUsedCount == 3, "ItemUsed subscription did not remain normal for external subscribers after view destroy.");
+        Require(!inventory.OpenCardForOwnedItem(InventoryItemType.StudentInterviewNotice), "Field-only notice appeared in inventory after view destroy.");
 
         UnityEngine.Object.DestroyImmediate(inventoryRoot);
         UnityEngine.Object.DestroyImmediate(library);

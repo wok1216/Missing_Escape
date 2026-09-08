@@ -12,7 +12,8 @@ public sealed class SceneEntryInputGuard : MonoBehaviour
     private GameObject blocker;
     private float enteredAt;
     private int enteredFrame;
-    public static bool IsBlocked { get; private set; }
+    private static bool entryBlocked;
+    public static bool IsBlocked { get => entryBlocked || GamePresentation.InputBlocked || GameSaveSession.InputBlocked || GameSaveSession.SaveControlBlocksInput; private set => entryBlocked = value; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetState()
@@ -58,6 +59,11 @@ public sealed class SceneEntryInputGuard : MonoBehaviour
 
     private void Update()
     {
+        if (GameSaveSession.InputBlocked || GamePresentation.InputBlocked)
+        {
+            if (blocker != null) blocker.SetActive(true);
+            return;
+        }
         if (!IsBlocked || Time.frameCount <= enteredFrame ||
             Time.realtimeSinceStartup - enteredAt < MinimumQuietSeconds) return;
         // Include release and press edges: neither is a neutral frame.

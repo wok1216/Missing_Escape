@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class Room5GameController : MonoBehaviour
+public partial class Room5GameController : MonoBehaviour
 {
     public static Room5GameController Instance { get; private set; }
 
@@ -191,6 +191,7 @@ public class Room5GameController : MonoBehaviour
             if (!AddInventoryItem(InventoryItemType.BetrayalNote, library.betrayalNoteItem)) return;
             BetrayalNoteCollected = true;
             roomUI.RefreshCurrentView();
+            roomUI.ShowDeskInstruction();
             Debug.Log("5번 방 아이템 획득: 배신 쪽지", this);
         }
 
@@ -258,7 +259,7 @@ public class Room5GameController : MonoBehaviour
         countdownTimer?.StopTimer();
         inventory.CloseInventory();
         roomUI.ShowEnding();
-        Debug.Log("5번 방 클리어: 엔딩 크레딧 시작", this);
+        Debug.Log("5번 방 클리어: 경찰 전환 및 플래시백 엔딩 시작", this);
     }
 
     public void DeductSeconds(float seconds)
