@@ -19,7 +19,7 @@ public class RoomTimerSettings : ScriptableObject
 
     [Range(0f, 1f)]
     [Tooltip("게이지바 그림의 투명도입니다. 낮출수록 뒤쪽 빨간 바가 더 잘 보입니다.")]
-    public float gaugeOpacity = 0.62f;
+    public float gaugeOpacity = 0.1f;
 
     [Tooltip("게이지 그림의 좌우 여백입니다.")]
     public float gaugeHorizontalMargin = 10f;
@@ -37,7 +37,7 @@ public class RoomTimerSettings : ScriptableObject
     [Tooltip("빨간 바의 높이입니다.")]
     public float trackHeight = 34f;
 
-    public Color redBarColor = new Color(0.52f, 0f, 0.01f, 1f);
+    public Color redBarColor = new Color(216f / 255f, 58f / 255f, 50f / 255f, 0.75f);
 
     [Header("걷는 사람")]
     public Vector2 walkerSize = new Vector2(42f, 78f);

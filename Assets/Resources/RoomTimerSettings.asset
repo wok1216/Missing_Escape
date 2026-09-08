@@ -23,13 +23,13 @@ MonoBehaviour:
   - {fileID: 7142324047173823583, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
   - {fileID: -1848773595277940594, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
   - {fileID: 6887855219773153921, guid: 942d4fd0d05ea4d1d93638d33e6fa3f4, type: 3}
-  gaugeOpacity: 0.62
+  gaugeOpacity: 0.1
   gaugeHorizontalMargin: 10
   trackLeft: 42
   trackRight: 457
   trackY: -7
   trackHeight: 34
-  redBarColor: {r: 0.52, g: 0, b: 0.01, a: 1}
+  redBarColor: {r: 0.84705883, g: 0.22745098, b: 0.19607843, a: 0.75}
   walkerSize: {x: 42, y: 78}
   walkerY: 7
   animationFramesPerSecond: 4

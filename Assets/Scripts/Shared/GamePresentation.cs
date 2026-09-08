@@ -7,7 +7,7 @@ using UnityEngine.Video;
 // Release presentation only. No save-store access. Editor scene Play bypasses the landing screen.
 public sealed class GamePresentation : MonoBehaviour
 {
-    public enum ScreenState { Playing, Landing, Loading, TimeOver, PoliceReveal, Flashback, VideoError, Credits }
+    public enum ScreenState { Playing, Landing, Loading, TimeOver, PoliceReveal, Flashback, VideoError }
     private static GamePresentation instance;
     public static bool InputBlocked => instance != null && instance.State != ScreenState.Playing;
     public static bool ClockBlocked => instance != null &&
@@ -21,7 +21,6 @@ public sealed class GamePresentation : MonoBehaviour
     private int loadFrame;
     private bool quitNotice, videoStarted;
     private string videoError;
-    private const float PoliceRevealSeconds = 1.5f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { instance = null; }
@@ -71,7 +70,7 @@ public sealed class GamePresentation : MonoBehaviour
     public void ShowTimeOver()
     {
         if (State == ScreenState.TimeOver || State == ScreenState.Landing || State == ScreenState.Loading ||
-            State == ScreenState.PoliceReveal || State == ScreenState.Flashback || State == ScreenState.VideoError || State == ScreenState.Credits) return;
+            State == ScreenState.PoliceReveal || State == ScreenState.Flashback || State == ScreenState.VideoError) return;
         State = ScreenState.TimeOver;
         InventoryManager.Instance?.CloseInventory();
     }
@@ -115,10 +114,15 @@ public sealed class GamePresentation : MonoBehaviour
         }
         State = ScreenState.PoliceReveal;
         // The ID trigger is guarded above: no duplicate playback on repeated clicks.
-        // Keep the one-shot alive across the subsequent video transition.
-        if (doorKnocks != null && doorKnocks.clip != null) doorKnocks.Play();
+        // Hold the police/room view for the entire clip, not a fixed reveal delay.
+        float duration = 0f;
+        if (doorKnocks != null && doorKnocks.clip != null)
+        {
+            duration = doorKnocks.clip.length;
+            doorKnocks.Play();
+        }
         else Debug.LogError("[GamePresentation] Missing door-knock audio.");
-        deadline = Time.realtimeSinceStartup + PoliceRevealSeconds;
+        deadline = Time.realtimeSinceStartup + duration;
     }
 
     private void Update()
@@ -127,7 +131,8 @@ public sealed class GamePresentation : MonoBehaviour
             SceneManager.GetActiveScene().name == "HorrorRoom" && Room1GameController.Instance != null &&
             Room1GameController.Instance.IsSaveReady)
             State = ScreenState.Playing;
-        if (State == ScreenState.PoliceReveal && Time.realtimeSinceStartup >= deadline) StartFlashback();
+        if (State == ScreenState.PoliceReveal && Time.realtimeSinceStartup >= deadline &&
+            (doorKnocks == null || !doorKnocks.isPlaying)) StartFlashback();
         if (State == ScreenState.Flashback && video != null && !videoStarted && !video.isPlaying && Time.realtimeSinceStartup > deadline)
             VideoFailed(video, "Video did not begin playback in time.");
     }
@@ -173,8 +178,7 @@ public sealed class GamePresentation : MonoBehaviour
     private void Finished(VideoPlayer player)
     {
         if (State != ScreenState.Flashback) return;
-        State = ScreenState.Credits;
-        StopVideo();
+        ShowLanding();
     }
 
     private void VideoFailed(VideoPlayer player, string message)
@@ -238,11 +242,10 @@ public sealed class GamePresentation : MonoBehaviour
             GUI.Label(Target(art, 250, 300, 1036, 160), videoError, style);
             var button = new GUIStyle(GUI.skin.button) { font = GameUiFont.Current, fontSize = 22 };
             if (GUI.Button(Target(art, 540, 520, 456, 65), "영상 다시 재생", button)) StartFlashback();
-            if (GUI.Button(Target(art, 540, 610, 456, 65), "크레딧으로 이동", button)) State = ScreenState.Credits;
+            if (GUI.Button(Target(art, 540, 610, 456, 65), "시작 화면으로", button)) ShowLanding();
             return;
         }
-        GUI.Label(art, State == ScreenState.Loading ? "불러오는 중…" :
-            "ENDING CREDITS\n\nROOM 1–5 ESCAPE PROJECT\n\n기획팀 · 아트팀 · 개발팀\n\n함께해 주셔서 감사합니다.\n\nTHE END", style);
+        GUI.Label(art, "불러오는 중…", style);
     }
 
     private void OnDestroy()

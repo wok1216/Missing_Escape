@@ -175,9 +175,16 @@ public static class Room5BatchSmokeTest
             Require(knocks != null && knocks.clip != null && !knocks.loop && !knocks.playOnAwake && knocks.spatialBlend == 0f,
                 "Police reveal must have the one-shot, non-positional door-knock clip configured.");
             Require(!roomUI.ProcessInspectionPointer(new Vector2(-10000f, -10000f)), "Ending must not dismiss like a pickup preview.");
-            presentation.BeginEnding();
+            float knockDeadline = (float)typeof(GamePresentation).GetField("deadline", flags).GetValue(presentation);
+            Require(knockDeadline - Time.realtimeSinceStartup >= knocks.clip.length - .2f,
+                "Police view must wait for the full knock clip rather than a fixed 1.5-second reveal.");
+            typeof(GamePresentation).GetMethod("Update", flags).Invoke(presentation, null);
             Require(presentation.State == GamePresentation.ScreenState.PoliceReveal,
-                "Duplicate ending trigger changed the presentation phase.");
+                "Flashback started while the knock clip was still due to play.");
+            presentation.BeginEnding();
+            Require(presentation.State == GamePresentation.ScreenState.PoliceReveal &&
+                    (float)typeof(GamePresentation).GetField("deadline", flags).GetValue(presentation) == knockDeadline,
+                "Duplicate ending trigger changed the phase or restarted the knock wait.");
             // Video decoding/completion and visible layout are deliberately outside this state smoke test.
             var screenTitle = (UnityEngine.UI.Text)typeof(Room5ImageNavigationUI).GetField("screenTitle", flags).GetValue(roomUI);
             Require(!screenTitle.transform.parent.gameObject.activeSelf, "Room 5 screen-name tag is still visible.");

@@ -1,5 +1,9 @@
 # Web QA builds
 
+## Post-package source checkpoint — packaging deferred
+
+The user closed this pass after the ROOM4 transparent-hotspot correction, full-knock-wait → flashback → start-screen ending, and gauge tuning (artwork 10%, `#D83A32` fill 75%). See [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md). These source changes are not in the 1.0.2 ZIP below. No new version bump, build, ZIP replacement or upload is part of this closeout; create the next package after the next asset revision. Earlier package/browser evidence must not be treated as verification of this newer source.
+
 ## Prepared QA package — 1.0.2 (20260908-152017)
 
 Understood as: commit the user-accepted current gameplay/presentation, retain but disable saving, and prepare the next WebGL release. Preserve the original 1.0.1 ZIP; do not push/upload or force-close Unity.

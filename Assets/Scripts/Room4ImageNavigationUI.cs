@@ -917,7 +917,7 @@ public class Room4ImageNavigationUI : MonoBehaviour
                 continue;
 
             if (hotspot.highlight != null)
-                HotspotVisualSettings.Current.ApplyHover(hotspot.highlight, hotspot.normalColor);
+                hotspot.highlight.color = hotspot.normalColor; // Field targets remain transparent; retain actual control artwork.
             hintText.text = hotspot.hoverText;
             return;
         }
