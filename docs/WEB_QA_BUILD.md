@@ -1,15 +1,19 @@
 # Web QA builds
 
-## Release preparation — 1.0.3 (20260910-192232)
+## Prepared QA package — 1.0.3 (20260910-192232)
 
 The user approved the transparent gauge and requested a commit and deployment preparation. Version 1.0.3 includes the ROOM2/4 replacement images and fixed red-to-dark-red timer gradient described in [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md).
 
-- Unity 6000.3.23f1: gradient and ROOM2 navigation checks passed. Two stale ROOM2 test expectations were corrected to match the existing drawer/full-frame and automatic exit-check behavior.
-- Build and ZIP creation are pending. The previous 1.0.2 ZIP will be preserved.
-- Planned player/evidence root: `C:/Users/Minju/AppData/Local/GhostGameQA/release-1.0.3-20260910-192232`.
-- Planned ZIP: `C:/Users/Minju/Downloads/GhostGame-v1.0.3-WebGL-20260910-192232.zip`.
-- Existing local package, renderer and shared-style changes are preserved outside this commit. The build's exact working-tree source and local diff will be recorded with its evidence.
-- No push or upload is part of deployment preparation. Full hosted browser/audio/video and all-room QA remain separate.
+- Source commit: `f9cb43ba82c0adc01b9e0e3d0f4587587c415f91`. Only the version bump from `ProjectSettings.asset` was staged; pre-existing package, renderer and shared-style changes remain local and are captured in `source-local.diff` and source manifests alongside the build.
+- Unity 6000.3.23f1 passed `RoomTimerGradientBatchTest` and `Room2PlayerNavigationViewTest`. The latter's stale drawer-crop and pre-auto-exit message expectations were updated to match already-committed behavior, without modifying that runtime logic. Initial failed logs and the final passing log are retained.
+- Fresh WebGL build succeeded in `00:07:05.5627792` with all five enabled scenes and saving disabled. Build source files under Assets/Packages/ProjectSettings were unchanged during the build (733 files checked).
+- ZIP: `C:/Users/Minju/Downloads/GhostGame-v1.0.3-WebGL-20260910-192232.zip` — 171,837,900 bytes; 19 files; 235,387,230 bytes extracted.
+- ZIP SHA-256: `b508685fb381f83b6fc86c8c6ddb9cb9716a13eef81e2f00042611aac1e8c1ce`.
+- Player and evidence: `C:/Users/Minju/AppData/Local/GhostGameQA/release-1.0.3-20260910-192232`. Includes test/build logs, summary, source commit/local diff/manifests, untracked source copies and package-verification records.
+- Packaging checks passed: root index declares 1.0.3, ZIP CRC and every archived file hash match the player, flashback and bundled font notice match source, and the previous 1.0.2 ZIP is unchanged. The temporary `.zip.partial` is absent.
+- After packaging, the trailing-space-only reserialization of `Room2ImageLibrary.asset` caused by its test builder was reverted. Sprite bindings were unchanged.
+- No push or upload performed. Full ROOM1–5 playthrough and hosted browser/audio/video QA were not run for this package. The user approved the gauge composite preview; that is not a browser screenshot.
+- No tool installation or extra project copy was needed. The existing Unity cache is retained; temporary release scripts were removed. The player, ZIP and evidence are intentional retained outputs outside the project.
 
 ## Prepared QA package — 1.0.2 (20260908-152017)
 
