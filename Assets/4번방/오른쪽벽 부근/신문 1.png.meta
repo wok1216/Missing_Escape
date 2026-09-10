@@ -116,10 +116,10 @@ TextureImporter:
       name: "\u1109\u1175\u11AB\u1106\u116E\u11AB 1_0"
       rect:
         serializedVersion: 2
-        x: 93
-        y: 180
-        width: 900
-        height: 1132
+        x: 0
+        y: 0
+        width: 1087
+        height: 1447
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

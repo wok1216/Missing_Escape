@@ -40,6 +40,7 @@ public class RoomCountdownTimer : MonoBehaviour
     private RoomTimerSettings settings;
     private RectTransform trackRect;
     private Image redFill;
+    private RoomTimerBarGradient redFillGradient;
     private Image timerPanel;
     private Image walker;
     private Sprite[] characterFrames;
@@ -241,6 +242,7 @@ public class RoomCountdownTimer : MonoBehaviour
 
         redFill = CreateImage(trackRect, "RemainingRedBar", settings.redBarColor);
         Stretch(redFill.rectTransform);
+        redFillGradient = redFill.gameObject.AddComponent<RoomTimerBarGradient>();
 
         Image gauge = CreateImage(timerRoot, "GaugeArtwork",
             new Color(1f, 1f, 1f, settings.gaugeOpacity));
@@ -320,6 +322,7 @@ public class RoomCountdownTimer : MonoBehaviour
         if (timerPanel != null) timerPanel.color = settings.panelColor;
         redFill.color = settings.redBarColor;
         float progress = 1f - RemainingRatio;
+        redFillGradient.Configure(settings.redBarMiddleColor, settings.redBarEndColor, progress);
         redFill.rectTransform.anchorMin = new Vector2(progress, 0f);
         redFill.rectTransform.anchorMax = Vector2.one;
         redFill.rectTransform.offsetMin = Vector2.zero;

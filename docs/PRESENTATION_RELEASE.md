@@ -1,10 +1,13 @@
-# Save-disabled presentation release (unreleased)
+# Presentation release 1.0.3
 
-Latest follow-up: ROOM4 field hotspots stay transparent; hold the police/room view until the knock clip finishes, then play the flashback and return to the start screen. This follow-up is not in the previously packaged 1.0.2 ZIP.
+Version 1.0.3 contains the accepted ROOM2/4 replacement art and transparent gauge overlay. The previous ROOM4 transparent hotspots and police → full knock clip → flashback → start-screen ending are included. Package status and evidence are recorded in [WEB_QA_BUILD.md](WEB_QA_BUILD.md).
 
-## Closeout checkpoint
+## Accepted artwork
 
-Understood as: commit the bounded follow-up and stop; defer any new ZIP until the next asset revision. Keep the existing 1.0.2 package unchanged and do not push/upload. Freeze the gauge at artwork alpha 10%, flat red fill `#D83A32` alpha 75%, with the transparent panel unchanged. Do not add/reverse a fill gradient or edit the original gauge artwork in this pass. Remaining visual/asset decisions are deferred, not declared resolved.
+- ROOM2: replace drained sink before and after photo collection, plus photo 3 before enlargement.
+- ROOM4: replace the left wall, door closeup and the left newspaper (`newspaperOne`). Preserve sprite GUIDs and internal IDs; resize the door/newspaper sprite rectangles to their new full frames. The supplied right-wall notepad is excluded.
+- Gauge artwork uses alpha 20%. Its compartment fill pixels are transparent; the frame, dividers and skull remain unchanged. The original PNG is retained at `ArtSource/게이지바/게이지바_원본.png`; the adjacent preview is a composite, not a game capture.
+- The fill runs left to right through `#D83A32`, `#8B171D` at the midpoint and `#35070C`, uniformly at alpha 75%. Gradient positions stay fixed to the full track as the remaining bar shrinks from the left. The panel remains transparent.
 
 ## Accepted flow
 
@@ -33,7 +36,7 @@ Start/time-over images already contain labels and arrows. Transparent hit region
 
 ## User-run Unity checks
 
-Restart Play to pick up the new startup behavior. No agent Play Mode run is performed.
+Restart Play to pick up the current artwork and timer. These manual checks cover presentation beyond the automated checks below.
 
 1. Play a room directly: no landing/save/Continue interruption.
 2. Play Mode menu `Tools > Game > Show Release Start Screen (Play Mode)`: verify artwork and Game Start click; verify ROOM1 reset and full time. The old save-preview menu is not this release menu.
@@ -43,6 +46,6 @@ Restart Play to pick up the new startup behavior. No agent Play Mode run is perf
 
 ## Verification boundary
 
-Runtime/editor and non-editor conditional C# compilation passed. ROOM5 smoke expectations now check the police reveal, character texture, stopped timer and duplicate ending guard; these assertions were authored but not executed. Compilation is not evidence of Unity asset import, video decoding, audio, rendered layout or hosted browser compatibility. Video playback and complete game execution are left for user QA.
+Unity 6000.3.23f1 compiled the current sources and passed `RoomTimerGradientBatchTest` and `Room2PlayerNavigationViewTest`. The gradient test checks fixed colors, uniform opacity, midpoint position, remaining width and an empty expired bar. The ROOM2 test covers contextual navigation, acquisition, sink states, all four enlargement results and exit eligibility. Its stale drawer-crop and pre-auto-exit message expectations were aligned with already-committed behavior; runtime logic was not changed for those checks.
 
-No dependency installation, Unity launch/closure, release build, ZIP replacement, commit or push. Compiler outputs were placed under a unique external user Temp directory, removed in finally, and absence verified. Intentional remaining files are source, documentation, imported media copies and their metas.
+The user approved the edited gauge preview. Automated checks are not a complete ROOM1–5 playthrough or hosted browser/audio/video verification. Build and archive verification are recorded separately in [WEB_QA_BUILD.md](WEB_QA_BUILD.md).

@@ -20,7 +20,7 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 
 ## Composition contracts
 
-- `computerAreaDrawerClosed` is the stable computer-area background. Because the delivered open variant has different internal registration despite matching dimensions, only its open-drawer region is cropped over the stable base while the drawer is open.
+- `computerAreaDrawerClosed` is shown with the drawer closed. Opening the drawer selects the full `computerAreaDrawerOpen` frame; collecting its photo leaves that frame visible until the drawer is closed.
 - `computerCloseup` is shown before USB use; `computerCloseupUsbInserted` replaces it after successful use, with the exact clue rendered inside the blue monitor area.
 - `sinkCloseupPlugged`: sink before draining.
 - `sinkCloseupDrainedWithPhotos`: full drained-sink frame before the four photos are collected.
@@ -39,8 +39,8 @@ Canonical human-readable source for ROOM2 art requirements and runtime `Room2Ima
 | `Assets/Art/Room2/Views/Overview/room2_overview_hook_available.png` | `overviewHookAvailable` | Legacy full frame retained as source/reference. |
 | `Assets/Art/Room2/Views/Overview/room2_overview_hook_collected.png` | `overviewHookCollected` | Playable overview base. |
 | `Assets/Art/Room2/Layers/room2_old_metal_hook.png` | `oldMetalHook` | Delivered hook object and inventory/detail art. |
-| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_closed.png` | `computerAreaDrawerClosed` | Computer-area base. |
-| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_open.png` | `computerAreaDrawerOpen` | Source for the localized open-drawer crop over the stable closed base. |
+| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_closed.png` | `computerAreaDrawerClosed` | Closed computer-area frame. |
+| `Assets/Art/Room2/Views/Computer/room2_computer_area_drawer_open.png` | `computerAreaDrawerOpen` | Full computer-area frame while the drawer is open. |
 | `Assets/Art/Room2/Layers/room2_right_old_photo_fragment_drawer.png` | `rightOldPhotoFragmentDrawerLayer` | Delivered right-fragment room layer. |
 | `Assets/Art/Room2/Inventory/room2_right_old_photo_fragment_inspection.png` | `rightOldPhotoFragmentInventoryInspection` | Delivered right-fragment inventory/detail art. |
 | `Assets/Art/Room2/Views/Computer/room2_computer_closeup.png` | `computerCloseup` | Computer closeup base. |

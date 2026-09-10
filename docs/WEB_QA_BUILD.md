@@ -1,8 +1,15 @@
 # Web QA builds
 
-## Post-package source checkpoint — packaging deferred
+## Release preparation — 1.0.3 (20260910-192232)
 
-The user closed this pass after the ROOM4 transparent-hotspot correction, full-knock-wait → flashback → start-screen ending, and gauge tuning (artwork 10%, `#D83A32` fill 75%). See [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md). These source changes are not in the 1.0.2 ZIP below. No new version bump, build, ZIP replacement or upload is part of this closeout; create the next package after the next asset revision. Earlier package/browser evidence must not be treated as verification of this newer source.
+The user approved the transparent gauge and requested a commit and deployment preparation. Version 1.0.3 includes the ROOM2/4 replacement images and fixed red-to-dark-red timer gradient described in [PRESENTATION_RELEASE.md](PRESENTATION_RELEASE.md).
+
+- Unity 6000.3.23f1: gradient and ROOM2 navigation checks passed. Two stale ROOM2 test expectations were corrected to match the existing drawer/full-frame and automatic exit-check behavior.
+- Build and ZIP creation are pending. The previous 1.0.2 ZIP will be preserved.
+- Planned player/evidence root: `C:/Users/Minju/AppData/Local/GhostGameQA/release-1.0.3-20260910-192232`.
+- Planned ZIP: `C:/Users/Minju/Downloads/GhostGame-v1.0.3-WebGL-20260910-192232.zip`.
+- Existing local package, renderer and shared-style changes are preserved outside this commit. The build's exact working-tree source and local diff will be recorded with its evidence.
+- No push or upload is part of deployment preparation. Full hosted browser/audio/video and all-room QA remain separate.
 
 ## Prepared QA package — 1.0.2 (20260908-152017)
 

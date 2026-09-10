@@ -88,8 +88,8 @@ public static class Room2PlayerNavigationViewTest
             "Computer area did not expose only computer and drawer hotspots.");
         Require(view.ActivateHotspot("Drawer") && controller.IsDrawerOpen,
             "Drawer hotspot did not open the controller-owned drawer fact.");
-        Require(view.CurrentBackgroundSprite == library.computerAreaDrawerClosed && view.IsDrawerLayerVisible,
-            "Opening the drawer did not preserve the stable background and show the delivered drawer crop.");
+        Require(view.CurrentBackgroundSprite == library.computerAreaDrawerOpen && view.IsDrawerLayerVisible,
+            "Opening the drawer did not select the delivered full-frame open artwork.");
         Require(view.IsRightPhotoLayerVisible && view.RightPhotoLayerSprite == library.rightOldPhotoFragmentDrawerLayer &&
                 SameRect(view.transform, "RightPhotoLayer", "Hotspot_ComputerArea_DrawerRightPhoto"),
             "Delivered right-photo art and its acquisition hotspot were not aligned inside the open drawer.");
@@ -98,9 +98,9 @@ public static class Room2PlayerNavigationViewTest
         int itemCount = inventory.ItemCount;
         Require(view.ActivateHotspot("DrawerRightPhoto"), "Right old-photo piece was not clickable only from the open drawer.");
         Require(!view.IsFieldModalOpen && inventory.ItemCount == itemCount + 1 && controller.IsDrawerOpen &&
-                view.CurrentBackgroundSprite == library.computerAreaDrawerClosed && view.IsDrawerLayerVisible &&
+                view.CurrentBackgroundSprite == library.computerAreaDrawerOpen && view.IsDrawerLayerVisible &&
                 !view.IsRightPhotoLayerVisible,
-            "Right old-photo acquire closed the drawer, changed its stable background, or left the item art visible.");
+            "Right old-photo acquire closed the drawer, changed its open background, or left the item art visible.");
         Require(!Contains(view.ActiveHotspotIds, "DrawerRightPhoto"), "Acquired right old-photo piece stayed interactable.");
         Require(MatchesPixelRect(view.transform, "Hotspot_ComputerArea_Drawer", 960f, 715f, 270f, 145f) &&
                 MatchesPixelRect(view.transform, "Hotspot_ComputerArea_DrawerClose", 1095f, 885f, 295f, 65f),
@@ -285,9 +285,9 @@ public static class Room2PlayerNavigationViewTest
                 view.MessageText.Contains("잠금이 풀렸다"),
             "3412 did not hold unlock feedback on the keypad closeup.");
         view.CompletePendingKeypadReleaseForTesting();
-        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && string.IsNullOrEmpty(view.MessageText) &&
+        Require(view.CurrentSurface == Room2ViewSurface.DoorCloseup && view.MessageText == "아직 확인하지 않은 게 있는 것 같다." &&
                 view.ActivateHotspot("DoorExit") && view.MessageText == "아직 확인하지 않은 게 있는 것 같다.",
-            "Unlocked exit did not precisely report the missing ROOM1 left fragment.");
+            "Automatic unlock completion and repeated exit did not report the missing ROOM1 left fragment.");
         FakeInventoryAccess inventory = (FakeInventoryAccess)typeof(Room2GameController)
             .GetField("inventory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             .GetValue(controller);
@@ -326,7 +326,7 @@ public static class Room2PlayerNavigationViewTest
         Require(library.InventoryInspectionFor(InventoryItemType.OldMetalHook) == library.oldMetalHook,
             "Delivered hook cutout is not the inventory inspection image.");
         Require(library.computerAreaDrawerClosed != null, "computer area closed base has no purpose.");
-        Require(library.computerAreaDrawerOpen != null, "computer drawer-open variant must remain catalogued for patch reference.");
+        Require(library.computerAreaDrawerOpen != null, "computer drawer-open full frame is missing.");
         Require(library.computerCloseup != null, "computer closeup base has no purpose.");
         Require(library.sinkEnlargerArea != null, "sink/enlarger route image has no purpose.");
         Require(library.sinkEnlargerAreaCloseup != null, "enlarger closeup route image has no purpose.");
